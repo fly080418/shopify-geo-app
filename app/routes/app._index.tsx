@@ -1,6 +1,13 @@
+import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { useActionData, useLoaderData, useNavigation, useSubmit } from "@remix-run/react";
+import {
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useSubmit,
+} from "@remix-run/react";
 import {
   Badge,
   Banner,
@@ -8,9 +15,11 @@ import {
   Box,
   Button,
   Card,
+  Divider,
   InlineGrid,
   InlineStack,
   Layout,
+  Modal,
   Page,
   ProgressBar,
   ResourceItem,
@@ -28,6 +37,18 @@ import {
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 import { generateGeoOptimization } from "../services/llm-optimizer.server";
+
+interface ProductRow {
+  id: string;
+  title: string;
+  handle: string;
+  geoScore: number;
+  issues: string[];
+  isOptimized: boolean;
+  aiSummary: string;
+  faqs: Array<{ question: string; answer: string }>;
+  schemaJsonLd: string;
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
@@ -54,7 +75,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
   }
 
-  // 同步并审计每个商品
   const records = await Promise.all(
     shopifyProducts.map(async (p) => {
       const audit = auditProductGeo(p);
@@ -91,6 +111,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return json({
     shop,
+    syncWarning,
     plan: settings.plan,
     planLimit,
     optimizedCount: settings.optimizedCount,
@@ -105,6 +126,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       issues: JSON.parse(r.issuesJson) as string[],
       isOptimized: r.isOptimized,
       aiSummary: r.aiSummary,
+      faqs: JSON.parse(r.faqJson || "[]") as Array<{
+        question: string;
+        answer: string;
+      }>,
+      schemaJsonLd: r.schemaJsonLd,
     })),
   });
 };
@@ -113,11 +139,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const formData = await request.formData();
-  const productId = String(formData.get("productId") || "");
-
-  if (!productId) {
-    return json({ error: "Missing productId", success: false }, { status: 400 });
-  }
+  const intent = String(formData.get("intent") || "single");
 
   const settings = await prisma.shopSettings.upsert({
     where: { shop },
@@ -126,10 +148,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
 
   const limit = PLAN_LIMITS[settings.plan] ?? 5;
-  if (settings.optimizedCount >= limit) {
+  const remaining = Math.max(0, limit - settings.optimizedCount);
+
+  if (remaining <= 0) {
     return json(
       {
-        error: `You have reached your ${settings.plan} plan limit (${limit} products). Please upgrade in Plans & Billing.`,
+        error: `You have reached your ${settings.plan} plan limit (${limit} products). Upgrade to Starter ($19/mo) or Pro ($49/mo) in Plans & Billing.`,
         success: false,
       },
       { status: 403 }
@@ -137,15 +161,84 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const allProducts = await fetchShopifyProducts(admin, 50);
-  const target = allProducts.find((p) => p.id === productId);
-  if (!target) {
-    return json({ error: "Product not found in store", success: false }, { status: 404 });
+
+  if (intent === "batch") {
+    const unoptimized = allProducts
+      .filter((p) => !p.hasGeoMetafield)
+      .slice(0, Math.min(5, remaining));
+
+    if (unoptimized.length === 0) {
+      return json({
+        success: true,
+        message: "All visible products are already AI-optimized!",
+      });
+    }
+
+    let count = 0;
+    for (const target of unoptimized) {
+      const llmOutput = await generateGeoOptimization(target);
+      const schemaJsonLd = buildProductJsonLd({
+        shopDomain: shop,
+        product: target,
+        aiSummary: llmOutput.aiSummary,
+        faqs: llmOutput.faqs,
+      });
+      await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd);
+      const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
+
+      await prisma.productGeoRecord.upsert({
+        where: { shop_productId: { shop, productId: target.id } },
+        update: {
+          geoScore: newAudit.score,
+          issuesJson: JSON.stringify(newAudit.issues),
+          aiSummary: llmOutput.aiSummary,
+          faqJson: JSON.stringify(llmOutput.faqs),
+          schemaJsonLd,
+          isOptimized: true,
+          lastOptimizedAt: new Date(),
+        },
+        create: {
+          shop,
+          productId: target.id,
+          title: target.title,
+          handle: target.handle,
+          geoScore: newAudit.score,
+          issuesJson: JSON.stringify(newAudit.issues),
+          aiSummary: llmOutput.aiSummary,
+          faqJson: JSON.stringify(llmOutput.faqs),
+          schemaJsonLd,
+          isOptimized: true,
+          lastOptimizedAt: new Date(),
+        },
+      });
+      count += 1;
+    }
+
+    await prisma.shopSettings.update({
+      where: { shop },
+      data: { optimizedCount: { increment: count } },
+    });
+
+    return json({
+      success: true,
+      message: `Batch optimized ${count} products with AI and injected JSON-LD Schema!`,
+    });
   }
 
-  // 1. 调用 LLM 生成 AI 搜索摘要与 FAQ
-  const llmOutput = await generateGeoOptimization(target);
+  const productId = String(formData.get("productId") || "");
+  if (!productId) {
+    return json({ error: "Missing productId", success: false }, { status: 400 });
+  }
 
-  // 2. 构建 JSON-LD Schema 并写入 Shopify Metafield
+  const target = allProducts.find((p) => p.id === productId);
+  if (!target) {
+    return json(
+      { error: "Product not found in store", success: false },
+      { status: 404 }
+    );
+  }
+
+  const llmOutput = await generateGeoOptimization(target);
   const schemaJsonLd = buildProductJsonLd({
     shopDomain: shop,
     product: target,
@@ -155,7 +248,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd);
 
-  // 3. 重新计算分数并落库
   const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
   await prisma.productGeoRecord.upsert({
     where: { shop_productId: { shop, productId: target.id } },
@@ -200,12 +292,24 @@ export default function GeoDashboard() {
   const navigation = useNavigation();
   const submit = useSubmit();
 
+  const [previewItem, setPreviewItem] = useState<ProductRow | null>(null);
+
   const isSubmitting = navigation.state === "submitting";
+  const activeIntent = navigation.formData?.get("intent");
   const activeProductId = navigation.formData?.get("productId");
+
+  const unoptimizedCount = data.products.filter((p) => !p.isOptimized).length;
 
   const handleOptimize = (productId: string) => {
     const fd = new FormData();
+    fd.append("intent", "single");
     fd.append("productId", productId);
+    submit(fd, { method: "post" });
+  };
+
+  const handleBatchOptimize = () => {
+    const fd = new FormData();
+    fd.append("intent", "batch");
     submit(fd, { method: "post" });
   };
 
@@ -213,11 +317,20 @@ export default function GeoDashboard() {
     <Page
       title="AI Search Optimizer (GEO)"
       subtitle="Optimize your Shopify catalog for ChatGPT, Perplexity & AI Shopping"
+      primaryAction={{
+        content: `Batch Optimize (${Math.min(5, unoptimizedCount)})`,
+        onAction: handleBatchOptimize,
+        loading: isSubmitting && activeIntent === "batch",
+        disabled: unoptimizedCount === 0 || isSubmitting,
+      }}
     >
       <BlockStack gap="500">
         {actionData && "error" in actionData && actionData.error && (
-          <Banner tone="critical" title="Action required">
-            <p>{actionData.error}</p>
+          <Banner tone="critical" title="Plan limit reached">
+            <p>
+              {actionData.error}{" "}
+              <Link to="/app/billing">Go to Plans &amp; Billing →</Link>
+            </p>
           </Banner>
         )}
 
@@ -263,7 +376,8 @@ export default function GeoDashboard() {
                 Current Plan ({data.plan})
               </Text>
               <Text as="p" variant="heading2xl">
-                {data.optimizedCount} / {data.planLimit > 10000 ? "∞" : data.planLimit}
+                {data.optimizedCount} /{" "}
+                {data.planLimit > 10000 ? "∞" : data.planLimit}
               </Text>
               <Text as="p" variant="bodySm" tone="subdued">
                 Monthly AI optimizations used
@@ -284,7 +398,10 @@ export default function GeoDashboard() {
                 resourceName={{ singular: "product", plural: "products" }}
                 items={data.products}
                 renderItem={(item) => {
-                  const loading = isSubmitting && activeProductId === item.id;
+                  const loading =
+                    isSubmitting &&
+                    activeIntent === "single" &&
+                    activeProductId === item.id;
                   return (
                     <ResourceItem id={item.id} onClick={() => {}}>
                       <InlineStack align="space-between" blockAlign="center">
@@ -319,13 +436,23 @@ export default function GeoDashboard() {
                           )}
                         </BlockStack>
 
-                        <Button
-                          variant={item.isOptimized ? "secondary" : "primary"}
-                          loading={loading}
-                          onClick={() => handleOptimize(item.id)}
-                        >
-                          {item.isOptimized ? "Re-Optimize" : "Optimize with AI"}
-                        </Button>
+                        <InlineStack gap="200">
+                          {item.isOptimized && item.schemaJsonLd && (
+                            <Button onClick={() => setPreviewItem(item)}>
+                              Preview
+                            </Button>
+                          )}
+                          <Button
+                            variant={item.isOptimized ? "secondary" : "primary"}
+                            loading={loading}
+                            disabled={isSubmitting && !loading}
+                            onClick={() => handleOptimize(item.id)}
+                          >
+                            {item.isOptimized
+                              ? "Re-Optimize"
+                              : "Optimize with AI"}
+                          </Button>
+                        </InlineStack>
                       </InlineStack>
                     </ResourceItem>
                   );
@@ -335,6 +462,71 @@ export default function GeoDashboard() {
           </Layout.Section>
         </Layout>
       </BlockStack>
+
+      <Modal
+        open={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        title={previewItem ? `AI GEO Preview: ${previewItem.title}` : ""}
+        primaryAction={{
+          content: "Close",
+          onAction: () => setPreviewItem(null),
+        }}
+      >
+        <Modal.Section>
+          {previewItem && (
+            <BlockStack gap="400">
+              <BlockStack gap="100">
+                <Text as="h3" variant="headingSm">
+                  AI Shopping Summary
+                </Text>
+                <Text as="p" variant="bodyMd">
+                  {previewItem.aiSummary || "N/A"}
+                </Text>
+              </BlockStack>
+
+              <Divider />
+
+              <BlockStack gap="200">
+                <Text as="h3" variant="headingSm">
+                  Generated FAQs ({previewItem.faqs.length})
+                </Text>
+                {previewItem.faqs.map((faq, idx) => (
+                  <Box key={idx} padding="200" background="bg-surface-secondary" borderRadius="200">
+                    <BlockStack gap="100">
+                      <Text as="p" variant="bodyMd" fontWeight="semibold">
+                        Q: {faq.question}
+                      </Text>
+                      <Text as="p" variant="bodySm" tone="subdued">
+                        A: {faq.answer}
+                      </Text>
+                    </BlockStack>
+                  </Box>
+                ))}
+              </BlockStack>
+
+              <Divider />
+
+              <BlockStack gap="100">
+                <Text as="h3" variant="headingSm">
+                  Injected JSON-LD Schema
+                </Text>
+                <pre
+                  style={{
+                    background: "#f6f6f7",
+                    padding: "12px",
+                    borderRadius: "8px",
+                    overflowX: "auto",
+                    fontSize: "11px",
+                    maxHeight: "240px",
+                  }}
+                >
+                  {previewItem.schemaJsonLd}
+                </pre>
+              </BlockStack>
+            </BlockStack>
+          )}
+        </Modal.Section>
+      </Modal>
     </Page>
   );
 }

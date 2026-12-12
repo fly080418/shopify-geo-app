@@ -27,6 +27,10 @@ api_version = "2027-01"
   uri = "/webhooks/app/uninstalled"
   topics = [ "app/uninstalled" ]
 
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/compliance"
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+
 [app_proxy]
 url = "https://shopify-geo-app-585472031705.us-central1.run.app/proxy/llms"
 subpath = "geo"
