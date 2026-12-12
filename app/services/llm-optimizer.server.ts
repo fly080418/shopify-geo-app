@@ -22,10 +22,10 @@ export async function generateGeoOptimization(
     return buildFallbackOutput(product);
   }
 
-  const prompt = `You are a Generative Engine Optimization (GEO) specialist for e-commerce.
-Given the Shopify product below, return ONLY valid JSON with:
-1. "aiSummary": A concise, factual 2-3 sentence product summary optimized for ChatGPT/Perplexity shopping answers (mention key use case, target buyer, and value).
-2. "faqs": An array of 3 helpful customer Q&A objects with "question" and "answer" fields.
+  const prompt = `You are a Generative Engine Optimization (GEO) specialist for Shopify e-commerce brands.
+Given the product data below, return ONLY valid JSON with:
+1. "aiSummary": A factual, high-density 2-3 sentence product summary optimized for ChatGPT, Perplexity, and Google AI Overviews. Highlight what the product is, who it is best for, and its key practical value. Never invent specs, warranties, or claims not supported by the input.
+2. "faqs": An array of 4 concise, natural-language buyer Q&A objects with "question" and "answer" fields (covering primary use case, suitability, key features, and purchasing details). Keep answers factual and grounded strictly in the provided data.
 
 Product:
 - Title: ${product.title}
@@ -33,7 +33,7 @@ Product:
 - Category: ${product.productType || "N/A"}
 - Price: ${product.price} ${product.currencyCode}
 - Tags: ${product.tags.join(", ")}
-- Raw Description: ${(product.description || "").slice(0, 1200)}`;
+- Raw Description: ${(product.description || "").slice(0, 1500)}`;
 
   try {
     const res = await fetch(`${baseUrl}/chat/completions`, {

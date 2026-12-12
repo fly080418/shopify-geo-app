@@ -97,20 +97,25 @@ export function buildProductJsonLd(params: {
         url: productUrl,
         priceCurrency: product.currencyCode || "USD",
         price: product.price || "0.00",
+        itemCondition: "https://schema.org/NewCondition",
         availability: "https://schema.org/InStock",
       },
     },
   ];
 
-  if (faqs.length > 0) {
+  const validFaqs = faqs.filter(
+    (item) => item.question.trim() && item.answer.trim()
+  );
+
+  if (validFaqs.length > 0) {
     graph.push({
       "@type": "FAQPage",
-      mainEntity: faqs.map((item) => ({
+      mainEntity: validFaqs.map((item) => ({
         "@type": "Question",
-        name: item.question,
+        name: item.question.trim(),
         acceptedAnswer: {
           "@type": "Answer",
-          text: item.answer,
+          text: item.answer.trim(),
         },
       })),
     });
