@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import {
@@ -16,15 +16,17 @@ import {
   Button,
   Card,
   Divider,
+  EmptyState,
+  IndexTable,
   InlineGrid,
   InlineStack,
   Layout,
   Modal,
   Page,
   ProgressBar,
-  ResourceItem,
-  ResourceList,
+  Tabs,
   Text,
+  TextField,
 } from "@shopify/polaris";
 import { authenticate, PLAN_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
@@ -67,7 +69,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   } catch (err) {
     if (err instanceof Response) {
       const bodyText = await err.text().catch(() => "");
-      console.error("Failed to fetch Shopify products (HTTP):", err.status, bodyText);
+      console.error(
+        "Failed to fetch Shopify products (HTTP):",
+        err.status,
+        bodyText
+      );
       syncWarning = `Shopify API ${err.status}: ${bodyText}`;
     } else {
       console.error("Failed to fetch Shopify products:", err);
@@ -112,6 +118,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     shop,
     syncWarning,
+    hasLlmsTxt: Boolean(settings.llmsTxtContent),
     plan: settings.plan,
     planLimit,
     optimizedCount: settings.optimizedCount,
@@ -293,12 +300,29 @@ export default function GeoDashboard() {
   const submit = useSubmit();
 
   const [previewItem, setPreviewItem] = useState<ProductRow | null>(null);
+  const [selectedTab, setSelectedTab] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const isSubmitting = navigation.state === "submitting";
   const activeIntent = navigation.formData?.get("intent");
   const activeProductId = navigation.formData?.get("productId");
 
   const unoptimizedCount = data.products.filter((p) => !p.isOptimized).length;
+
+  const filteredProducts = useMemo(() => {
+    return data.products.filter((p) => {
+      if (selectedTab === 1 && p.isOptimized) return false;
+      if (selectedTab === 2 && !p.isOptimized) return false;
+      if (
+        searchQuery.trim() &&
+        !p.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [data.products, selectedTab, searchQuery]);
 
   const handleOptimize = (productId: string) => {
     const fd = new FormData();
@@ -313,9 +337,118 @@ export default function GeoDashboard() {
     submit(fd, { method: "post" });
   };
 
+  const handleCopySchema = async () => {
+    if (!previewItem?.schemaJsonLd) return;
+    await navigator.clipboard.writeText(previewItem.schemaJsonLd);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const scoreTone =
+    data.avgScore >= 80
+      ? "success"
+      : data.avgScore >= 55
+        ? "attention"
+        : "critical";
+
+  const scoreLabel =
+    data.avgScore >= 80
+      ? "AI-Ready"
+      : data.avgScore >= 55
+        ? "Needs Optimization"
+        : "Low Visibility";
+
+  const tabs = [
+    { id: "all", content: `All (${data.totalProducts})` },
+    { id: "pending", content: `Needs Work (${unoptimizedCount})` },
+    { id: "ready", content: `AI-Ready (${data.optimizedTotal})` },
+  ];
+
+  const rowMarkup = filteredProducts.map((item, index) => {
+    const loading =
+      isSubmitting && activeIntent === "single" && activeProductId === item.id;
+
+    return (
+      <IndexTable.Row id={item.id} key={item.id} position={index}>
+        <IndexTable.Cell>
+          <BlockStack gap="050">
+            <Text variant="bodyMd" fontWeight="semibold" as="span">
+              {item.title}
+            </Text>
+            <Text variant="bodySm" tone="subdued" as="span">
+              /products/{item.handle}
+            </Text>
+          </BlockStack>
+        </IndexTable.Cell>
+
+        <IndexTable.Cell>
+          <Box width="120px">
+            <BlockStack gap="100">
+              <InlineStack align="space-between">
+                <Text variant="bodySm" fontWeight="medium" as="span">
+                  {item.geoScore}/100
+                </Text>
+              </InlineStack>
+              <ProgressBar
+                progress={item.geoScore}
+                size="small"
+                tone={item.geoScore >= 80 ? "success" : "highlight"}
+              />
+            </BlockStack>
+          </Box>
+        </IndexTable.Cell>
+
+        <IndexTable.Cell>
+          {item.isOptimized ? (
+            <Badge tone="success">Schema Active</Badge>
+          ) : (
+            <Badge tone="attention">Not Optimized</Badge>
+          )}
+        </IndexTable.Cell>
+
+        <IndexTable.Cell>
+          <Box maxWidth="260px">
+            {item.issues.length > 0 ? (
+              <Text variant="bodySm" tone="subdued" as="p" truncate>
+                {item.issues[0]}
+                {item.issues.length > 1
+                  ? ` (+${item.issues.length - 1} more)`
+                  : ""}
+              </Text>
+            ) : (
+              <Text variant="bodySm" tone="success" as="p">
+                Ready for ChatGPT &amp; Perplexity
+              </Text>
+            )}
+          </Box>
+        </IndexTable.Cell>
+
+        <IndexTable.Cell>
+          <InlineStack gap="200" align="end">
+            {item.isOptimized && item.schemaJsonLd && (
+              <Button size="slim" onClick={() => setPreviewItem(item)}>
+                Preview
+              </Button>
+            )}
+            <Button
+              size="slim"
+              variant={item.isOptimized ? "secondary" : "primary"}
+              loading={loading}
+              disabled={isSubmitting && !loading}
+              onClick={() => handleOptimize(item.id)}
+            >
+              {item.isOptimized ? "Re-Optimize" : "Optimize"}
+            </Button>
+          </InlineStack>
+        </IndexTable.Cell>
+      </IndexTable.Row>
+    );
+  });
+
   return (
     <Page
-      title="AI Search Optimizer (GEO)"
+      title="RankPulse: AI SEO & GEO"
+      titleMetadata={<Badge tone={scoreTone}>{scoreLabel}</Badge>}
       subtitle="Optimize your Shopify catalog for ChatGPT, Perplexity & AI Shopping"
       primaryAction={{
         content: `Batch Optimize (${Math.min(5, unoptimizedCount)})`,
@@ -323,13 +456,17 @@ export default function GeoDashboard() {
         loading: isSubmitting && activeIntent === "batch",
         disabled: unoptimizedCount === 0 || isSubmitting,
       }}
+      secondaryActions={[
+        { content: "Configure llms.txt", url: "/app/llms" },
+        { content: "Plans & Billing", url: "/app/billing" },
+      ]}
     >
       <BlockStack gap="500">
         {actionData && "error" in actionData && actionData.error && (
           <Banner tone="critical" title="Plan limit reached">
             <p>
               {actionData.error}{" "}
-              <Link to="/app/billing">Go to Plans &amp; Billing →</Link>
+              <Link to="/app/billing">Upgrade your plan →</Link>
             </p>
           </Banner>
         )}
@@ -340,17 +477,26 @@ export default function GeoDashboard() {
           </Banner>
         )}
 
+        {/* 3 KPI 卡片 */}
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
           <Card>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingSm" tone="subdued">
-                Store GEO Score
-              </Text>
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h2" variant="headingSm" tone="subdued">
+                  Store GEO Score
+                </Text>
+                <Badge tone={scoreTone}>{scoreLabel}</Badge>
+              </InlineStack>
               <Text as="p" variant="heading2xl">
-                {data.avgScore} / 100
+                {data.avgScore}
+                <Text as="span" variant="bodyMd" tone="subdued">
+                  {" "}
+                  / 100
+                </Text>
               </Text>
               <ProgressBar
                 progress={data.avgScore}
+                size="small"
                 tone={data.avgScore >= 75 ? "success" : "highlight"}
               />
             </BlockStack>
@@ -358,26 +504,43 @@ export default function GeoDashboard() {
 
           <Card>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingSm" tone="subdued">
-                AI-Ready Products
-              </Text>
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h2" variant="headingSm" tone="subdued">
+                  AI-Ready Products
+                </Text>
+                <Badge tone="info">JSON-LD</Badge>
+              </InlineStack>
               <Text as="p" variant="heading2xl">
-                {data.optimizedTotal} / {data.totalProducts}
+                {data.optimizedTotal}
+                <Text as="span" variant="bodyMd" tone="subdued">
+                  {" "}
+                  / {data.totalProducts}
+                </Text>
               </Text>
               <Text as="p" variant="bodySm" tone="subdued">
-                Injected with Product + FAQ JSON-LD
+                Product + FAQPage schema active
               </Text>
             </BlockStack>
           </Card>
 
           <Card>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingSm" tone="subdued">
-                Current Plan ({data.plan})
-              </Text>
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h2" variant="headingSm" tone="subdued">
+                  Plan Quota ({data.plan})
+                </Text>
+                <Link to="/app/billing">
+                  <Text as="span" variant="bodySm">
+                    Upgrade
+                  </Text>
+                </Link>
+              </InlineStack>
               <Text as="p" variant="heading2xl">
-                {data.optimizedCount} /{" "}
-                {data.planLimit > 10000 ? "∞" : data.planLimit}
+                {data.optimizedCount}
+                <Text as="span" variant="bodyMd" tone="subdued">
+                  {" "}
+                  / {data.planLimit > 10000 ? "∞" : data.planLimit}
+                </Text>
               </Text>
               <Text as="p" variant="bodySm" tone="subdued">
                 Monthly AI optimizations used
@@ -386,91 +549,103 @@ export default function GeoDashboard() {
           </Card>
         </InlineGrid>
 
+        {/* 快速上手引导条 */}
+        <Card>
+          <InlineGrid columns={{ xs: 1, md: 3 }} gap="400">
+            <InlineStack gap="200" blockAlign="center">
+              <Badge tone={data.optimizedTotal > 0 ? "success" : "info"}>
+                Step 1
+              </Badge>
+              <Text as="p" variant="bodySm">
+                Optimize products with AI JSON-LD
+              </Text>
+            </InlineStack>
+            <InlineStack gap="200" blockAlign="center">
+              <Badge tone={data.hasLlmsTxt ? "success" : "info"}>Step 2</Badge>
+              <Text as="p" variant="bodySm">
+                Publish your store{" "}
+                <Link to="/app/llms">llms.txt directory</Link>
+              </Text>
+            </InlineStack>
+            <InlineStack gap="200" blockAlign="center">
+              <Badge tone="info">Step 3</Badge>
+              <Text as="p" variant="bodySm">
+                Enable App Embed in Theme Editor
+              </Text>
+            </InlineStack>
+          </InlineGrid>
+        </Card>
+
+        {/* 商品专业表格 */}
         <Layout>
           <Layout.Section>
             <Card padding="0">
-              <Box padding="400">
-                <Text as="h2" variant="headingMd">
-                  Product GEO Audit &amp; One-Click Optimization
-                </Text>
-              </Box>
-              <ResourceList
-                resourceName={{ singular: "product", plural: "products" }}
-                items={data.products}
-                renderItem={(item) => {
-                  const loading =
-                    isSubmitting &&
-                    activeIntent === "single" &&
-                    activeProductId === item.id;
-                  return (
-                    <ResourceItem id={item.id} onClick={() => {}}>
-                      <InlineStack align="space-between" blockAlign="center">
-                        <BlockStack gap="100">
-                          <InlineStack gap="200" blockAlign="center">
-                            <Text as="h3" variant="bodyMd" fontWeight="bold">
-                              {item.title}
-                            </Text>
-                            <Badge
-                              tone={
-                                item.geoScore >= 80
-                                  ? "success"
-                                  : item.geoScore >= 50
-                                    ? "attention"
-                                    : "critical"
-                              }
-                            >
-                              {`Score: ${item.geoScore}`}
-                            </Badge>
-                            {item.isOptimized && (
-                              <Badge tone="info">Schema Active</Badge>
-                            )}
-                          </InlineStack>
-                          {item.issues.length > 0 ? (
-                            <Text as="p" variant="bodySm" tone="subdued">
-                              Issues: {item.issues.join(" • ")}
-                            </Text>
-                          ) : (
-                            <Text as="p" variant="bodySm" tone="success">
-                              Ready for ChatGPT &amp; Perplexity citations
-                            </Text>
-                          )}
-                        </BlockStack>
+              <Tabs tabs={tabs} selected={selectedTab} onSelect={setSelectedTab}>
+                <Box padding="300">
+                  <TextField
+                    label="Search products"
+                    labelHidden
+                    value={searchQuery}
+                    onChange={setSearchQuery}
+                    placeholder="Filter products by title..."
+                    autoComplete="off"
+                    clearButton
+                    onClearButtonClick={() => setSearchQuery("")}
+                  />
+                </Box>
 
-                        <InlineStack gap="200">
-                          {item.isOptimized && item.schemaJsonLd && (
-                            <Button onClick={() => setPreviewItem(item)}>
-                              Preview
-                            </Button>
-                          )}
-                          <Button
-                            variant={item.isOptimized ? "secondary" : "primary"}
-                            loading={loading}
-                            disabled={isSubmitting && !loading}
-                            onClick={() => handleOptimize(item.id)}
-                          >
-                            {item.isOptimized
-                              ? "Re-Optimize"
-                              : "Optimize with AI"}
-                          </Button>
-                        </InlineStack>
-                      </InlineStack>
-                    </ResourceItem>
-                  );
-                }}
-              />
+                {filteredProducts.length === 0 ? (
+                  <Box padding="600">
+                    <EmptyState
+                      heading="No matching products"
+                      image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
+                    >
+                      <p>Try clearing your search filter or switching tabs.</p>
+                    </EmptyState>
+                  </Box>
+                ) : (
+                  <IndexTable
+                    resourceName={{ singular: "product", plural: "products" }}
+                    itemCount={filteredProducts.length}
+                    selectable={false}
+                    headings={[
+                      { title: "Product" },
+                      { title: "GEO Score" },
+                      { title: "Status" },
+                      { title: "Top Diagnosis" },
+                      { title: "Actions", alignment: "end" },
+                    ]}
+                  >
+                    {rowMarkup}
+                  </IndexTable>
+                )}
+              </Tabs>
             </Card>
           </Layout.Section>
         </Layout>
       </BlockStack>
 
+      {/* AI 优化结果预览弹窗 */}
       <Modal
         open={Boolean(previewItem)}
-        onClose={() => setPreviewItem(null)}
+        onClose={() => {
+          setPreviewItem(null);
+          setCopied(false);
+        }}
         title={previewItem ? `AI GEO Preview: ${previewItem.title}` : ""}
         primaryAction={{
-          content: "Close",
-          onAction: () => setPreviewItem(null),
+          content: copied ? "Copied!" : "Copy JSON-LD",
+          onAction: handleCopySchema,
         }}
+        secondaryActions={[
+          {
+            content: "Close",
+            onAction: () => {
+              setPreviewItem(null);
+              setCopied(false);
+            },
+          },
+        ]}
       >
         <Modal.Section>
           {previewItem && (
@@ -479,9 +654,15 @@ export default function GeoDashboard() {
                 <Text as="h3" variant="headingSm">
                   AI Shopping Summary
                 </Text>
-                <Text as="p" variant="bodyMd">
-                  {previewItem.aiSummary || "N/A"}
-                </Text>
+                <Box
+                  padding="300"
+                  background="bg-surface-secondary"
+                  borderRadius="200"
+                >
+                  <Text as="p" variant="bodyMd">
+                    {previewItem.aiSummary || "N/A"}
+                  </Text>
+                </Box>
               </BlockStack>
 
               <Divider />
@@ -491,7 +672,12 @@ export default function GeoDashboard() {
                   Generated FAQs ({previewItem.faqs.length})
                 </Text>
                 {previewItem.faqs.map((faq, idx) => (
-                  <Box key={idx} padding="200" background="bg-surface-secondary" borderRadius="200">
+                  <Box
+                    key={idx}
+                    padding="300"
+                    background="bg-surface-secondary"
+                    borderRadius="200"
+                  >
                     <BlockStack gap="100">
                       <Text as="p" variant="bodyMd" fontWeight="semibold">
                         Q: {faq.question}
@@ -512,8 +698,9 @@ export default function GeoDashboard() {
                 </Text>
                 <pre
                   style={{
-                    background: "#f6f6f7",
-                    padding: "12px",
+                    background: "#1e1e1e",
+                    color: "#d4d4d4",
+                    padding: "14px",
                     borderRadius: "8px",
                     overflowX: "auto",
                     fontSize: "11px",
