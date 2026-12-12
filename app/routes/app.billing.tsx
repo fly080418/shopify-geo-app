@@ -14,13 +14,15 @@ import {
 import { authenticate, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
 import prisma from "../db.server";
 
+const isTestBilling = () => process.env.SHOPIFY_BILLING_TEST !== "false";
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { billing, session } = await authenticate.admin(request);
   const shop = session.shop;
 
   const { hasActivePayment, appSubscriptions } = await billing.check({
     plans: [STARTER_PLAN, PRO_PLAN],
-    isTest: process.env.NODE_ENV !== "production",
+    isTest: isTestBilling(),
   });
 
   let activePlan = "FREE";
@@ -46,14 +48,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (selected === "STARTER") {
     return billing.request({
       plan: STARTER_PLAN,
-      isTest: process.env.NODE_ENV !== "production",
+      isTest: isTestBilling(),
     });
   }
 
   if (selected === "PRO") {
     return billing.request({
       plan: PRO_PLAN,
-      isTest: process.env.NODE_ENV !== "production",
+      isTest: isTestBilling(),
     });
   }
 
