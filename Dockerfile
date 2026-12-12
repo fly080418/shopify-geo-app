@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
@@ -9,7 +9,7 @@ COPY . .
 RUN npx prisma generate
 RUN npm run build
 
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
@@ -22,5 +22,5 @@ COPY --from=builder /app/prisma ./prisma
 
 EXPOSE 8080
 
-# 启动前尝试同步数据库表（不阻塞服务监听 8080 端口）
-CMD ["sh", "-c", "npx prisma db push --skip-generate || echo 'prisma db push skipped'; exec npx remix-serve ./build/server/index.js"]
+# 后台异步同步表结构，主进程直接秒启监听 8080 端口
+CMD ["sh", "-c", "(npx prisma db push --skip-generate || true) & exec ./node_modules/.bin/remix-serve ./build/server/index.js"]

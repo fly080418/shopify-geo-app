@@ -26,7 +26,9 @@ const shopify = shopifyApp({
     "write_products",
     "write_app_proxy",
   ],
-  appUrl: process.env.SHOPIFY_APP_URL || "",
+  appUrl:
+    process.env.SHOPIFY_APP_URL ||
+    "https://shopify-geo-app-585472031705.us-central1.run.app",
   authPathPrefix: "/auth",
   sessionStorage: new PrismaSessionStorage(prisma),
   distribution: AppDistribution.AppStore,
