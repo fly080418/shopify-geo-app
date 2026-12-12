@@ -1,0 +1,23 @@
+{% comment %}
+  App Embed Block: 自动将 GEO 优化后的 Product + FAQPage JSON-LD 注入商品页 <head>
+{% endcomment %}
+{% if request.page_type == 'product' and product.metafields.geo_optimizer.schema_json_ld != blank %}
+  <script type="application/ld+json">
+    {{ product.metafields.geo_optimizer.schema_json_ld.value }}
+  </script>
+{% endif %}
+
+{% schema %}
+{
+  "name": "AI Search GEO Schema",
+  "target": "head",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enabled",
+      "label": "Enable AI Search JSON-LD Injection",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

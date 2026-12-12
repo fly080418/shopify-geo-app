@@ -1,0 +1,37 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+name = "AI Search Optimizer GEO"
+handle = "ai-search-optimizer-geo"
+application_url = "https://example.com"
+embedded = true
+client_id = "07721456ab6ad906a0f4c86db40a398a"
+
+[build]
+automatically_update_urls_on_dev = true
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_products,write_products,write_app_proxy"
+
+[auth]
+redirect_urls = [
+  "https://example.com/auth/callback",
+  "https://example.com/auth/shopify/callback",
+  "https://example.com/api/auth/callback"
+]
+
+[webhooks]
+api_version = "2027-01"
+
+# 本机 --use-localhost 调试模式暂不启用公网 Webhook 与 App Proxy，正式部署到公网服务器时取消注释即可
+# [[webhooks.subscriptions]]
+# uri = "/webhooks/app/uninstalled"
+# topics = [ "app/uninstalled" ]
+
+# [app_proxy]
+# url = "https://example.com/proxy/llms"
+# subpath = "geo"
+# prefix = "apps"
+
+[pos]
+embedded = false

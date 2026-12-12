@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model ShopSettings {
+  id                 String   @id @default(cuid())
+  shop               String   @unique
+  plan               String   @default("FREE") // FREE | STARTER | PRO
+  optimizedCount     Int      @default(0)
+  brandSummary       String   @default("")
+  shippingPolicyText String   @default("")
+  returnPolicyText   String   @default("")
+  llmsTxtContent     String   @default("")
+  updatedAt          DateTime @updatedAt
+  createdAt          DateTime @default(now())
+}
+
+model ProductGeoRecord {
+  id                String   @id @default(cuid())
+  shop              String
+  productId         String
+  title             String
+  handle            String
+  geoScore          Int      @default(0)
+  issuesJson        String   @default("[]")
+  aiSummary         String   @default("")
+  faqJson           String   @default("[]")
+  schemaJsonLd      String   @default("")
+  isOptimized       Boolean  @default(false)
+  lastOptimizedAt   DateTime?
+  updatedAt         DateTime @updatedAt
+
+  @@unique([shop, productId])
+  @@index([shop])
+}
