@@ -57,7 +57,7 @@ export default function PrivacyPolicyPage() {
       <h2>4. Contact Us</h2>
       <p>
         For privacy inquiries or data deletion requests, please contact:{" "}
-        <strong>support@rankpulselabs.com</strong>
+        <strong>fly070418@gmail.com</strong>
       </p>
     </main>
   );
