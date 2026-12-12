@@ -2,7 +2,7 @@
 
 name = "AI Search Optimizer GEO"
 handle = "ai-search-optimizer-geo"
-application_url = "https://shopify-geo-app-585472031705.us-central1.run.app"
+application_url = "https://rankpulse-geo-585472031705.europe-west1.run.app"
 embedded = true
 client_id = "07721456ab6ad906a0f4c86db40a398a"
 
@@ -15,9 +15,9 @@ scopes = "read_products,write_products,write_app_proxy"
 
 [auth]
 redirect_urls = [
-  "https://shopify-geo-app-585472031705.us-central1.run.app/auth/callback",
-  "https://shopify-geo-app-585472031705.us-central1.run.app/auth/shopify/callback",
-  "https://shopify-geo-app-585472031705.us-central1.run.app/api/auth/callback"
+  "https://rankpulse-geo-585472031705.europe-west1.run.app/auth/callback",
+  "https://rankpulse-geo-585472031705.europe-west1.run.app/auth/shopify/callback",
+  "https://rankpulse-geo-585472031705.europe-west1.run.app/api/auth/callback"
 ]
 
 [webhooks]
@@ -32,7 +32,7 @@ api_version = "2027-01"
   compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
 
 [app_proxy]
-url = "https://shopify-geo-app-585472031705.us-central1.run.app/proxy/llms"
+url = "https://rankpulse-geo-585472031705.europe-west1.run.app/proxy/llms"
 subpath = "geo"
 prefix = "apps"
 

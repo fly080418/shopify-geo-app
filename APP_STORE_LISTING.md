@@ -11,9 +11,9 @@
 * **App card subtitle** (<= 62 chars):
   `Rank products in ChatGPT & Perplexity with JSON-LD & llms.txt`
 * **App URL**:
-  `https://shopify-geo-app-585472031705.us-central1.run.app`
+  `https://rankpulse-geo-585472031705.europe-west1.run.app`
 * **Privacy policy URL**:
-  `https://shopify-geo-app-585472031705.us-central1.run.app/privacy`
+  `https://rankpulse-geo-585472031705.europe-west1.run.app/privacy`
 * **Category**:
   - Primary: `Store design` -> `SEO` (or `Marketing and conversion` -> `SEO`)
 

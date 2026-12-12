@@ -28,7 +28,7 @@ const shopify = shopifyApp({
   ],
   appUrl:
     process.env.SHOPIFY_APP_URL ||
-    "https://shopify-geo-app-585472031705.us-central1.run.app",
+    "https://rankpulse-geo-585472031705.europe-west1.run.app",
   authPathPrefix: "/auth",
   sessionStorage: new PrismaSessionStorage(prisma),
   distribution: AppDistribution.AppStore,
