@@ -2,7 +2,7 @@
 
 name = "AI Search Optimizer GEO"
 handle = "ai-search-optimizer-geo"
-application_url = "https://example.com"
+application_url = "https://shopify-geo-app-585472031705.us-central1.run.app"
 embedded = true
 client_id = "07721456ab6ad906a0f4c86db40a398a"
 
@@ -15,23 +15,22 @@ scopes = "read_products,write_products,write_app_proxy"
 
 [auth]
 redirect_urls = [
-  "https://example.com/auth/callback",
-  "https://example.com/auth/shopify/callback",
-  "https://example.com/api/auth/callback"
+  "https://shopify-geo-app-585472031705.us-central1.run.app/auth/callback",
+  "https://shopify-geo-app-585472031705.us-central1.run.app/auth/shopify/callback",
+  "https://shopify-geo-app-585472031705.us-central1.run.app/api/auth/callback"
 ]
 
 [webhooks]
 api_version = "2027-01"
 
-# 本机 --use-localhost 调试模式暂不启用公网 Webhook 与 App Proxy，正式部署到公网服务器时取消注释即可
-# [[webhooks.subscriptions]]
-# uri = "/webhooks/app/uninstalled"
-# topics = [ "app/uninstalled" ]
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = [ "app/uninstalled" ]
 
-# [app_proxy]
-# url = "https://example.com/proxy/llms"
-# subpath = "geo"
-# prefix = "apps"
+[app_proxy]
+url = "https://shopify-geo-app-585472031705.us-central1.run.app/proxy/llms"
+subpath = "geo"
+prefix = "apps"
 
 [pos]
 embedded = false
