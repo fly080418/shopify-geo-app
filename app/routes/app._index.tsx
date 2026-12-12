@@ -477,6 +477,150 @@ export default function GeoDashboard() {
           </Banner>
         )}
 
+        {/* 酷炫深邃极光科技感 Hero Banner */}
+        <div
+          style={{
+            position: "relative",
+            overflow: "hidden",
+            borderRadius: "16px",
+            padding: "28px 32px",
+            color: "#ffffff",
+            background:
+              "radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.38) 0%, transparent 45%), radial-gradient(circle at 15% 80%, rgba(59, 130, 246, 0.35) 0%, transparent 50%), linear-gradient(135deg, #0b1120 0%, #111c3a 55%, #0d2b2a 100%)",
+            boxShadow: "0 12px 32px rgba(15, 23, 42, 0.22)",
+            border: "1px solid rgba(255, 255, 255, 0.1)",
+          }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              backgroundImage:
+                "linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)",
+              backgroundSize: "28px 28px",
+              pointerEvents: "none",
+            }}
+          />
+          <div
+            style={{
+              position: "relative",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "24px",
+            }}
+          >
+            <div style={{ maxWidth: "560px" }}>
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "4px 12px",
+                  borderRadius: "999px",
+                  background: "rgba(16, 185, 129, 0.18)",
+                  border: "1px solid rgba(52, 211, 153, 0.4)",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "#6ee7b7",
+                  marginBottom: "12px",
+                }}
+              >
+                <span>✦ AI Search Visibility Engine</span>
+                <span>•</span>
+                <span>ChatGPT / Perplexity / Claude</span>
+              </div>
+              <div
+                style={{
+                  fontSize: "24px",
+                  fontWeight: 700,
+                  lineHeight: 1.25,
+                  letterSpacing: "-0.02em",
+                  marginBottom: "8px",
+                }}
+              >
+                Turn Your Store Into an AI-Recommended Brand
+              </div>
+              <div
+                style={{
+                  fontSize: "13px",
+                  color: "rgba(226, 232, 240, 0.82)",
+                  lineHeight: 1.5,
+                }}
+              >
+                Auto-generate factual product summaries, FAQs, Schema.org
+                JSON-LD, and hosted llms.txt so AI shopping assistants cite and
+                recommend your products first.
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "16px",
+                background: "rgba(255, 255, 255, 0.07)",
+                backdropFilter: "blur(10px)",
+                border: "1px solid rgba(255, 255, 255, 0.14)",
+                borderRadius: "14px",
+                padding: "16px 22px",
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: "11px",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.08em",
+                    color: "rgba(203, 213, 225, 0.85)",
+                    marginBottom: "4px",
+                  }}
+                >
+                  Store GEO Score
+                </div>
+                <div
+                  style={{
+                    fontSize: "34px",
+                    fontWeight: 800,
+                    lineHeight: 1,
+                    color: data.avgScore >= 75 ? "#34d399" : "#fbbf24",
+                  }}
+                >
+                  {data.avgScore}
+                  <span
+                    style={{
+                      fontSize: "14px",
+                      fontWeight: 500,
+                      color: "rgba(203, 213, 225, 0.7)",
+                    }}
+                  >
+                    {" "}
+                    / 100
+                  </span>
+                </div>
+              </div>
+              <div
+                style={{
+                  width: "1px",
+                  height: "42px",
+                  background: "rgba(255, 255, 255, 0.15)",
+                }}
+              />
+              <div style={{ fontSize: "12px", color: "#e2e8f0", lineHeight: 1.7 }}>
+                <div>
+                  ✓ <strong>{data.optimizedTotal}</strong> / {data.totalProducts}{" "}
+                  AI-Ready
+                </div>
+                <div>
+                  ✦ Plan: <strong>{data.plan}</strong> ({data.optimizedCount}/
+                  {data.planLimit > 10000 ? "∞" : data.planLimit})
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* 3 KPI 卡片 */}
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
           <Card>
