@@ -24,8 +24,9 @@ COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/build ./build
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/scripts ./scripts
 
 EXPOSE 8080
 
-# 后台异步同步表结构，主进程直接秒启监听 8080 端口
-CMD ["sh", "-c", "(npx prisma db push --skip-generate || true) & exec ./node_modules/.bin/remix-serve ./build/server/index.js"]
+# 后台自动确保 Schema 存在并同步表结构，主进程直接秒启监听 8080 端口
+CMD ["sh", "-c", "(node scripts/init-db.mjs && npx prisma db push --skip-generate || true) & exec ./node_modules/.bin/remix-serve ./build/server/index.js"]
