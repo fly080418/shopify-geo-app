@@ -1,0 +1,469 @@
+import { useEffect, useState } from "react";
+import type {
+  ActionFunctionArgs,
+  HeadersFunction,
+  LoaderFunctionArgs,
+} from "@remix-run/node";
+import { json } from "@remix-run/node";
+import {
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteError,
+  useSearchParams,
+  useSubmit,
+} from "@remix-run/react";
+import { boundary } from "@shopify/shopify-app-remix/server";
+import { Banner, Page } from "@shopify/polaris";
+import { authenticate } from "../shopify.server";
+import {
+  addProductMediaFromUrl,
+  fetchShopifyProducts,
+} from "../services/shopify-sync.server";
+import {
+  generateTemplateProductImage,
+  IMAGE_TEMPLATES,
+} from "../services/image-studio.server";
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { admin, session } = await authenticate.admin(request);
+  const products = await fetchShopifyProducts(admin, 50);
+
+  return json({
+    shop: session.shop,
+    hasApiKey: Boolean(process.env.ARK_API_KEY),
+    products: products.map((p) => ({
+      id: p.id,
+      title: p.title,
+      productType: p.productType,
+      imageUrl: p.imageUrl || "",
+      imageAltText: p.imageAltText || "",
+    })),
+    templates: IMAGE_TEMPLATES.map((t) => ({
+      id: t.id,
+      name: t.name,
+      nameZh: t.nameZh,
+      badge: t.badge,
+      description: t.description,
+      descriptionZh: t.descriptionZh,
+      accent: t.accent,
+      transparent: Boolean(t.transparent),
+    })),
+  });
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { admin } = await authenticate.admin(request);
+  const formData = await request.formData();
+  const intent = String(formData.get("intent") || "generate");
+  const productId = String(formData.get("productId") || "");
+
+  if (intent === "sync_to_shopify") {
+    const generatedUrl = String(formData.get("generatedUrl") || "");
+    const altText = String(formData.get("altText") || "");
+    if (!productId || !generatedUrl) {
+      return json(
+        { ok: false, error: "Missing productId or generated image URL." },
+        { status: 400 }
+      );
+    }
+    try {
+      await addProductMediaFromUrl(admin, productId, generatedUrl, altText);
+      return json({
+        ok: true,
+        synced: true,
+        generatedUrl,
+        productId,
+        message: "Successfully synced AI-optimized image to Shopify product gallery!",
+      });
+    } catch (err) {
+      return json(
+        {
+          ok: false,
+          generatedUrl,
+          productId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+        { status: 500 }
+      );
+    }
+  }
+
+  const templateId = String(formData.get("templateId") || "studio_white");
+  const customNote = String(formData.get("customNote") || "");
+  const allProducts = await fetchShopifyProducts(admin, 50);
+  const target = allProducts.find((p) => p.id === productId);
+  if (!target) {
+    return json({ ok: false, error: "Product not found." }, { status: 404 });
+  }
+
+  try {
+    const result = await generateTemplateProductImage({
+      sourceImageUrl: target.imageUrl,
+      productTitle: target.title,
+      productType: target.productType,
+      templateId,
+      customNote,
+    });
+    return json({
+      ok: true,
+      synced: false,
+      productId: target.id,
+      templateId,
+      generatedUrl: result.imageUrl,
+      size: result.size,
+      model: result.model,
+      message: `Generated 2K product image (${result.size}) with Seedream!`,
+    });
+  } catch (err) {
+    return json(
+      {
+        ok: false,
+        productId: target.id,
+        error: err instanceof Error ? err.message : String(err),
+      },
+      { status: 500 }
+    );
+  }
+};
+
+export default function AiImageStudioPage() {
+  const data = useLoaderData<typeof loader>();
+  const actionData = useActionData<typeof action>() as
+    | {
+        ok?: boolean;
+        synced?: boolean;
+        productId?: string;
+        generatedUrl?: string;
+        size?: string;
+        message?: string;
+        error?: string;
+      }
+    | undefined;
+  const navigation = useNavigation();
+  const submit = useSubmit();
+  const [searchParams] = useSearchParams();
+
+  const initialProductId =
+    searchParams.get("productId") || data.products[0]?.id || "";
+  const [selectedProductId, setSelectedProductId] = useState(initialProductId);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(
+    data.templates[0]?.id || "studio_white"
+  );
+  const [customNote, setCustomNote] = useState("");
+  const [isZh, setIsZh] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("rp_ui_locale");
+    setIsZh(saved === "zh");
+  }, []);
+
+  const selectedProduct =
+    data.products.find((p) => p.id === selectedProductId) || data.products[0];
+  const isBusy = navigation.state !== "idle";
+  const activeIntent = navigation.formData?.get("intent");
+
+  const generatedUrl =
+    actionData?.productId === selectedProduct?.id ? actionData?.generatedUrl : "";
+
+  const handleGenerate = () => {
+    if (!selectedProduct) return;
+    const fd = new FormData();
+    fd.append("intent", "generate");
+    fd.append("productId", selectedProduct.id);
+    fd.append("templateId", selectedTemplateId);
+    fd.append("customNote", customNote);
+    submit(fd, { method: "post" });
+  };
+
+  const handleSyncToShopify = () => {
+    if (!selectedProduct || !generatedUrl) return;
+    const fd = new FormData();
+    fd.append("intent", "sync_to_shopify");
+    fd.append("productId", selectedProduct.id);
+    fd.append("generatedUrl", generatedUrl);
+    fd.append(
+      "altText",
+      selectedProduct.imageAltText ||
+        `${selectedProduct.title} — AI studio product photo`
+    );
+    submit(fd, { method: "post" });
+  };
+
+  return (
+    <Page
+      title={isZh ? "AI 商品图工作室 (Seedream 5.5)" : "AI Image Studio (Seedream 5.5)"}
+      subtitle={
+        isZh
+          ? "按高转化电商模板一键优化商品主图，保持原商品不变形，满意直接同步至 Shopify 相册"
+          : "1-click template product photography powered by Seedream 5.5 — keep product intact, upgrade lighting & background"
+      }
+      backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 18, paddingBottom: 32 }}>
+        {!data.hasApiKey && (
+          <Banner
+            tone="warning"
+            title={isZh ? "尚未配置 ARK_API_KEY" : "ARK_API_KEY not configured"}
+          >
+            <p>
+              {isZh
+                ? "请在 Cloud Run 环境变量中添加 ARK_API_KEY 与 ARK_IMAGE_MODEL=doubao-seedream-5-5-261028 后即可一键出图。"
+                : "Add ARK_API_KEY and ARK_IMAGE_MODEL=doubao-seedream-5-5-261028 to your Cloud Run environment variables to enable generation."}
+            </p>
+          </Banner>
+        )}
+
+        {actionData?.error && (
+          <Banner tone="critical" title={isZh ? "操作失败" : "Generation failed"}>
+            <p>{actionData.error}</p>
+          </Banner>
+        )}
+
+        {actionData?.ok && actionData?.message && (
+          <Banner tone="success" title={isZh ? "完成" : "Success"}>
+            <p>{actionData.message}</p>
+          </Banner>
+        )}
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "minmax(320px, 1.05fr) minmax(320px, 1.15fr)",
+            gap: 20,
+            alignItems: "start",
+          }}
+        >
+          {/* 左侧：商品 + 模板选择 */}
+          <div className="rp-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+                {isZh ? "1. 选择要优化的商品" : "1. Select Product"}
+              </div>
+              <select
+                value={selectedProduct?.id || ""}
+                onChange={(e) => setSelectedProductId(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  border: "1px solid #cbd5e1",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: "#fff",
+                }}
+              >
+                {data.products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+                {isZh ? "2. 选择电商模板（锁死原商品不变形）" : "2. Choose E-Commerce Template"}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
+                {data.templates.map((tpl) => {
+                  const active = selectedTemplateId === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => setSelectedTemplateId(tpl.id)}
+                      style={{
+                        textAlign: "left",
+                        padding: "12px 14px",
+                        borderRadius: 12,
+                        cursor: "pointer",
+                        background: active ? "#f0fdf4" : "#ffffff",
+                        border: active ? `2px solid ${tpl.accent}` : "1px solid #e2e8f0",
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <span style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
+                          {isZh ? tpl.nameZh : tpl.name}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                            background: `${tpl.accent}18`,
+                            color: tpl.accent,
+                          }}
+                        >
+                          {tpl.badge}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>
+                        {isZh ? tpl.descriptionZh : tpl.description}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
+                {isZh ? "3. 可选微调要求（留空即可）" : "3. Optional Styling Note"}
+              </div>
+              <input
+                type="text"
+                value={customNote}
+                onChange={(e) => setCustomNote(e.target.value)}
+                placeholder={
+                  isZh
+                    ? "例如：加一点冬季雪地反光 / 柔和暖色调..."
+                    : "e.g. subtle winter snow reflection, warm afternoon light..."
+                }
+                style={{
+                  width: "100%",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  border: "1px solid #cbd5e1",
+                  fontSize: 13,
+                  boxSizing: "border-box",
+                }}
+              />
+            </div>
+
+            <button
+              type="button"
+              className="rp-btn-primary"
+              disabled={isBusy || !selectedProduct || !data.hasApiKey}
+              onClick={handleGenerate}
+              style={{ width: "100%", padding: "12px 16px", fontSize: 14 }}
+            >
+              {isBusy && activeIntent === "generate"
+                ? isZh
+                  ? "✦ Seedream 5.5 正在生成 2K 高清图（约 15 秒）..."
+                  : "✦ Generating 2K Image with Seedream 5.5 (~15s)..."
+                : isZh
+                  ? "✦ 一键按模板生成 2K 优化图"
+                  : "✦ Generate 2K Optimized Product Image"}
+            </button>
+          </div>
+
+          {/* 右侧：原图 vs AI 优化图对比 */}
+          <div className="rp-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
+              {isZh ? "效果对比（原图 vs AI 优化图）" : "Before & After Comparison"}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#64748b", marginBottom: 6 }}>
+                  {isZh ? "Shopify 原图" : "Original Product Image"}
+                </div>
+                <div
+                  style={{
+                    aspectRatio: "1 / 1",
+                    borderRadius: 12,
+                    border: "1px solid #e2e8f0",
+                    background: "#f8fafc",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
+                  }}
+                >
+                  {selectedProduct?.imageUrl ? (
+                    <img
+                      src={selectedProduct.imageUrl}
+                      alt={selectedProduct.title}
+                      style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                      {isZh ? "该商品暂无主图（将按标题生成）" : "No image yet (text-to-image)"}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#059669", marginBottom: 6 }}>
+                  {isZh ? "✦ AI 模板优化图 (2K 无水印)" : "✦ AI Optimized (2K No Watermark)"}
+                </div>
+                <div
+                  style={{
+                    aspectRatio: "1 / 1",
+                    borderRadius: 12,
+                    border: generatedUrl ? "2px solid #10b981" : "1px dashed #cbd5e1",
+                    background:
+                      "repeating-conic-gradient(#f1f5f9 0% 25%, #ffffff 0% 50%) 50% / 16px 16px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
+                  }}
+                >
+                  {generatedUrl ? (
+                    <img
+                      src={generatedUrl}
+                      alt="AI Optimized"
+                      style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: 12, color: "#94a3b8", textAlign: "center", padding: 12 }}>
+                      {isZh
+                        ? "在左侧选好模板后点击一键生成"
+                        : "Pick a template on the left and click Generate"}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {generatedUrl && (
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="rp-btn-primary"
+                  disabled={isBusy || actionData?.synced}
+                  onClick={handleSyncToShopify}
+                  style={{ flex: 1 }}
+                >
+                  {isBusy && activeIntent === "sync_to_shopify"
+                    ? isZh
+                      ? "同步中..."
+                      : "Syncing to Shopify..."
+                    : actionData?.synced
+                      ? isZh
+                        ? "✓ 已同步到 Shopify 商品相册"
+                        : "✓ Synced to Shopify Gallery"
+                      : isZh
+                        ? "✦ 一键同步到 Shopify 商品图"
+                        : "✦ Sync to Shopify Product Gallery"}
+                </button>
+                <a
+                  href={generatedUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rp-btn-secondary"
+                  style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+                >
+                  {isZh ? "⬇ 下载 2K PNG" : "⬇ Download 2K PNG"}
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+export function ErrorBoundary() {
+  return boundary.error(useRouteError());
+}
+
+export const headers: HeadersFunction = (headersArgs) => {
+  return boundary.headers(headersArgs);
+};

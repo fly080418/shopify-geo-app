@@ -628,6 +628,14 @@ export default function GeoDashboard() {
               </option>
             ))}
           </select>
+          <Link
+            to="/app/studio"
+            className="rp-btn-secondary"
+            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <span>🎨</span>
+            <span>{uiLocale === "zh" ? "AI 商品图工作室" : "AI Image Studio"}</span>
+          </Link>
           <button
             type="button"
             className="rp-btn-primary"
@@ -1131,24 +1139,33 @@ export default function GeoDashboard() {
                       </td>
 
                       <td>
-                        {item.imageAltText ? (
-                          <span className="rp-pill rp-pill-green" title={item.imageAltText}>
-                            {t.imageReady}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          {item.imageAltText ? (
+                            <span className="rp-pill rp-pill-green" title={item.imageAltText}>
+                              {t.imageReady}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="rp-btn-secondary rp-btn-sm"
+                              disabled={isSubmitting}
+                              onClick={() => handleFixImage(item.id)}
+                            >
+                              {isSubmitting &&
+                              activeIntent === "fix_image" &&
+                              activeProductId === item.id
+                                ? t.fixing
+                                : t.fixImage}
+                            </button>
+                          )}
+                          <Link
+                            to={`/app/studio?productId=${encodeURIComponent(item.id)}`}
                             className="rp-btn-secondary rp-btn-sm"
-                            disabled={isSubmitting}
-                            onClick={() => handleFixImage(item.id)}
+                            style={{ textDecoration: "none" }}
                           >
-                            {isSubmitting &&
-                            activeIntent === "fix_image" &&
-                            activeProductId === item.id
-                              ? t.fixing
-                              : t.fixImage}
-                          </button>
-                        )}
+                            {uiLocale === "zh" ? "🎨 模板换图" : "🎨 Studio"}
+                          </Link>
+                        </div>
                       </td>
 
                       <td style={{ maxWidth: 260, color: "#64748b", fontSize: 12 }}>

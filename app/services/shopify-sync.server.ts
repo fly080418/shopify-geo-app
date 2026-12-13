@@ -240,3 +240,54 @@ export async function updateProductImageAltText(
     console.error("updateProductImageAltText skipped:", err);
   }
 }
+
+const CREATE_PRODUCT_MEDIA_MUTATION = `#graphql
+  mutation AddProductMediaFromUrl($productId: ID!, $media: [CreateMediaInput!]!) {
+    productCreateMedia(productId: $productId, media: $media) {
+      media {
+        id
+        status
+      }
+      mediaUserErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+/**
+ * 将 AI Image Studio 生成的高清商品图直接追加到 Shopify 商品相册
+ */
+export async function addProductMediaFromUrl(
+  admin: AdminGraphqlClient,
+  productId: string,
+  imageUrl: string,
+  altText: string
+): Promise<void> {
+  const res = await admin.graphql(CREATE_PRODUCT_MEDIA_MUTATION, {
+    variables: {
+      productId,
+      media: [
+        {
+          originalSource: imageUrl,
+          alt: altText.trim().slice(0, 125),
+          mediaContentType: "IMAGE",
+        },
+      ],
+    },
+  });
+  const json = (await res.json()) as {
+    data?: {
+      productCreateMedia?: {
+        mediaUserErrors?: Array<{ message: string }>;
+      };
+    };
+  };
+  const errs = json.data?.productCreateMedia?.mediaUserErrors || [];
+  if (errs.length > 0) {
+    throw new Error(
+      `Shopify productCreateMedia error: ${errs.map((e) => e.message).join("; ")}`
+    );
+  }
+}
