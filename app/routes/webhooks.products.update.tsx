@@ -36,6 +36,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const image = p.image as { src?: string } | undefined;
     const tagsStr = String(p.tags || "");
 
+    let oldPrice = "";
+    let oldCurrency = "USD";
+    if (existing.schemaJsonLd) {
+      try {
+        const parsed = JSON.parse(existing.schemaJsonLd) as {
+          "@graph"?: Array<{ offers?: { price?: string | number; priceCurrency?: string } }>;
+        };
+        const offers = parsed["@graph"]?.[0]?.offers;
+        if (offers?.price !== undefined) oldPrice = String(offers.price);
+        if (offers?.priceCurrency) oldCurrency = String(offers.priceCurrency);
+      } catch {
+        // ignore parse error
+      }
+    }
+
     const updatedProduct: ShopifyProductInput = {
       id: productId,
       title: String(p.title || existing.title),
@@ -47,23 +62,32 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ? tagsStr.split(",").map((t) => t.trim()).filter(Boolean)
         : [],
       price: variants[0]?.price || "0.00",
-      currencyCode: "USD",
+      currencyCode: oldCurrency,
       imageUrl: image?.src,
       hasGeoMetafield: existing.isOptimized,
     };
 
     const audit = auditProductGeo(updatedProduct);
     let schemaJsonLd = existing.schemaJsonLd;
+    let syncedSummary = existing.aiSummary;
+    let syncedFaqJson = existing.faqJson || "[]";
+
+    if (oldPrice && oldPrice !== updatedProduct.price) {
+      const escapedOld = oldPrice.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const priceRegex = new RegExp(escapedOld, "g");
+      syncedSummary = syncedSummary.replace(priceRegex, updatedProduct.price);
+      syncedFaqJson = syncedFaqJson.replace(priceRegex, updatedProduct.price);
+    }
 
     if (existing.isOptimized) {
-      const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+      const faqs = JSON.parse(syncedFaqJson) as Array<{
         question: string;
         answer: string;
       }>;
       schemaJsonLd = buildProductJsonLd({
         shopDomain: shop,
         product: updatedProduct,
-        aiSummary: existing.aiSummary,
+        aiSummary: syncedSummary,
         faqs,
       });
       await saveGeoSchemaMetafield(admin, productId, schemaJsonLd);
@@ -76,6 +100,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         handle: updatedProduct.handle,
         geoScore: audit.score,
         issuesJson: JSON.stringify(audit.issues),
+        aiSummary: syncedSummary,
+        faqJson: syncedFaqJson,
         schemaJsonLd,
       },
     });

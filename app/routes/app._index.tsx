@@ -58,21 +58,53 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       });
 
       let syncedSchema = existing?.schemaJsonLd || "";
-      // 兜底同步：若商品标题或 handle 已变更，自动刷新 JSON-LD Metafield 保持与 Shopify 后台 100% 一致
-      if (
+      let syncedSummary = existing?.aiSummary || "";
+      let syncedFaqJson = existing?.faqJson || "[]";
+
+      let oldPrice = "";
+      let oldCurrency = "";
+      if (syncedSchema) {
+        try {
+          const parsed = JSON.parse(syncedSchema) as {
+            "@graph"?: Array<{ offers?: { price?: string | number; priceCurrency?: string } }>;
+          };
+          const offers = parsed["@graph"]?.[0]?.offers;
+          if (offers?.price !== undefined) oldPrice = String(offers.price);
+          if (offers?.priceCurrency) oldCurrency = String(offers.priceCurrency);
+        } catch {
+          // ignore parse error
+        }
+      }
+
+      const priceChanged = Boolean(oldPrice && oldPrice !== p.price);
+      const currencyChanged = Boolean(oldCurrency && oldCurrency !== p.currencyCode);
+      const needsSync =
         p.hasGeoMetafield &&
         existing &&
-        (existing.title !== p.title || existing.handle !== p.handle || !syncedSchema.includes(p.title))
-      ) {
+        (existing.title !== p.title ||
+          existing.handle !== p.handle ||
+          !syncedSchema.includes(p.title) ||
+          priceChanged ||
+          currencyChanged ||
+          !syncedSchema.includes(p.price));
+
+      // 兜底同步：若商品标题、handle、价格或货币已变更，自动刷新 Summary、FAQ 与 JSON-LD 保持与 Shopify 后台 100% 一致
+      if (needsSync && existing) {
         try {
-          const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+          if (priceChanged && oldPrice) {
+            const escapedOld = oldPrice.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const priceRegex = new RegExp(escapedOld, "g");
+            syncedSummary = syncedSummary.replace(priceRegex, p.price);
+            syncedFaqJson = syncedFaqJson.replace(priceRegex, p.price);
+          }
+          const faqs = JSON.parse(syncedFaqJson || "[]") as Array<{
             question: string;
             answer: string;
           }>;
           syncedSchema = buildProductJsonLd({
             shopDomain: shop,
             product: p,
-            aiSummary: existing.aiSummary,
+            aiSummary: syncedSummary,
             faqs,
           });
           await saveGeoSchemaMetafield(admin, p.id, syncedSchema);
@@ -89,7 +121,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           geoScore: audit.score,
           issuesJson: JSON.stringify(audit.issues),
           isOptimized: p.hasGeoMetafield,
-          ...(syncedSchema ? { schemaJsonLd: syncedSchema } : {}),
+          ...(needsSync
+            ? {
+                aiSummary: syncedSummary,
+                faqJson: syncedFaqJson,
+                schemaJsonLd: syncedSchema,
+              }
+            : {}),
         },
         create: {
           shop,
