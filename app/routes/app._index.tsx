@@ -328,6 +328,9 @@ export default function GeoDashboard() {
   const [targetLanguage, setTargetLanguage] = useState(data.targetLanguage);
   const [brandVoice, setBrandVoice] = useState(data.brandVoice);
   const [autoOptimize, setAutoOptimize] = useState(data.autoOptimize);
+  const [quickPrompt, setQuickPrompt] = useState(
+    "best affordable snowboard for beginners"
+  );
 
   const isSubmitting = navigation.state === "submitting";
   const activeIntent = navigation.formData?.get("intent");
@@ -639,6 +642,93 @@ export default function GeoDashboard() {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* 醒目互动亮点条：直接从首页测试 ChatGPT / Perplexity 推荐 */}
+      <div
+        style={{
+          marginBottom: 20,
+          borderRadius: 16,
+          padding: "20px 24px",
+          background:
+            "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #064e3b 100%)",
+          color: "#ffffff",
+          boxShadow: "0 10px 26px rgba(15, 23, 42, 0.14)",
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 16,
+        }}
+      >
+        <div style={{ maxWidth: 460 }}>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+              color: "#6ee7b7",
+              marginBottom: 6,
+            }}
+          >
+            <span>✦ Live AI Citation &amp; Benchmark Check</span>
+          </div>
+          <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>
+            See How ChatGPT &amp; Perplexity Recommend Your Store
+          </div>
+          <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
+            Compare your catalog against top-ranking category benchmarks and run
+            Auto-Fix &amp; Re-Test.
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 10,
+            flex: "1 1 340px",
+            justifyContent: "flex-end",
+          }}
+        >
+          <input
+            type="text"
+            value={quickPrompt}
+            onChange={(e) => setQuickPrompt(e.target.value)}
+            placeholder="Ask like a buyer (e.g., best beginner snowboard)..."
+            style={{
+              flex: "1 1 220px",
+              maxWidth: 340,
+              padding: "10px 14px",
+              borderRadius: 10,
+              border: "1px solid rgba(255,255,255,0.2)",
+              background: "rgba(255,255,255,0.1)",
+              color: "#ffffff",
+              fontSize: 13,
+              outline: "none",
+            }}
+          />
+          <Link
+            to={`/app/citation?q=${encodeURIComponent(quickPrompt)}`}
+            style={{
+              padding: "10px 18px",
+              borderRadius: 10,
+              background: "#10b981",
+              color: "#042f2e",
+              fontWeight: 700,
+              fontSize: 13,
+              textDecoration: "none",
+              whiteSpace: "nowrap",
+            }}
+          >
+            Run Citation Check →
+          </Link>
         </div>
       </div>
 

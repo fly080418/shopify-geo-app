@@ -39,11 +39,14 @@ import {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
+  const url = new URL(request.url);
+  const initialQuery =
+    url.searchParams.get("q") || "best affordable snowboard for beginners";
   const count = await prisma.productGeoRecord.count({ where: { shop } });
   const optimizedCount = await prisma.productGeoRecord.count({
     where: { shop, isOptimized: true },
   });
-  return json({ shop, count, optimizedCount });
+  return json({ shop, count, optimizedCount, initialQuery });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -170,7 +173,7 @@ export default function CitationLabPage() {
   const navigation = useNavigation();
   const submit = useSubmit();
 
-  const [query, setQuery] = useState("best affordable snowboard for beginners");
+  const [query, setQuery] = useState(data.initialQuery);
   const isSubmitting = navigation.state === "submitting";
   const activeIntent = navigation.formData?.get("intent");
 
@@ -320,7 +323,7 @@ export default function CitationLabPage() {
                   disabled={isSubmitting}
                   onClick={handleApplyFix}
                 >
-                  ✦ 1-Click Apply AI Fix &amp; Re-Test
+                  ✦ Auto-Fix &amp; Re-Test
                 </Button>
               </BlockStack>
             </Card>
