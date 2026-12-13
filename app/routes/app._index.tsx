@@ -153,7 +153,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         issues: JSON.parse(r.issuesJson) as string[],
         isOptimized: r.isOptimized,
         aiSummary: r.aiSummary,
-        imageAltText: liveProd?.imageAltText || fallbackAlt,
+        imageAltText: liveProd?.imageAltText || r.imageAltText || fallbackAlt,
         faqs: JSON.parse(r.faqJson || "[]") as Array<{
           question: string;
           answer: string;
@@ -212,12 +212,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const existing = await prisma.productGeoRecord.findUnique({
       where: { shop_productId: { shop, productId: target.id } },
     });
+    let updatedSchema = existing?.schemaJsonLd || "";
     if (existing?.isOptimized) {
       const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
         question: string;
         answer: string;
       }>;
-      const updatedSchema = buildProductJsonLd({
+      updatedSchema = buildProductJsonLd({
         shopDomain: shop,
         product: { ...target, imageAltText: llmOutput.imageAltText },
         aiSummary: existing.aiSummary,
@@ -225,11 +226,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         faqs,
       });
       await saveGeoSchemaMetafield(admin, target.id, updatedSchema, faqs);
-      await prisma.productGeoRecord.update({
-        where: { shop_productId: { shop, productId: target.id } },
-        data: { schemaJsonLd: updatedSchema },
-      });
     }
+    const audit = auditProductGeo(target);
+    await prisma.productGeoRecord.upsert({
+      where: { shop_productId: { shop, productId: target.id } },
+      update: {
+        imageAltText: llmOutput.imageAltText,
+        ...(updatedSchema ? { schemaJsonLd: updatedSchema } : {}),
+      },
+      create: {
+        shop,
+        productId: target.id,
+        title: target.title,
+        handle: target.handle,
+        geoScore: audit.score,
+        issuesJson: JSON.stringify(audit.issues),
+        imageAltText: llmOutput.imageAltText,
+        isOptimized: target.hasGeoMetafield,
+      },
+    });
     return json({
       success: true,
       message: `Optimized visual search Alt-Text & ImageObject for "${target.title}"!`,
@@ -291,6 +306,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           geoScore: newAudit.score,
           issuesJson: JSON.stringify(newAudit.issues),
           aiSummary: llmOutput.aiSummary,
+          imageAltText: llmOutput.imageAltText,
           faqJson: JSON.stringify(llmOutput.faqs),
           schemaJsonLd,
           isOptimized: true,
@@ -304,6 +320,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           geoScore: newAudit.score,
           issuesJson: JSON.stringify(newAudit.issues),
           aiSummary: llmOutput.aiSummary,
+          imageAltText: llmOutput.imageAltText,
           faqJson: JSON.stringify(llmOutput.faqs),
           schemaJsonLd,
           isOptimized: true,
@@ -350,6 +367,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
 
   await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
+  await updateProductImageAltText(
+    admin,
+    target.id,
+    target.imageId,
+    llmOutput.imageAltText
+  );
 
   const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
   await prisma.productGeoRecord.upsert({
@@ -358,6 +381,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       geoScore: newAudit.score,
       issuesJson: JSON.stringify(newAudit.issues),
       aiSummary: llmOutput.aiSummary,
+      imageAltText: llmOutput.imageAltText,
       faqJson: JSON.stringify(llmOutput.faqs),
       schemaJsonLd,
       isOptimized: true,
@@ -371,6 +395,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       geoScore: newAudit.score,
       issuesJson: JSON.stringify(newAudit.issues),
       aiSummary: llmOutput.aiSummary,
+      imageAltText: llmOutput.imageAltText,
       faqJson: JSON.stringify(llmOutput.faqs),
       schemaJsonLd,
       isOptimized: true,

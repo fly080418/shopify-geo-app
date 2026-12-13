@@ -52,6 +52,7 @@ model ProductGeoRecord {
   geoScore          Int      @default(0)
   issuesJson        String   @default("[]")
   aiSummary         String   @default("")
+  imageAltText      String   @default("")
   faqJson           String   @default("[]")
   schemaJsonLd      String   @default("")
   isOptimized       Boolean  @default(false)
