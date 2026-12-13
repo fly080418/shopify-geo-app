@@ -134,6 +134,92 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ ok: true, confirmationUrl });
   }
 
+  if (intent === "one_click_optimize") {
+    const settings = await prisma.shopSettings.upsert({
+      where: { shop },
+      update: {},
+      create: { shop },
+    });
+    const imageGenLimit =
+      (IMAGE_GEN_LIMITS[settings.plan] ?? 2) + settings.extraImageCredits;
+    if (settings.imageGenCount >= imageGenLimit) {
+      return json(
+        {
+          ok: false,
+          productId,
+          error: `You have used all ${imageGenLimit} AI Image Studio credits. Buy a 100-image pack ($19) or upgrade your plan.`,
+        },
+        { status: 403 }
+      );
+    }
+
+    const autoSync = formData.get("autoSync") === "true";
+    const allProducts = await fetchShopifyProducts(admin, 50);
+    const target = allProducts.find((p) => p.id === productId);
+    if (!target) {
+      return json({ ok: false, error: "Product not found." }, { status: 404 });
+    }
+
+    try {
+      // 1. 自动分析同类目头部店铺拍法
+      const visualPlan = await suggestCategoryVisualConcepts({
+        productTitle: target.title,
+        productType: target.productType,
+        price: `${target.price} ${target.currencyCode}`,
+        description: target.description,
+      });
+      const bestConcept = visualPlan.concepts[0];
+
+      // 2. 自动调用 Seedream 5.5 生成 2K 无水印主图
+      const result = await generateTemplateProductImage({
+        sourceImageUrl: target.imageUrl,
+        productTitle: target.title,
+        productType: target.productType,
+        templateId: bestConcept?.id || "studio_white",
+        customPrompt: bestConcept?.prompt,
+      });
+
+      await prisma.shopSettings.update({
+        where: { shop },
+        data: { imageGenCount: { increment: 1 } },
+      });
+
+      // 3. 若勾选自动同步，直接写回 Shopify 商品相册
+      let synced = false;
+      if (autoSync) {
+        await addProductMediaFromUrl(
+          admin,
+          target.id,
+          result.imageUrl,
+          target.imageAltText || `${target.title} — AI studio optimized photo`
+        );
+        synced = true;
+      }
+
+      return json({
+        ok: true,
+        synced,
+        productId: target.id,
+        visualPlan,
+        generatedUrl: result.imageUrl,
+        size: result.size,
+        model: result.model,
+        message: synced
+          ? `1-Click Smart Optimize complete! Generated 2K "${bestConcept?.title}" image and synced to Shopify gallery!`
+          : `1-Click Smart Optimize complete! Generated 2K "${bestConcept?.title}" image — click Sync to apply to Shopify.`,
+      });
+    } catch (err) {
+      return json(
+        {
+          ok: false,
+          productId: target.id,
+          error: err instanceof Error ? err.message : String(err),
+        },
+        { status: 500 }
+      );
+    }
+  }
+
   if (intent === "analyze_category") {
     const allProducts = await fetchShopifyProducts(admin, 50);
     const target = allProducts.find((p) => p.id === productId);
@@ -283,6 +369,7 @@ export default function AiImageStudioPage() {
   >([]);
   const [selectedGeneratedUrl, setSelectedGeneratedUrl] = useState("");
   const [customNote, setCustomNote] = useState("");
+  const [autoSync, setAutoSync] = useState(true);
   const [isZh, setIsZh] = useState(false);
 
   useEffect(() => {
@@ -343,6 +430,15 @@ export default function AiImageStudioPage() {
 
   const activePlan =
     cachedPlan?.productId === selectedProduct?.id ? cachedPlan.plan : null;
+
+  const handleOneClickOptimize = () => {
+    if (!selectedProduct) return;
+    const fd = new FormData();
+    fd.append("intent", "one_click_optimize");
+    fd.append("productId", selectedProduct.id);
+    fd.append("autoSync", String(autoSync));
+    submit(fd, { method: "post" });
+  };
 
   const handleAnalyzeCategory = () => {
     if (!selectedProduct) return;
@@ -496,6 +592,57 @@ export default function AiImageStudioPage() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* 一键智能优化主图（全自动：分析头部拍法 + Seedream 5.5 出图 + 可选自动同步 Shopify） */}
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 12,
+                background: "linear-gradient(135deg, #0f172a 0%, #064e3b 100%)",
+                color: "#ffffff",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              <div style={{ fontSize: 14, fontWeight: 800 }}>
+                {isZh ? "⚡ 一键智能优化商品图（全自动）" : "⚡ 1-Click Smart Image Optimize"}
+              </div>
+              <div style={{ fontSize: 12, color: "#cbd5e1" }}>
+                {isZh
+                  ? "自动分析同类目头部爆款拍法 → Seedream 5.5 生成 2K 无水印主图 → 可直接同步至 Shopify 商品相册"
+                  : "Auto-analyze top category leaders → Generate 2K no-watermark image → Auto-sync to Shopify gallery"}
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#a7f3d0", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={autoSync}
+                  onChange={(e) => setAutoSync(e.target.checked)}
+                />
+                {isZh ? "生成后自动同步到 Shopify 商品相册" : "Auto-sync generated image to Shopify product gallery"}
+              </label>
+              <button
+                type="button"
+                className="rp-btn-primary"
+                disabled={isBusy || !selectedProduct || !data.hasApiKey || remainingCredits <= 0}
+                onClick={handleOneClickOptimize}
+                style={{
+                  width: "100%",
+                  padding: "11px 16px",
+                  fontSize: 14,
+                  background: "#10b981",
+                  borderColor: "#10b981",
+                }}
+              >
+                {isBusy && activeIntent === "one_click_optimize"
+                  ? isZh
+                    ? "⚡ 正在自动分析头部风格并生成 2K 主图（约 20 秒）..."
+                    : "⚡ Analyzing leaders & generating 2K photo (~20s)..."
+                  : isZh
+                    ? "⚡ 立即一键智能优化主图"
+                    : "⚡ 1-Click Smart Optimize Now"}
+              </button>
             </div>
 
             {/* 同类目头部店铺视觉分析（动态定制 3 套拍摄方案） */}
