@@ -212,6 +212,78 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   }
 
+  if (intent === "batch_fix_image") {
+    const allProducts = await fetchShopifyProducts(admin, 50);
+    const existingRecords = await prisma.productGeoRecord.findMany({
+      where: { shop },
+    });
+    const recordMap = new Map(existingRecords.map((r) => [r.productId, r]));
+    const missingAlt = allProducts
+      .filter((p) => !p.imageAltText && !recordMap.get(p.id)?.imageAltText)
+      .slice(0, 5);
+
+    if (missingAlt.length === 0) {
+      return json({
+        success: true,
+        message: "All visible products already have Visual Search Image Alt-Text!",
+      });
+    }
+
+    let fixed = 0;
+    for (const target of missingAlt) {
+      const llmOutput = await generateGeoOptimization(target, {
+        targetLanguage: settings.targetLanguage,
+        brandVoice: settings.brandVoice,
+      });
+      await updateProductImageAltText(
+        admin,
+        target.id,
+        target.imageId,
+        llmOutput.imageAltText
+      );
+      const existing = recordMap.get(target.id);
+      let updatedSchema = existing?.schemaJsonLd || "";
+      if (existing?.isOptimized) {
+        const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+          question: string;
+          answer: string;
+        }>;
+        updatedSchema = buildProductJsonLd({
+          shopDomain: shop,
+          product: { ...target, imageAltText: llmOutput.imageAltText },
+          aiSummary: existing.aiSummary,
+          imageAltText: llmOutput.imageAltText,
+          faqs,
+        });
+        await saveGeoSchemaMetafield(admin, target.id, updatedSchema, faqs);
+      }
+      const audit = auditProductGeo(target);
+      await prisma.productGeoRecord.upsert({
+        where: { shop_productId: { shop, productId: target.id } },
+        update: {
+          imageAltText: llmOutput.imageAltText,
+          ...(updatedSchema ? { schemaJsonLd: updatedSchema } : {}),
+        },
+        create: {
+          shop,
+          productId: target.id,
+          title: target.title,
+          handle: target.handle,
+          geoScore: audit.score,
+          issuesJson: JSON.stringify(audit.issues),
+          imageAltText: llmOutput.imageAltText,
+          isOptimized: target.hasGeoMetafield,
+        },
+      });
+      fixed += 1;
+    }
+
+    return json({
+      success: true,
+      message: `Batch fixed Visual Search Image Alt-Text & ImageObject for ${fixed} products!`,
+    });
+  }
+
   if (intent === "fix_image") {
     const productId = String(formData.get("productId") || "");
     const allProducts = await fetchShopifyProducts(admin, 50);
@@ -286,20 +358,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const allProducts = await fetchShopifyProducts(admin, 50);
 
-  if (intent === "batch") {
-    const unoptimized = allProducts
-      .filter((p) => !p.hasGeoMetafield)
-      .slice(0, Math.min(5, remaining));
+  if (intent === "batch" || intent === "batch_reoptimize") {
+    const isReopt = intent === "batch_reoptimize";
+    const candidates = isReopt
+      ? allProducts.filter((p) => p.hasGeoMetafield).slice(0, Math.min(5, remaining))
+      : allProducts.filter((p) => !p.hasGeoMetafield).slice(0, Math.min(5, remaining));
 
-    if (unoptimized.length === 0) {
+    if (candidates.length === 0) {
       return json({
         success: true,
-        message: "All visible products are already AI-optimized!",
+        message: isReopt
+          ? "No optimized products to refresh yet."
+          : "All visible products are already AI-optimized!",
       });
     }
 
     let count = 0;
-    for (const target of unoptimized) {
+    for (const target of candidates) {
       const llmOutput = await generateGeoOptimization(target, {
         targetLanguage: settings.targetLanguage,
         brandVoice: settings.brandVoice,
@@ -526,6 +601,20 @@ export default function GeoDashboard() {
     submit(fd, { method: "post" });
   };
 
+  const handleBatchFixImage = () => {
+    setPendingAction({ intent: "batch_fix_image" });
+    const fd = new FormData();
+    fd.append("intent", "batch_fix_image");
+    submit(fd, { method: "post" });
+  };
+
+  const handleBatchReoptimize = () => {
+    setPendingAction({ intent: "batch_reoptimize" });
+    const fd = new FormData();
+    fd.append("intent", "batch_reoptimize");
+    submit(fd, { method: "post" });
+  };
+
   const handleFixImage = (productId: string) => {
     setPendingAction({ intent: "fix_image", productId });
     const fd = new FormData();
@@ -656,6 +745,34 @@ export default function GeoDashboard() {
             <span>🎨</span>
             <span>{uiLocale === "zh" ? "AI 商品图工作室" : "AI Image Studio"}</span>
           </Link>
+          <button
+            type="button"
+            className="rp-btn-secondary"
+            disabled={isSubmitting}
+            onClick={handleBatchFixImage}
+          >
+            {isSubmitting && activeIntent === "batch_fix_image"
+              ? uiLocale === "zh"
+                ? "批量补齐 Alt-Text 中..."
+                : "Batch Fixing Alt-Text..."
+              : uiLocale === "zh"
+                ? "🖼 批量补齐 Alt-Text (5)"
+                : "🖼 Batch Alt-Text (5)"}
+          </button>
+          <button
+            type="button"
+            className="rp-btn-secondary"
+            disabled={data.optimizedTotal === 0 || isSubmitting}
+            onClick={handleBatchReoptimize}
+          >
+            {isSubmitting && activeIntent === "batch_reoptimize"
+              ? uiLocale === "zh"
+                ? "批量重生成 JSON-LD 中..."
+                : "Refreshing JSON-LD..."
+              : uiLocale === "zh"
+                ? "↻ 批量按新偏好重生成 (5)"
+                : "↻ Batch Refresh Prompts (5)"}
+          </button>
           <button
             type="button"
             className="rp-btn-primary"

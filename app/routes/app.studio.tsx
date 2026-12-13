@@ -134,6 +134,89 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ ok: true, confirmationUrl });
   }
 
+  if (intent === "batch_studio_optimize") {
+    const settings = await prisma.shopSettings.upsert({
+      where: { shop },
+      update: {},
+      create: { shop },
+    });
+    const imageGenLimit =
+      (IMAGE_GEN_LIMITS[settings.plan] ?? 2) + settings.extraImageCredits;
+    const remaining = Math.max(0, imageGenLimit - settings.imageGenCount);
+    if (remaining <= 0) {
+      return json(
+        {
+          ok: false,
+          error: `You have used all ${imageGenLimit} AI Image Studio credits. Buy a 100-image pack ($19) or upgrade your plan.`,
+        },
+        { status: 403 }
+      );
+    }
+
+    const rawIds = String(formData.get("productIds") || "");
+    const productIds = rawIds
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, Math.min(3, remaining));
+    const templateId = String(formData.get("templateId") || "studio_white");
+    const customPrompt = String(formData.get("customPrompt") || "");
+    const customNote = String(formData.get("customNote") || "");
+    const autoSync = formData.get("autoSync") === "true";
+
+    const allProducts = await fetchShopifyProducts(admin, 50);
+    const targets = allProducts.filter((p) => productIds.includes(p.id));
+    if (targets.length === 0) {
+      return json({ ok: false, error: "Please select at least 1 product." }, { status: 400 });
+    }
+
+    const batchResults: Array<{
+      productId: string;
+      title: string;
+      imageUrl: string;
+      synced: boolean;
+    }> = [];
+
+    for (const target of targets) {
+      const result = await generateTemplateProductImage({
+        sourceImageUrl: target.imageUrl,
+        productTitle: target.title,
+        productType: target.productType,
+        templateId,
+        customPrompt: customPrompt || undefined,
+        customNote,
+      });
+      await prisma.shopSettings.update({
+        where: { shop },
+        data: { imageGenCount: { increment: 1 } },
+      });
+      let synced = false;
+      if (autoSync) {
+        await addProductMediaFromUrl(
+          admin,
+          target.id,
+          result.imageUrl,
+          target.imageAltText || `${target.title} — AI studio optimized photo`
+        );
+        synced = true;
+      }
+      batchResults.push({
+        productId: target.id,
+        title: target.title,
+        imageUrl: result.imageUrl,
+        synced,
+      });
+    }
+
+    return json({
+      ok: true,
+      batchResults,
+      message: `Batch optimized ${batchResults.length} product images (2K PNG)${
+        autoSync ? " and synced to Shopify galleries" : ""
+      }!`,
+    });
+  }
+
   if (intent === "one_click_optimize") {
     const settings = await prisma.shopSettings.upsert({
       where: { shop },
@@ -344,6 +427,12 @@ export default function AiImageStudioPage() {
         generatedUrl?: string;
         confirmationUrl?: string;
         visualPlan?: CategoryVisualPlan;
+        batchResults?: Array<{
+          productId: string;
+          title: string;
+          imageUrl: string;
+          synced: boolean;
+        }>;
         size?: string;
         message?: string;
         error?: string;
@@ -370,6 +459,9 @@ export default function AiImageStudioPage() {
   const [selectedGeneratedUrl, setSelectedGeneratedUrl] = useState("");
   const [customNote, setCustomNote] = useState("");
   const [autoSync, setAutoSync] = useState(true);
+  const [batchSelectedIds, setBatchSelectedIds] = useState<string[]>(
+    data.products.slice(0, 3).map((p) => p.id)
+  );
   const [isZh, setIsZh] = useState(false);
 
   useEffect(() => {
@@ -430,6 +522,20 @@ export default function AiImageStudioPage() {
 
   const activePlan =
     cachedPlan?.productId === selectedProduct?.id ? cachedPlan.plan : null;
+
+  const handleBatchStudioOptimize = () => {
+    if (batchSelectedIds.length === 0) return;
+    const fd = new FormData();
+    fd.append("intent", "batch_studio_optimize");
+    fd.append("productIds", batchSelectedIds.join(","));
+    fd.append("templateId", selectedTemplateId);
+    if (selectedCustomPrompt) {
+      fd.append("customPrompt", selectedCustomPrompt);
+    }
+    fd.append("customNote", customNote);
+    fd.append("autoSync", String(autoSync));
+    submit(fd, { method: "post" });
+  };
 
   const handleOneClickOptimize = () => {
     if (!selectedProduct) return;
@@ -643,6 +749,77 @@ export default function AiImageStudioPage() {
                     ? "⚡ 立即一键智能优化主图"
                     : "⚡ 1-Click Smart Optimize Now"}
               </button>
+              <div
+                style={{
+                  borderTop: "1px solid rgba(255,255,255,0.15)",
+                  paddingTop: 10,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#e2e8f0" }}>
+                  {isZh
+                    ? `批量处理商品图（勾选最多 3 个，已选 ${batchSelectedIds.length} 个）`
+                    : `Batch Optimize Images (Pick up to 3, selected ${batchSelectedIds.length})`}
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", maxHeight: 84, overflowY: "auto" }}>
+                  {data.products.slice(0, 12).map((p) => {
+                    const checked = batchSelectedIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() =>
+                          setBatchSelectedIds((prev) =>
+                            checked
+                              ? prev.filter((id) => id !== p.id)
+                              : prev.length < 3
+                                ? [...prev, p.id]
+                                : prev
+                          )
+                        }
+                        style={{
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          borderRadius: 999,
+                          cursor: "pointer",
+                          border: checked
+                            ? "1px solid #34d399"
+                            : "1px solid rgba(255,255,255,0.25)",
+                          background: checked
+                            ? "rgba(16,185,129,0.25)"
+                            : "rgba(255,255,255,0.08)",
+                          color: "#ffffff",
+                        }}
+                      >
+                        {checked ? "✓ " : "+ "}
+                        {p.title.slice(0, 18)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="rp-btn-secondary"
+                  disabled={
+                    isBusy ||
+                    batchSelectedIds.length === 0 ||
+                    !data.hasApiKey ||
+                    remainingCredits <= 0
+                  }
+                  onClick={handleBatchStudioOptimize}
+                  style={{ width: "100%", fontSize: 13 }}
+                >
+                  {isBusy && activeIntent === "batch_studio_optimize"
+                    ? isZh
+                      ? `⚡ 正在批量生成 ${batchSelectedIds.length} 张 2K 主图...`
+                      : `⚡ Batch generating ${batchSelectedIds.length} 2K images...`
+                    : isZh
+                      ? `⚡ 批量优化已选 ${batchSelectedIds.length} 个商品主图`
+                      : `⚡ Batch Optimize ${batchSelectedIds.length} Selected Images`}
+                </button>
+              </div>
             </div>
 
             {/* 同类目头部店铺视觉分析（动态定制 3 套拍摄方案） */}
@@ -959,6 +1136,47 @@ export default function AiImageStudioPage() {
                         style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 6 }}
                       />
                     </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {actionData?.batchResults && actionData.batchResults.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#065f46", marginBottom: 8 }}>
+                  {isZh
+                    ? `✓ 批量优化结果（${actionData.batchResults.length} 张 2K 主图）`
+                    : `✓ Batch Results (${actionData.batchResults.length} 2K Images)`}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                  {actionData.batchResults.map((br) => (
+                    <div
+                      key={br.productId}
+                      style={{
+                        border: "1px solid #a7f3d0",
+                        borderRadius: 10,
+                        padding: 8,
+                        background: "#f0fdf4",
+                      }}
+                    >
+                      <img
+                        src={br.imageUrl}
+                        alt={br.title}
+                        style={{
+                          width: "100%",
+                          aspectRatio: "1 / 1",
+                          objectFit: "contain",
+                          borderRadius: 6,
+                          background: "#fff",
+                        }}
+                      />
+                      <div style={{ fontSize: 11, fontWeight: 600, marginTop: 6, color: "#0f172a" }}>
+                        {br.title.slice(0, 24)}
+                      </div>
+                      <div style={{ fontSize: 10, color: "#059669" }}>
+                        {br.synced ? (isZh ? "✓ 已同步 Shopify" : "✓ Synced") : "2K PNG Ready"}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
