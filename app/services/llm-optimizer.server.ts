@@ -8,6 +8,7 @@ export interface LlmGeoOutput {
 export interface LlmGeoOptions {
   targetLanguage?: string;
   brandVoice?: string;
+  focusContext?: string;
 }
 
 /**
@@ -30,8 +31,12 @@ export async function generateGeoOptimization(
     return buildFallbackOutput(product);
   }
 
+  const focusNote = options.focusContext
+    ? `\nAdditional GEO Optimization Focus (address these buyer queries/missing signals factually without inventing specs):\n${options.focusContext}\n`
+    : "";
+
   const prompt = `You are a Generative Engine Optimization (GEO) specialist for Shopify e-commerce brands.
-Write all output strictly in ${targetLanguage} using a ${brandVoice} brand tone.
+Write all output strictly in ${targetLanguage} using a ${brandVoice} brand tone.${focusNote}
 Given the product data below, return ONLY valid JSON with:
 1. "aiSummary": A factual, high-density 2-3 sentence product summary optimized for ChatGPT, Perplexity, and Google AI Overviews. Highlight what the product is, who it is best for, and its key practical value. Never invent specs, warranties, or claims not supported by the input.
 2. "faqs": An array of 4 concise, natural-language buyer Q&A objects with "question" and "answer" fields (covering primary use case, suitability, key features, and purchasing details). Keep answers factual and grounded strictly in the provided data.

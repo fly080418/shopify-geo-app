@@ -9,6 +9,7 @@ import {
 } from "@remix-run/react";
 import {
   Badge,
+  Banner,
   BlockStack,
   Button,
   Card,
@@ -22,9 +23,18 @@ import {
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import {
+  generateGeoOptimization,
   simulateAiCitation,
   type CitationSimulationResult,
 } from "../services/llm-optimizer.server";
+import {
+  auditProductGeo,
+  buildProductJsonLd,
+} from "../services/geo-analyzer.server";
+import {
+  fetchShopifyProducts,
+  saveGeoSchemaMetafield,
+} from "../services/shopify-sync.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -37,10 +47,98 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const formData = await request.formData();
+  const intent = String(formData.get("intent") || "simulate");
   const query = String(formData.get("query") || "").trim();
+
+  if (intent === "apply_fix") {
+    const productTitle = String(formData.get("productTitle") || "").trim();
+    const missingSignals = String(formData.get("missingSignals") || "");
+
+    const settings = await prisma.shopSettings.upsert({
+      where: { shop },
+      update: {},
+      create: { shop },
+    });
+
+    const allProducts = await fetchShopifyProducts(admin, 50);
+    const target =
+      allProducts.find(
+        (p) => p.title.toLowerCase() === productTitle.toLowerCase()
+      ) || allProducts[0];
+
+    if (!target) {
+      return json({ error: "No product found in store to optimize." }, { status: 404 });
+    }
+
+    const llmOutput = await generateGeoOptimization(target, {
+      targetLanguage: settings.targetLanguage,
+      brandVoice: settings.brandVoice,
+      focusContext: `Target Buyer Query: "${query}"\nMissing Signals to Address: ${missingSignals}`,
+    });
+
+    const schemaJsonLd = buildProductJsonLd({
+      shopDomain: shop,
+      product: target,
+      aiSummary: llmOutput.aiSummary,
+      faqs: llmOutput.faqs,
+    });
+
+    await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
+    const audit = auditProductGeo({ ...target, hasGeoMetafield: true });
+
+    await prisma.productGeoRecord.upsert({
+      where: { shop_productId: { shop, productId: target.id } },
+      update: {
+        geoScore: audit.score,
+        issuesJson: JSON.stringify(audit.issues),
+        aiSummary: llmOutput.aiSummary,
+        faqJson: JSON.stringify(llmOutput.faqs),
+        schemaJsonLd,
+        isOptimized: true,
+        lastOptimizedAt: new Date(),
+      },
+      create: {
+        shop,
+        productId: target.id,
+        title: target.title,
+        handle: target.handle,
+        geoScore: audit.score,
+        issuesJson: JSON.stringify(audit.issues),
+        aiSummary: llmOutput.aiSummary,
+        faqJson: JSON.stringify(llmOutput.faqs),
+        schemaJsonLd,
+        isOptimized: true,
+        lastOptimizedAt: new Date(),
+      },
+    });
+
+    // 修复后自动重跑一次模拟，让老板立刻看到分数变化
+    const products = await prisma.productGeoRecord.findMany({
+      where: { shop },
+      orderBy: { geoScore: "desc" },
+      take: 25,
+    });
+
+    const updatedSim = await simulateAiCitation({
+      query: query || `best ${target.title}`,
+      shopDomain: shop,
+      products: products.map((p) => ({
+        title: p.title,
+        geoScore: p.geoScore,
+        isOptimized: p.isOptimized,
+        aiSummary: p.aiSummary,
+      })),
+    });
+
+    return json({
+      query,
+      result: updatedSim,
+      fixMessage: `Applied targeted AI GEO fix to "${target.title}" and re-verified citation readiness!`,
+    });
+  }
 
   if (!query) {
     return json({ error: "Please enter a buyer search query." }, { status: 400 });
@@ -72,13 +170,13 @@ export default function CitationLabPage() {
   const navigation = useNavigation();
   const submit = useSubmit();
 
-  const [query, setQuery] = useState(
-    "best affordable snowboard for beginners"
-  );
+  const [query, setQuery] = useState("best affordable snowboard for beginners");
   const isSubmitting = navigation.state === "submitting";
+  const activeIntent = navigation.formData?.get("intent");
 
   const handleRun = () => {
     const fd = new FormData();
+    fd.append("intent", "simulate");
     fd.append("query", query);
     submit(fd, { method: "post" });
   };
@@ -86,14 +184,32 @@ export default function CitationLabPage() {
   const sim: CitationSimulationResult | null =
     actionData && "result" in actionData ? actionData.result : null;
 
+  const handleApplyFix = () => {
+    if (!sim) return;
+    const fd = new FormData();
+    fd.append("intent", "apply_fix");
+    fd.append("query", query);
+    fd.append("productTitle", sim.recommendedProduct);
+    fd.append("missingSignals", sim.missingSignals.join("; "));
+    submit(fd, { method: "post" });
+  };
+
   return (
     <Page
       title="AI Citation Lab"
       titleMetadata={<Badge tone="info">Pro Feature</Badge>}
-      subtitle="Test how ChatGPT Shopping & Perplexity evaluate your store for real buyer questions"
+      subtitle="Test how ChatGPT Shopping & Perplexity evaluate your store and apply 1-click AI fixes"
       backAction={{ content: "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
+        {actionData &&
+          "fixMessage" in actionData &&
+          typeof actionData.fixMessage === "string" && (
+            <Banner tone="success" title="AI Fix Applied">
+              <p>{actionData.fixMessage}</p>
+            </Banner>
+          )}
+
         <div className="rp-panel">
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
@@ -116,7 +232,8 @@ export default function CitationLabPage() {
               </div>
               <Button
                 variant="primary"
-                loading={isSubmitting}
+                loading={isSubmitting && activeIntent === "simulate"}
+                disabled={isSubmitting}
                 onClick={handleRun}
               >
                 Run AI Citation Test
@@ -157,7 +274,14 @@ export default function CitationLabPage() {
                     lineHeight: 1.6,
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", marginBottom: 4 }}>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: "#64748b",
+                      marginBottom: 4,
+                    }}
+                  >
                     SIMULATED AI ANSWER PREVIEW
                   </div>
                   {sim.aiAnswerPreview}
@@ -188,6 +312,16 @@ export default function CitationLabPage() {
                     </Text>
                   ))}
                 </BlockStack>
+
+                <Button
+                  variant="primary"
+                  fullWidth
+                  loading={isSubmitting && activeIntent === "apply_fix"}
+                  disabled={isSubmitting}
+                  onClick={handleApplyFix}
+                >
+                  ✦ 1-Click Apply AI Fix &amp; Re-Test
+                </Button>
               </BlockStack>
             </Card>
           </InlineGrid>
