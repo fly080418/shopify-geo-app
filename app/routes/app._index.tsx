@@ -371,14 +371,19 @@ export default function GeoDashboard() {
     return (
       <IndexTable.Row id={item.id} key={item.id} position={index}>
         <IndexTable.Cell>
-          <BlockStack gap="050">
-            <Text variant="bodyMd" fontWeight="semibold" as="span">
-              {item.title}
-            </Text>
-            <Text variant="bodySm" tone="subdued" as="span">
-              /products/{item.handle}
-            </Text>
-          </BlockStack>
+          <InlineStack gap="300" blockAlign="center" wrap={false}>
+            <span className={`rp-prod-avatar ${item.isOptimized ? "ready" : ""}`}>
+              {(item.title || "P").slice(0, 1).toUpperCase()}
+            </span>
+            <BlockStack gap="050">
+              <Text variant="bodyMd" fontWeight="semibold" as="span">
+                {item.title}
+              </Text>
+              <Text variant="bodySm" tone="subdued" as="span">
+                /products/{item.handle}
+              </Text>
+            </BlockStack>
+          </InlineStack>
         </IndexTable.Cell>
 
         <IndexTable.Cell>
@@ -528,16 +533,14 @@ export default function GeoDashboard() {
                 }}
               >
                 <span>✦ AI Search Visibility Engine</span>
-                <span>•</span>
-                <span>ChatGPT / Perplexity / Claude</span>
               </div>
               <div
                 style={{
-                  fontSize: "24px",
-                  fontWeight: 700,
-                  lineHeight: 1.25,
-                  letterSpacing: "-0.02em",
-                  marginBottom: "8px",
+                  fontSize: "26px",
+                  fontWeight: 800,
+                  lineHeight: 1.2,
+                  letterSpacing: "-0.025em",
+                  marginBottom: "10px",
                 }}
               >
                 Turn Your Store Into an AI-Recommended Brand
@@ -546,71 +549,95 @@ export default function GeoDashboard() {
                 style={{
                   fontSize: "13px",
                   color: "rgba(226, 232, 240, 0.82)",
-                  lineHeight: 1.5,
+                  lineHeight: 1.55,
+                  marginBottom: "16px",
                 }}
               >
                 Auto-generate factual product summaries, FAQs, Schema.org
                 JSON-LD, and hosted llms.txt so AI shopping assistants cite and
                 recommend your products first.
               </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                <span className="rp-engine-pill">
+                  <span className="rp-engine-dot" /> ChatGPT Search
+                </span>
+                <span className="rp-engine-pill">
+                  <span className="rp-engine-dot" /> Perplexity
+                </span>
+                <span className="rp-engine-pill">
+                  <span className="rp-engine-dot" /> Claude
+                </span>
+                <span className="rp-engine-pill">
+                  <span className="rp-engine-dot" /> Google AI Overview
+                </span>
+              </div>
             </div>
 
+            {/* SVG 发光环形 GEO Score 仪表盘 */}
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "16px",
+                gap: "18px",
                 background: "rgba(255, 255, 255, 0.07)",
-                backdropFilter: "blur(10px)",
+                backdropFilter: "blur(12px)",
                 border: "1px solid rgba(255, 255, 255, 0.14)",
-                borderRadius: "14px",
+                borderRadius: "16px",
                 padding: "16px 22px",
               }}
             >
-              <div>
-                <div
-                  style={{
-                    fontSize: "11px",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.08em",
-                    color: "rgba(203, 213, 225, 0.85)",
-                    marginBottom: "4px",
-                  }}
-                >
-                  Store GEO Score
-                </div>
-                <div
-                  style={{
-                    fontSize: "34px",
-                    fontWeight: 800,
-                    lineHeight: 1,
-                    color: data.avgScore >= 75 ? "#34d399" : "#fbbf24",
-                  }}
-                >
-                  {data.avgScore}
-                  <span
+              <div style={{ position: "relative", width: 84, height: 84 }}>
+                <svg width="84" height="84" viewBox="0 0 84 84">
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r="35"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.12)"
+                    strokeWidth="7"
+                  />
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r="35"
+                    fill="none"
+                    stroke={data.avgScore >= 75 ? "#34d399" : "#fbbf24"}
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeDasharray={`${Math.round((data.avgScore / 100) * 220)} 220`}
+                    transform="rotate(-90 42 42)"
                     style={{
-                      fontSize: "14px",
-                      fontWeight: 500,
-                      color: "rgba(203, 213, 225, 0.7)",
+                      filter:
+                        data.avgScore >= 75
+                          ? "drop-shadow(0 0 6px rgba(52,211,153,0.7))"
+                          : "drop-shadow(0 0 6px rgba(251,191,36,0.7))",
                     }}
-                  >
-                    {" "}
-                    / 100
+                  />
+                </svg>
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <span style={{ fontSize: "22px", fontWeight: 800, lineHeight: 1 }}>
+                    {data.avgScore}
+                  </span>
+                  <span style={{ fontSize: "10px", color: "rgba(203,213,225,0.75)" }}>
+                    GEO
                   </span>
                 </div>
               </div>
-              <div
-                style={{
-                  width: "1px",
-                  height: "42px",
-                  background: "rgba(255, 255, 255, 0.15)",
-                }}
-              />
-              <div style={{ fontSize: "12px", color: "#e2e8f0", lineHeight: 1.7 }}>
+              <div style={{ fontSize: "12px", color: "#e2e8f0", lineHeight: 1.8 }}>
+                <div style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                  Catalog Readiness
+                </div>
                 <div>
-                  ✓ <strong>{data.optimizedTotal}</strong> / {data.totalProducts}{" "}
-                  AI-Ready
+                  ✓ <strong>{data.optimizedTotal}</strong> / {data.totalProducts} AI-Ready
                 </div>
                 <div>
                   ✦ Plan: <strong>{data.plan}</strong> ({data.optimizedCount}/
@@ -747,7 +774,7 @@ export default function GeoDashboard() {
         {/* 商品专业表格 */}
         <Layout>
           <Layout.Section>
-            <Card padding="0">
+            <div className="rp-table-shell">
               <Tabs tabs={tabs} selected={selectedTab} onSelect={setSelectedTab}>
                 <Box padding="300">
                   <TextField
@@ -788,7 +815,7 @@ export default function GeoDashboard() {
                   </IndexTable>
                 )}
               </Tabs>
-            </Card>
+            </div>
           </Layout.Section>
         </Layout>
       </BlockStack>
