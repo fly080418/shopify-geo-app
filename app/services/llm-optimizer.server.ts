@@ -157,6 +157,7 @@ export async function simulateAiCitation(params: {
     geoScore: number;
     isOptimized: boolean;
     aiSummary: string;
+    faqs?: Array<{ question: string; answer: string }>;
   }>;
 }): Promise<CitationSimulationResult> {
   const apiKey = process.env.LLM_API_KEY;
@@ -167,10 +168,13 @@ export async function simulateAiCitation(params: {
 
   const catalogText = params.products
     .slice(0, 20)
-    .map(
-      (p) =>
-        `- ${p.title} (GEO Score: ${p.geoScore}/100, Schema: ${p.isOptimized ? "Active" : "Missing"}): ${p.aiSummary || "No AI summary yet"}`
-    )
+    .map((p) => {
+      const faqText =
+        p.faqs && p.faqs.length > 0
+          ? ` | FAQs: ${p.faqs.map((f) => `Q:${f.question} A:${f.answer}`).join(" ; ")}`
+          : "";
+      return `- ${p.title} (GEO Score: ${p.geoScore}/100, Schema: ${p.isOptimized ? "Active" : "Missing"}): ${p.aiSummary || "No AI summary yet"}${faqText}`;
+    })
     .join("\n");
 
   if (!apiKey || apiKey === "sk-your-api-key-here") {

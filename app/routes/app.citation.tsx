@@ -133,6 +133,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         geoScore: p.geoScore,
         isOptimized: p.isOptimized,
         aiSummary: p.aiSummary,
+        faqs: JSON.parse(p.faqJson || "[]") as Array<{
+          question: string;
+          answer: string;
+        }>,
       })),
     });
 
