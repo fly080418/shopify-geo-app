@@ -17,7 +17,6 @@ import {
   Banner,
   BlockStack,
   Button,
-  Card,
   InlineGrid,
   InlineStack,
   Page,
@@ -85,7 +84,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     }
   } catch (err) {
-    // Shopify App Bridge 跳转依赖抛出的 Response，必须原样继续抛出
     if (err instanceof Response) throw err;
     console.error("billing.request error:", err);
     return json(
@@ -115,9 +113,10 @@ export default function BillingPage() {
   return (
     <Page
       title="Plans & Billing"
-      subtitle="Upgrade to unlock bulk AI search optimization across your entire catalog"
+      subtitle="Scale your store's AI search visibility across ChatGPT, Perplexity & Google AI"
+      backAction={{ content: "Dashboard", url: "/app" }}
     >
-      <BlockStack gap="400">
+      <BlockStack gap="500">
         {billingError && (
           <Banner tone="warning" title="Billing status note">
             <p>{billingError}</p>
@@ -130,92 +129,121 @@ export default function BillingPage() {
           </Banner>
         )}
 
-        <InlineGrid columns={{ xs: 1, md: 3 }} gap="400">
-          <Card>
-            <BlockStack gap="300">
-              <InlineStack align="space-between">
-                <Text as="h2" variant="headingMd">
+        <InlineGrid columns={{ xs: 1, md: 3 }} gap="500">
+          {/* Free */}
+          <div className="rp-plan-card">
+            <div>
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h2" variant="headingLg">
                   Free
                 </Text>
                 {activePlan === "FREE" && <Badge tone="success">Current</Badge>}
               </InlineStack>
-              <Text as="p" variant="heading2xl">
-                $0{" "}
-                <Text as="span" variant="bodySm">
+              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800 }}>
+                $0
+                <span style={{ fontSize: "14px", fontWeight: 400, color: "#64748b" }}>
+                  {" "}
                   / month
-                </Text>
-              </Text>
-              <Text as="p" variant="bodySm">
-                • Full store GEO Score audit
-                <br />• Up to 5 AI product optimizations
-                <br />• Hosted llms.txt endpoint
-              </Text>
-            </BlockStack>
-          </Card>
+                </span>
+              </div>
+              <ul className="rp-check-list" style={{ color: "#334155" }}>
+                <li>✓ Full store GEO Score audit</li>
+                <li>✓ Up to 5 AI product optimizations</li>
+                <li>✓ Hosted llms.txt endpoint</li>
+                <li>✓ Theme App Extension JSON-LD</li>
+              </ul>
+            </div>
+            <Button disabled fullWidth>
+              {activePlan === "FREE" ? "Active Plan" : "Included"}
+            </Button>
+          </div>
 
-          <Card>
-            <BlockStack gap="300">
-              <InlineStack align="space-between">
-                <Text as="h2" variant="headingMd">
+          {/* Starter (Most Popular 高亮) */}
+          <div className="rp-plan-card rp-plan-featured">
+            <div>
+              <InlineStack align="space-between" blockAlign="center">
+                <span style={{ fontSize: "20px", fontWeight: 700, color: "#fff" }}>
                   Starter
-                </Text>
-                {activePlan === "STARTER" && (
-                  <Badge tone="success">Current</Badge>
-                )}
+                </span>
+                <span
+                  style={{
+                    background: "rgba(16, 185, 129, 0.2)",
+                    color: "#6ee7b7",
+                    border: "1px solid rgba(52, 211, 153, 0.5)",
+                    padding: "3px 10px",
+                    borderRadius: "999px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                  }}
+                >
+                  {activePlan === "STARTER" ? "CURRENT PLAN" : "MOST POPULAR"}
+                </span>
               </InlineStack>
-              <Text as="p" variant="heading2xl">
-                $19{" "}
-                <Text as="span" variant="bodySm">
-                  / month
-                </Text>
-              </Text>
-              <Text as="p" variant="bodySm">
-                • Up to 200 AI product optimizations
-                <br />• Auto JSON-LD Product + FAQ Schema
-                <br />• Auto-synced llms.txt
-              </Text>
-              <Button
-                variant="primary"
-                disabled={activePlan === "STARTER" || isSubmitting}
-                loading={isSubmitting && submittingPlan === "STARTER"}
-                onClick={() => upgrade("STARTER")}
+              <div
+                style={{
+                  marginTop: "14px",
+                  fontSize: "34px",
+                  fontWeight: 800,
+                  color: "#ffffff",
+                }}
               >
-                {activePlan === "STARTER"
-                  ? "Active Plan"
-                  : "Upgrade to Starter"}
-              </Button>
-            </BlockStack>
-          </Card>
+                $19
+                <span style={{ fontSize: "14px", fontWeight: 400, color: "#94a3b8" }}>
+                  {" "}
+                  / month
+                </span>
+              </div>
+              <ul className="rp-check-list" style={{ color: "#e2e8f0" }}>
+                <li>✦ Up to 200 AI product optimizations</li>
+                <li>✦ 1-Click Batch Optimize mode</li>
+                <li>✦ Product + FAQPage JSON-LD Schema</li>
+                <li>✦ Auto-synced llms.txt directory</li>
+              </ul>
+            </div>
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={activePlan === "STARTER" || isSubmitting}
+              loading={isSubmitting && submittingPlan === "STARTER"}
+              onClick={() => upgrade("STARTER")}
+            >
+              {activePlan === "STARTER" ? "Active Plan" : "Upgrade to Starter"}
+            </Button>
+          </div>
 
-          <Card>
-            <BlockStack gap="300">
-              <InlineStack align="space-between">
-                <Text as="h2" variant="headingMd">
+          {/* Pro */}
+          <div className="rp-plan-card">
+            <div>
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h2" variant="headingLg">
                   Pro
                 </Text>
                 {activePlan === "PRO" && <Badge tone="success">Current</Badge>}
               </InlineStack>
-              <Text as="p" variant="heading2xl">
-                $49{" "}
-                <Text as="span" variant="bodySm">
+              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800 }}>
+                $49
+                <span style={{ fontSize: "14px", fontWeight: 400, color: "#64748b" }}>
+                  {" "}
                   / month
-                </Text>
-              </Text>
-              <Text as="p" variant="bodySm">
-                • Unlimited AI product optimizations
-                <br />• Priority LLM model quality
-                <br />• Dedicated support &amp; custom rules
-              </Text>
-              <Button
-                variant="primary"
-                disabled={activePlan === "PRO" || isSubmitting}
-                loading={isSubmitting && submittingPlan === "PRO"}
-                onClick={() => upgrade("PRO")}
-              >
-                {activePlan === "PRO" ? "Active Plan" : "Upgrade to Pro"}
-              </Button>
-            </BlockStack>
-          </Card>
+                </span>
+              </div>
+              <ul className="rp-check-list" style={{ color: "#334155" }}>
+                <li>✓ Unlimited AI product optimizations</li>
+                <li>✓ Priority LLM generation quality</li>
+                <li>✓ Full catalog batch automation</li>
+                <li>✓ Priority email support</li>
+              </ul>
+            </div>
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={activePlan === "PRO" || isSubmitting}
+              loading={isSubmitting && submittingPlan === "PRO"}
+              onClick={() => upgrade("PRO")}
+            >
+              {activePlan === "PRO" ? "Active Plan" : "Upgrade to Pro"}
+            </Button>
+          </div>
         </InlineGrid>
       </BlockStack>
     </Page>

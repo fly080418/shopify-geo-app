@@ -621,14 +621,22 @@ export default function GeoDashboard() {
           </div>
         </div>
 
-        {/* 3 KPI 卡片 */}
+        {/* 3 KPI 高级卡片 */}
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
-          <Card>
+          <div className="rp-kpi-card">
             <BlockStack gap="200">
               <InlineStack align="space-between" blockAlign="center">
-                <Text as="h2" variant="headingSm" tone="subdued">
-                  Store GEO Score
-                </Text>
+                <InlineStack gap="200" blockAlign="center">
+                  <span
+                    className="rp-kpi-icon"
+                    style={{ background: "#ecfdf5", color: "#059669" }}
+                  >
+                    ✦
+                  </span>
+                  <Text as="h2" variant="headingSm" tone="subdued">
+                    Store GEO Score
+                  </Text>
+                </InlineStack>
                 <Badge tone={scoreTone}>{scoreLabel}</Badge>
               </InlineStack>
               <Text as="p" variant="heading2xl">
@@ -644,14 +652,22 @@ export default function GeoDashboard() {
                 tone={data.avgScore >= 75 ? "success" : "highlight"}
               />
             </BlockStack>
-          </Card>
+          </div>
 
-          <Card>
+          <div className="rp-kpi-card">
             <BlockStack gap="200">
               <InlineStack align="space-between" blockAlign="center">
-                <Text as="h2" variant="headingSm" tone="subdued">
-                  AI-Ready Products
-                </Text>
+                <InlineStack gap="200" blockAlign="center">
+                  <span
+                    className="rp-kpi-icon"
+                    style={{ background: "#eff6ff", color: "#2563eb" }}
+                  >
+                    {"{}"}
+                  </span>
+                  <Text as="h2" variant="headingSm" tone="subdued">
+                    AI-Ready Products
+                  </Text>
+                </InlineStack>
                 <Badge tone="info">JSON-LD</Badge>
               </InlineStack>
               <Text as="p" variant="heading2xl">
@@ -665,17 +681,25 @@ export default function GeoDashboard() {
                 Product + FAQPage schema active
               </Text>
             </BlockStack>
-          </Card>
+          </div>
 
-          <Card>
+          <div className="rp-kpi-card">
             <BlockStack gap="200">
               <InlineStack align="space-between" blockAlign="center">
-                <Text as="h2" variant="headingSm" tone="subdued">
-                  Plan Quota ({data.plan})
-                </Text>
+                <InlineStack gap="200" blockAlign="center">
+                  <span
+                    className="rp-kpi-icon"
+                    style={{ background: "#f5f3ff", color: "#7c3aed" }}
+                  >
+                    ⚡
+                  </span>
+                  <Text as="h2" variant="headingSm" tone="subdued">
+                    Plan Quota ({data.plan})
+                  </Text>
+                </InlineStack>
                 <Link to="/app/billing">
-                  <Text as="span" variant="bodySm">
-                    Upgrade
+                  <Text as="span" variant="bodySm" fontWeight="semibold">
+                    Upgrade →
                   </Text>
                 </Link>
               </InlineStack>
@@ -690,35 +714,35 @@ export default function GeoDashboard() {
                 Monthly AI optimizations used
               </Text>
             </BlockStack>
-          </Card>
+          </div>
         </InlineGrid>
 
         {/* 快速上手引导条 */}
-        <Card>
+        <div className="rp-step-bar">
           <InlineGrid columns={{ xs: 1, md: 3 }} gap="400">
             <InlineStack gap="200" blockAlign="center">
               <Badge tone={data.optimizedTotal > 0 ? "success" : "info"}>
                 Step 1
               </Badge>
-              <Text as="p" variant="bodySm">
+              <Text as="p" variant="bodySm" fontWeight="medium">
                 Optimize products with AI JSON-LD
               </Text>
             </InlineStack>
             <InlineStack gap="200" blockAlign="center">
               <Badge tone={data.hasLlmsTxt ? "success" : "info"}>Step 2</Badge>
-              <Text as="p" variant="bodySm">
+              <Text as="p" variant="bodySm" fontWeight="medium">
                 Publish your store{" "}
                 <Link to="/app/llms">llms.txt directory</Link>
               </Text>
             </InlineStack>
             <InlineStack gap="200" blockAlign="center">
               <Badge tone="info">Step 3</Badge>
-              <Text as="p" variant="bodySm">
+              <Text as="p" variant="bodySm" fontWeight="medium">
                 Enable App Embed in Theme Editor
               </Text>
             </InlineStack>
           </InlineGrid>
-        </Card>
+        </div>
 
         {/* 商品专业表格 */}
         <Layout>
