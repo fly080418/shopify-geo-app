@@ -1,6 +1,6 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
-name = "AI Search Optimizer GEO"
+name = "RankPulse: AI SEO & GEO"
 handle = "ai-search-optimizer-geo"
 application_url = "https://rankpulse-geo-585472031705.europe-west1.run.app"
 embedded = true
