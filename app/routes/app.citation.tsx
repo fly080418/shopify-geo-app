@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import {
@@ -213,6 +213,11 @@ export default function CitationLabPage() {
     data.shop.replace(".myshopify.com", "")
   );
   const [engine, setEngine] = useState<CitationEngine>("perplexity");
+  const [isZh, setIsZh] = useState(false);
+
+  useEffect(() => {
+    setIsZh(window.localStorage.getItem("rp_ui_locale") === "zh");
+  }, []);
   const isSubmitting = navigation.state !== "idle";
   const activeIntent = navigation.formData?.get("intent");
 
@@ -251,16 +256,20 @@ export default function CitationLabPage() {
 
   return (
     <Page
-      title="AI Citation Lab"
-      titleMetadata={<Badge tone="info">Pro Feature</Badge>}
-      subtitle="Test how ChatGPT Shopping & Perplexity evaluate your store and apply 1-click AI fixes"
-      backAction={{ content: "Dashboard", url: "/app" }}
+      title={isZh ? "AI 推荐与全网排名实验室" : "AI Citation Lab"}
+      titleMetadata={<Badge tone="info">{isZh ? "Pro 专属功能" : "Pro Feature"}</Badge>}
+      subtitle={
+        isZh
+          ? "实时查询 ChatGPT 与 Perplexity 联网搜索真实排名，并一键执行 Auto-Fix 针对性优化"
+          : "Test how ChatGPT Shopping & Perplexity evaluate your store and apply 1-click AI fixes"
+      }
+      backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
         {actionData &&
           "fixMessage" in actionData &&
           typeof actionData.fixMessage === "string" && (
-            <Banner tone="success" title="AI Fix Applied">
+            <Banner tone="success" title={isZh ? "AI 自动修复已生效" : "AI Fix Applied"}>
               <p>{actionData.fixMessage}</p>
             </Banner>
           )}
@@ -268,7 +277,7 @@ export default function CitationLabPage() {
         {actionData &&
           "error" in actionData &&
           typeof actionData.error === "string" && (
-            <Banner tone="critical" title="Error">
+            <Banner tone="critical" title={isZh ? "请求失败" : "Error"}>
               <p>{actionData.error}</p>
             </Banner>
           )}
@@ -276,11 +285,23 @@ export default function CitationLabPage() {
         <div className="rp-panel">
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
-              🌐 Live AI Web Rank Tracker &amp; Citation Simulator
+              {isZh
+                ? "🌐 真实全网 AI 排名追踪 & 店铺推荐度评测"
+                : "🌐 Live AI Web Rank Tracker & Citation Simulator"}
             </Text>
             <Text as="p" variant="bodySm" tone="subdued">
-              Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
-              {data.count} total products · Choose <strong>Check Live Web Rank</strong> to search the real internet (no store data injected), or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
+              {isZh ? (
+                <>
+                  已就绪商品：<strong>{data.optimizedCount}</strong> / {data.count} · 点击{" "}
+                  <strong>查询全网真实排名</strong> 直接盲测全网 Top 5 榜单；点击{" "}
+                  <strong>店铺 GEO 体检与一键修复</strong> 评估你店铺的 JSON-LD 完整度。
+                </>
+              ) : (
+                <>
+                  Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
+                  {data.count} total products · Choose <strong>Check Live Web Rank</strong> to search the real internet (no store data injected), or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
+                </>
+              )}
             </Text>
             <InlineStack gap="200" blockAlign="center">
               <button
@@ -288,33 +309,35 @@ export default function CitationLabPage() {
                 className={engine === "perplexity" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
                 onClick={() => setEngine("perplexity")}
               >
-                Perplexity (Web Sonar){data.hasPerplexity ? " · Live" : " · Fallback"}
+                {isZh ? "Perplexity 联网搜索" : "Perplexity (Web Sonar)"}
+                {data.hasPerplexity ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 模拟兜底" : " · Fallback")}
               </button>
               <button
                 type="button"
                 className={engine === "chatgpt" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
                 onClick={() => setEngine("chatgpt")}
               >
-                ChatGPT (OpenAI Search){data.hasOpenAi ? " · Live" : " · Fallback"}
+                {isZh ? "ChatGPT 联网搜索" : "ChatGPT (OpenAI Search)"}
+                {data.hasOpenAi ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 模拟兜底" : " · Fallback")}
               </button>
             </InlineStack>
             <InlineStack gap="300" blockAlign="end" wrap={false}>
               <div style={{ flex: 2 }}>
                 <TextField
-                  label="Buyer search keyword"
+                  label={isZh ? "买家搜索关键词" : "Buyer search keyword"}
                   value={query}
                   onChange={setQuery}
                   autoComplete="off"
-                  placeholder="e.g., best snowboard for beginners"
+                  placeholder={isZh ? "例如：best snowboard for beginners" : "e.g., best snowboard for beginners"}
                 />
               </div>
               <div style={{ flex: 1 }}>
                 <TextField
-                  label="Your brand or domain to track"
+                  label={isZh ? "要追踪的品牌名或域名" : "Your brand or domain to track"}
                   value={brandOrDomain}
                   onChange={setBrandOrDomain}
                   autoComplete="off"
-                  placeholder="e.g., Burton or mystore.com"
+                  placeholder={isZh ? "例如：Burton 或 mystore.com" : "e.g., Burton or mystore.com"}
                 />
               </div>
             </InlineStack>
@@ -325,14 +348,14 @@ export default function CitationLabPage() {
                 disabled={isSubmitting}
                 onClick={handleCheckLiveRank}
               >
-                🌐 Check Live Web Rank (Top 5)
+                {isZh ? "🌐 查询全网真实排名 (Top 5)" : "🌐 Check Live Web Rank (Top 5)"}
               </Button>
               <Button
                 loading={isSubmitting && activeIntent === "simulate"}
                 disabled={isSubmitting}
                 onClick={handleRun}
               >
-                ✦ Run Store GEO Readiness &amp; Auto-Fix
+                {isZh ? "✦ 店铺 GEO 体检与一键修复" : "✦ Run Store GEO Readiness & Auto-Fix"}
               </Button>
             </InlineStack>
           </BlockStack>
@@ -344,17 +367,25 @@ export default function CitationLabPage() {
               <InlineStack align="space-between" blockAlign="center">
                 <BlockStack gap="100">
                   <Text as="h3" variant="headingMd">
-                    Live Web Search Ranking for &ldquo;{liveRank.query}&rdquo;
+                    {isZh
+                      ? `“${liveRank.query}” 全网真实 AI 搜索排名`
+                      : `Live Web Search Ranking for “${liveRank.query}”`}
                   </Text>
                   <Text as="p" variant="bodySm" tone="subdued">
-                    Engine: <strong>{liveRank.engineLabel}</strong> · Tracking:{" "}
+                    {isZh ? "调用引擎：" : "Engine: "}
+                    <strong>{liveRank.engineLabel}</strong> ·{" "}
+                    {isZh ? "追踪品牌：" : "Tracking: "}
                     <strong>{liveRank.brandOrDomain}</strong>
                   </Text>
                 </BlockStack>
                 <Badge tone={liveRank.yourRank ? "success" : "attention"}>
                   {liveRank.yourRank
-                    ? `Ranked #${liveRank.yourRank} in Top 5`
-                    : "Not Ranked in Top 5 Yet"}
+                    ? isZh
+                      ? `全网排第 #${liveRank.yourRank} 名（Top 5）`
+                      : `Ranked #${liveRank.yourRank} in Top 5`
+                    : isZh
+                      ? "暂未进入前 5 名"
+                      : "Not Ranked in Top 5 Yet"}
                 </Badge>
               </InlineStack>
 
