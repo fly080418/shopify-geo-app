@@ -326,6 +326,48 @@ export default function CitationLabPage() {
             </Card>
           </InlineGrid>
         )}
+
+        {sim?.categoryBenchmark && (
+          <div className="rp-panel">
+            <BlockStack gap="300">
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h3" variant="headingMd">
+                  🏆 Top-Ranking Category Benchmark (How Best-Sellers Write JSON-LD)
+                </Text>
+                <Badge tone="success">Reference Example</Badge>
+              </InlineStack>
+              <div
+                style={{
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  padding: 16,
+                }}
+              >
+                <BlockStack gap="200">
+                  <Text as="p" variant="bodySm">
+                    <strong>Benchmark Title Structure:</strong>{" "}
+                    {sim.categoryBenchmark.benchmarkTitle}
+                  </Text>
+                  <Text as="p" variant="bodySm">
+                    <strong>Benchmark JSON-LD Summary:</strong>{" "}
+                    {sim.categoryBenchmark.benchmarkSummary}
+                  </Text>
+                  <BlockStack gap="100">
+                    <Text as="p" variant="bodySm" fontWeight="semibold">
+                      Key JSON-LD Practices Used by Top Sellers:
+                    </Text>
+                    {sim.categoryBenchmark.jsonLdHighlights.map((h, idx) => (
+                      <Text key={idx} as="p" variant="bodySm" tone="subdued">
+                        ✦ {h}
+                      </Text>
+                    ))}
+                  </BlockStack>
+                </BlockStack>
+              </div>
+            </BlockStack>
+          </div>
+        )}
       </BlockStack>
     </Page>
   );

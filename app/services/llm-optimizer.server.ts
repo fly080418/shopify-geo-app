@@ -131,6 +131,11 @@ export interface CitationSimulationResult {
   aiAnswerPreview: string;
   missingSignals: string[];
   actionTips: string[];
+  categoryBenchmark: {
+    benchmarkTitle: string;
+    benchmarkSummary: string;
+    jsonLdHighlights: string[];
+  };
 }
 
 /**
@@ -178,6 +183,16 @@ export async function simulateAiCitation(params: {
         "Run Optimize on top-selling products matching this buyer query",
         "Publish your llms.txt directory with clear shipping and return policies",
       ],
+      categoryBenchmark: {
+        benchmarkTitle: `Top-Rated ${params.query} — Spec-Rich Title with Target Audience & Key Material`,
+        benchmarkSummary:
+          "Leading stores in this category state exact dimensions, core materials, ideal user level, and clear price-to-value positioning in the first two sentences.",
+        jsonLdHighlights: [
+          "Product.description includes exact use-case, sizing, and material facts",
+          "FAQPage answers top 4 buyer questions (sizing, durability, shipping, returns)",
+          "Offer includes explicit priceCurrency, availability, and itemCondition",
+        ],
+      },
     };
   }
 
@@ -193,7 +208,11 @@ Return ONLY valid JSON with:
 3. "recommendedProduct": title of the best matching product (or "None").
 4. "aiAnswerPreview": 2-3 sentence simulated ChatGPT/Perplexity shopping recommendation referencing the store/product.
 5. "missingSignals": array of 2-3 concrete missing facts/attributes hurting AI citation.
-6. "actionTips": array of 2-3 specific optimization steps for the merchant.`;
+6. "actionTips": array of 2-3 specific optimization steps for the merchant.
+7. "categoryBenchmark": object showing how top-performing stores in this exact category structure their listings for AI search, with:
+   - "benchmarkTitle": an example high-converting, AI-friendly product title for this category
+   - "benchmarkSummary": a 2-sentence example of how top sellers write their JSON-LD Product.description
+   - "jsonLdHighlights": array of 3 specific JSON-LD best practices top sellers use in this niche.`;
 
   try {
     const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -232,6 +251,24 @@ Return ONLY valid JSON with:
       actionTips: Array.isArray(parsed.actionTips)
         ? parsed.actionTips.map(String)
         : [],
+      categoryBenchmark: {
+        benchmarkTitle: String(
+          parsed.categoryBenchmark?.benchmarkTitle ||
+            `Top-Performing Example for "${params.query}"`
+        ),
+        benchmarkSummary: String(
+          parsed.categoryBenchmark?.benchmarkSummary ||
+            "Top sellers clearly state exact product specs, target buyer, and key benefits in structured JSON-LD."
+        ),
+        jsonLdHighlights: Array.isArray(
+          parsed.categoryBenchmark?.jsonLdHighlights
+        )
+          ? parsed.categoryBenchmark.jsonLdHighlights.map(String)
+          : [
+              "Include material, sizing, and use-case specs in Product.description",
+              "Add 4 buyer-intent Q&As in FAQPage schema",
+            ],
+      },
     };
   } catch (err) {
     console.error("simulateAiCitation failed:", err);
@@ -242,6 +279,15 @@ Return ONLY valid JSON with:
       aiAnswerPreview: `Unable to reach live AI simulator; estimated readiness based on current catalog metadata.`,
       missingSignals: ["Ensure product descriptions include specs and FAQs"],
       actionTips: ["Optimize more products on the GEO Dashboard"],
+      categoryBenchmark: {
+        benchmarkTitle: `Top-Performing Example for "${params.query}"`,
+        benchmarkSummary:
+          "Top sellers clearly state exact product specs, target buyer, and key benefits in structured JSON-LD.",
+        jsonLdHighlights: [
+          "Include material, sizing, and use-case specs in Product.description",
+          "Add 4 buyer-intent Q&As in FAQPage schema",
+        ],
+      },
     };
   }
 }
