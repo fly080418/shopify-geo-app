@@ -25,6 +25,7 @@ import prisma from "../db.server";
 import {
   generateGeoOptimization,
   simulateAiCitation,
+  type CitationEngine,
   type CitationSimulationResult,
 } from "../services/llm-optimizer.server";
 import {
@@ -46,7 +47,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const optimizedCount = await prisma.productGeoRecord.count({
     where: { shop, isOptimized: true },
   });
-  return json({ shop, count, optimizedCount, initialQuery });
+  return json({
+    shop,
+    count,
+    optimizedCount,
+    initialQuery,
+    hasOpenAi: Boolean(process.env.OPENAI_API_KEY),
+    hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY),
+  });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -55,6 +63,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "simulate");
   const query = String(formData.get("query") || "").trim();
+  const engine = (String(formData.get("engine") || "chatgpt") === "perplexity"
+    ? "perplexity"
+    : "chatgpt") as CitationEngine;
 
   if (intent === "apply_fix") {
     const productTitle = String(formData.get("productTitle") || "").trim();
@@ -128,6 +139,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const updatedSim = await simulateAiCitation({
       query: query || `best ${target.title}`,
       shopDomain: shop,
+      engine,
       products: products.map((p) => ({
         title: p.title,
         geoScore: p.geoScore,
@@ -160,6 +172,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const result = await simulateAiCitation({
     query,
     shopDomain: shop,
+    engine,
     products: products.map((p) => ({
       title: p.title,
       geoScore: p.geoScore,
@@ -178,13 +191,15 @@ export default function CitationLabPage() {
   const submit = useSubmit();
 
   const [query, setQuery] = useState(data.initialQuery);
-  const isSubmitting = navigation.state === "submitting";
+  const [engine, setEngine] = useState<CitationEngine>("chatgpt");
+  const isSubmitting = navigation.state !== "idle";
   const activeIntent = navigation.formData?.get("intent");
 
   const handleRun = () => {
     const fd = new FormData();
     fd.append("intent", "simulate");
     fd.append("query", query);
+    fd.append("engine", engine);
     submit(fd, { method: "post" });
   };
 
@@ -196,6 +211,7 @@ export default function CitationLabPage() {
     const fd = new FormData();
     fd.append("intent", "apply_fix");
     fd.append("query", query);
+    fd.append("engine", engine);
     fd.append("productTitle", sim.recommendedProduct);
     fd.append("missingSignals", sim.missingSignals.join("; "));
     submit(fd, { method: "post" });
@@ -226,6 +242,22 @@ export default function CitationLabPage() {
               Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
               {data.count} total products
             </Text>
+            <InlineStack gap="200" blockAlign="center">
+              <button
+                type="button"
+                className={engine === "chatgpt" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
+                onClick={() => setEngine("chatgpt")}
+              >
+                ChatGPT (OpenAI){data.hasOpenAi ? " · Live" : " · Fallback"}
+              </button>
+              <button
+                type="button"
+                className={engine === "perplexity" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
+                onClick={() => setEngine("perplexity")}
+              >
+                Perplexity (Web Sonar){data.hasPerplexity ? " · Live" : " · Fallback"}
+              </button>
+            </InlineStack>
             <InlineStack gap="300" blockAlign="end">
               <div style={{ flex: 1 }}>
                 <TextField
@@ -264,6 +296,11 @@ export default function CitationLabPage() {
                 <Text as="p" variant="heading2xl">
                   {sim.matchScore} / 100
                 </Text>
+                {sim.engineLabel && (
+                  <Text as="p" variant="bodySm" tone="subdued">
+                    Engine: <strong>{sim.engineLabel}</strong>
+                  </Text>
+                )}
                 <ProgressBar
                   progress={sim.matchScore}
                   tone={sim.matchScore >= 70 ? "success" : "highlight"}

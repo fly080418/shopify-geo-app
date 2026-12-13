@@ -131,6 +131,8 @@ function buildFallbackOutput(product: ShopifyProductInput): LlmGeoOutput {
   };
 }
 
+export type CitationEngine = "chatgpt" | "perplexity";
+
 export interface CitationSimulationResult {
   matchScore: number;
   wouldRecommend: boolean;
@@ -138,6 +140,8 @@ export interface CitationSimulationResult {
   aiAnswerPreview: string;
   missingSignals: string[];
   actionTips: string[];
+  engineLabel?: string;
+  isLiveEngine?: boolean;
   categoryBenchmark: {
     benchmarkTitle: string;
     benchmarkSummary: string;
@@ -147,11 +151,12 @@ export interface CitationSimulationResult {
 
 /**
  * AI 推荐模拟器（AI Citation Simulator）
- * 模拟买家在 ChatGPT / Perplexity 提问时，评估当前店铺商品被引用的概率与缺失卖点
+ * 支持直连真实 OpenAI (ChatGPT) 与 Perplexity (Sonar 联网) 引擎；未配置对应 Key 时诚实降级并标注
  */
 export async function simulateAiCitation(params: {
   query: string;
   shopDomain: string;
+  engine?: CitationEngine;
   products: Array<{
     title: string;
     geoScore: number;
@@ -160,11 +165,34 @@ export async function simulateAiCitation(params: {
     faqs?: Array<{ question: string; answer: string }>;
   }>;
 }): Promise<CitationSimulationResult> {
-  const apiKey = process.env.LLM_API_KEY;
-  const baseUrl = (
+  const requestedEngine: CitationEngine = params.engine || "chatgpt";
+  const openaiKey = process.env.OPENAI_API_KEY;
+  const perplexityKey = process.env.PERPLEXITY_API_KEY;
+
+  let apiKey = process.env.LLM_API_KEY;
+  let baseUrl = (
     process.env.LLM_API_BASE_URL || "https://api.openai.com/v1"
   ).replace(/\/+$/, "");
-  const model = process.env.LLM_MODEL || "gpt-4o-mini";
+  let model = process.env.LLM_MODEL || "gpt-4o-mini";
+  let isLiveEngine = false;
+  let engineLabel = "Simulated Fallback (Configure OPENAI_API_KEY / PERPLEXITY_API_KEY for Live Engine)";
+  let useJsonMode = true;
+
+  if (requestedEngine === "chatgpt" && openaiKey) {
+    apiKey = openaiKey;
+    baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+    model = process.env.OPENAI_MODEL || "gpt-4o-mini";
+    isLiveEngine = true;
+    engineLabel = `Live OpenAI ChatGPT (${model})`;
+    useJsonMode = true;
+  } else if (requestedEngine === "perplexity" && perplexityKey) {
+    apiKey = perplexityKey;
+    baseUrl = "https://api.perplexity.ai";
+    model = process.env.PERPLEXITY_MODEL || "sonar";
+    isLiveEngine = true;
+    engineLabel = `Live Perplexity Web Search (${model})`;
+    useJsonMode = false;
+  }
 
   const catalogText = params.products
     .slice(0, 20)
@@ -226,30 +254,37 @@ Return ONLY valid JSON with:
    - "jsonLdHighlights": array of 3 specific JSON-LD best practices top sellers use in this niche.`;
 
   try {
+    const reqBody: Record<string, unknown> = {
+      model,
+      temperature: 0,
+      messages: [
+        { role: "system", content: "Return strict JSON only. No markdown fences." },
+        { role: "user", content: prompt },
+      ],
+    };
+    if (useJsonMode) {
+      reqBody.response_format = { type: "json_object" };
+    }
+
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: "Return strict JSON only." },
-          { role: "user", content: prompt },
-        ],
-      }),
+      body: JSON.stringify(reqBody),
     });
 
     if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
-    const parsed = JSON.parse(
-      data.choices?.[0]?.message?.content || "{}"
-    ) as Partial<CitationSimulationResult>;
+    const rawContent = (data.choices?.[0]?.message?.content || "{}")
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+    const parsed = JSON.parse(rawContent) as Partial<CitationSimulationResult>;
 
     // 确定性结构分 (70%) + AI 语义相关性分 (30%)，消除随机波动
     const matchedTitle = String(parsed.recommendedProduct || "None");
@@ -276,6 +311,8 @@ Return ONLY valid JSON with:
       wouldRecommend: finalScore >= 70,
       recommendedProduct: matchedTitle,
       aiAnswerPreview: String(parsed.aiAnswerPreview || ""),
+      engineLabel,
+      isLiveEngine,
       missingSignals: Array.isArray(parsed.missingSignals)
         ? parsed.missingSignals.map(String)
         : [],
