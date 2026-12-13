@@ -30,6 +30,7 @@ interface ProductRow {
   issues: string[];
   isOptimized: boolean;
   aiSummary: string;
+  imageAltText: string;
   faqs: Array<{ question: string; answer: string }>;
   schemaJsonLd: string;
 }
@@ -126,20 +127,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     avgScore,
     optimizedTotal,
     totalProducts: records.length,
-    products: records.map((r) => ({
-      id: r.productId,
-      title: r.title,
-      handle: r.handle,
-      geoScore: r.geoScore,
-      issues: JSON.parse(r.issuesJson) as string[],
-      isOptimized: r.isOptimized,
-      aiSummary: r.aiSummary,
-      faqs: JSON.parse(r.faqJson || "[]") as Array<{
-        question: string;
-        answer: string;
-      }>,
-      schemaJsonLd: r.schemaJsonLd,
-    })),
+    products: records.map((r) => {
+      const liveProd = shopifyProducts.find((sp) => sp.id === r.productId);
+      return {
+        id: r.productId,
+        title: r.title,
+        handle: r.handle,
+        geoScore: r.geoScore,
+        issues: JSON.parse(r.issuesJson) as string[],
+        isOptimized: r.isOptimized,
+        aiSummary: r.aiSummary,
+        imageAltText: liveProd?.imageAltText || "",
+        faqs: JSON.parse(r.faqJson || "[]") as Array<{
+          question: string;
+          answer: string;
+        }>,
+        schemaJsonLd: r.schemaJsonLd,
+      };
+    }),
   });
 };
 
@@ -1011,6 +1016,24 @@ export default function GeoDashboard() {
                 <Box padding="300" background="bg-surface-secondary" borderRadius="200">
                   <Text as="p" variant="bodyMd">
                     {previewItem.aiSummary || "N/A"}
+                  </Text>
+                </Box>
+              </BlockStack>
+
+              <Divider />
+
+              <BlockStack gap="100">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <Text as="h3" variant="headingSm">
+                    Visual Search Image Alt-Text
+                  </Text>
+                  <span className={`rp-pill ${previewItem.imageAltText ? "rp-pill-green" : "rp-pill-amber"}`}>
+                    {previewItem.imageAltText ? "✓ Synced to Image" : "Pending"}
+                  </span>
+                </div>
+                <Box padding="300" background="bg-surface-secondary" borderRadius="200">
+                  <Text as="p" variant="bodySm">
+                    {previewItem.imageAltText || "Click Re-Optimize to generate AI image alt text."}
                   </Text>
                 </Box>
               </BlockStack>
