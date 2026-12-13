@@ -24,6 +24,9 @@ const FETCH_PRODUCTS_QUERY = `#graphql
             url
             altText
           }
+          featuredMedia {
+            id
+          }
           priceRangeV2 {
             minVariantPrice {
               amount
@@ -79,6 +82,9 @@ export async function fetchShopifyProducts(
               url: string;
               altText?: string | null;
             } | null;
+            featuredMedia?: {
+              id: string;
+            } | null;
             priceRangeV2?: {
               minVariantPrice?: { amount: string; currencyCode: string };
             };
@@ -101,7 +107,7 @@ export async function fetchShopifyProducts(
     price: node.priceRangeV2?.minVariantPrice?.amount || "0.00",
     currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
     imageUrl: node.featuredImage?.url,
-    imageId: node.featuredImage?.id,
+    imageId: node.featuredMedia?.id || node.featuredImage?.id,
     imageAltText: node.featuredImage?.altText || "",
     hasGeoMetafield: Boolean(node.metafield?.value),
   }));
@@ -209,16 +215,23 @@ export async function updateProductImageAltText(
 ): Promise<void> {
   if (!mediaId || !altText.trim()) return;
   try {
-    // 将 ProductImage GID 或 MediaImage GID 统一安全提交
-    const targetMediaId = mediaId.includes("ProductImage")
-      ? mediaId.replace("ProductImage", "MediaImage")
-      : mediaId;
-    await admin.graphql(UPDATE_PRODUCT_MEDIA_ALT_MUTATION, {
+    const res = await admin.graphql(UPDATE_PRODUCT_MEDIA_ALT_MUTATION, {
       variables: {
         productId,
-        media: [{ id: targetMediaId, alt: altText.trim().slice(0, 125) }],
+        media: [{ id: mediaId, alt: altText.trim().slice(0, 125) }],
       },
     });
+    const json = (await res.json()) as {
+      data?: {
+        productUpdateMedia?: {
+          mediaUserErrors?: Array<{ message: string }>;
+        };
+      };
+    };
+    const errs = json.data?.productUpdateMedia?.mediaUserErrors || [];
+    if (errs.length > 0) {
+      console.error("productUpdateMedia userErrors:", errs);
+    }
   } catch (err) {
     console.error("updateProductImageAltText skipped:", err);
   }
