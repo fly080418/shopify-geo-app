@@ -25,6 +25,8 @@ import {
 import {
   generateTemplateProductImage,
   IMAGE_TEMPLATES,
+  suggestCategoryVisualConcepts,
+  type CategoryVisualPlan,
 } from "../services/image-studio.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -70,6 +72,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "generate");
   const productId = String(formData.get("productId") || "");
+
+  if (intent === "analyze_category") {
+    const allProducts = await fetchShopifyProducts(admin, 50);
+    const target = allProducts.find((p) => p.id === productId);
+    if (!target) {
+      return json({ ok: false, error: "Product not found." }, { status: 404 });
+    }
+    const visualPlan = await suggestCategoryVisualConcepts({
+      productTitle: target.title,
+      productType: target.productType,
+      price: `${target.price} ${target.currencyCode}`,
+      description: target.description,
+    });
+    return json({
+      ok: true,
+      productId: target.id,
+      visualPlan,
+      message: `Analyzed top-ranking "${target.productType || target.title}" stores and generated 3 custom visual concepts!`,
+    });
+  }
 
   if (intent === "sync_to_shopify") {
     const generatedUrl = String(formData.get("generatedUrl") || "");
@@ -121,6 +143,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const templateId = String(formData.get("templateId") || "studio_white");
+  const customPrompt = String(formData.get("customPrompt") || "");
   const customNote = String(formData.get("customNote") || "");
   const allProducts = await fetchShopifyProducts(admin, 50);
   const target = allProducts.find((p) => p.id === productId);
@@ -134,6 +157,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       productTitle: target.title,
       productType: target.productType,
       templateId,
+      customPrompt: customPrompt || undefined,
       customNote,
     });
     await prisma.shopSettings.update({
@@ -170,6 +194,7 @@ export default function AiImageStudioPage() {
         synced?: boolean;
         productId?: string;
         generatedUrl?: string;
+        visualPlan?: CategoryVisualPlan;
         size?: string;
         message?: string;
         error?: string;
@@ -185,8 +210,27 @@ export default function AiImageStudioPage() {
   const [selectedTemplateId, setSelectedTemplateId] = useState(
     data.templates[0]?.id || "studio_white"
   );
+  const [selectedCustomPrompt, setSelectedCustomPrompt] = useState("");
+  const [cachedPlan, setCachedPlan] = useState<{
+    productId: string;
+    plan: CategoryVisualPlan;
+  } | null>(null);
   const [customNote, setCustomNote] = useState("");
   const [isZh, setIsZh] = useState(false);
+
+  useEffect(() => {
+    if (actionData?.visualPlan && actionData?.productId) {
+      setCachedPlan({
+        productId: actionData.productId,
+        plan: actionData.visualPlan,
+      });
+      const first = actionData.visualPlan.concepts[0];
+      if (first) {
+        setSelectedTemplateId(first.id);
+        setSelectedCustomPrompt(first.prompt);
+      }
+    }
+  }, [actionData]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("rp_ui_locale");
@@ -201,12 +245,26 @@ export default function AiImageStudioPage() {
   const generatedUrl =
     actionData?.productId === selectedProduct?.id ? actionData?.generatedUrl : "";
 
+  const activePlan =
+    cachedPlan?.productId === selectedProduct?.id ? cachedPlan.plan : null;
+
+  const handleAnalyzeCategory = () => {
+    if (!selectedProduct) return;
+    const fd = new FormData();
+    fd.append("intent", "analyze_category");
+    fd.append("productId", selectedProduct.id);
+    submit(fd, { method: "post" });
+  };
+
   const handleGenerate = () => {
     if (!selectedProduct) return;
     const fd = new FormData();
     fd.append("intent", "generate");
     fd.append("productId", selectedProduct.id);
     fd.append("templateId", selectedTemplateId);
+    if (selectedCustomPrompt) {
+      fd.append("customPrompt", selectedCustomPrompt);
+    }
     fd.append("customNote", customNote);
     submit(fd, { method: "post" });
   };
@@ -324,9 +382,89 @@ export default function AiImageStudioPage() {
               </select>
             </div>
 
+            {/* 同类目头部店铺视觉分析（动态定制 3 套拍摄方案） */}
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 12,
+                background: "linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%)",
+                border: "1px solid #a7f3d0",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: "#065f46" }}>
+                    {isZh ? "🏆 参考同类目头部店铺动态定制方案" : "🏆 Top-Ranking Store Visual Director"}
+                  </div>
+                  <div style={{ fontSize: 11, color: "#047857", marginTop: 2 }}>
+                    {isZh
+                      ? "告别刻板模板，AI 联网分析该品类头部爆款拍法，量身生成 3 套专属方案"
+                      : "Analyze top-ranking brands in this exact category & generate 3 custom shoot concepts"}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="rp-btn-primary rp-btn-sm"
+                  disabled={isBusy || !selectedProduct}
+                  onClick={handleAnalyzeCategory}
+                >
+                  {isBusy && activeIntent === "analyze_category"
+                    ? isZh
+                      ? "分析头部店铺中..."
+                      : "Analyzing Leaders..."
+                    : isZh
+                      ? "✦ 分析头部拍法"
+                      : "✦ Analyze Category Leaders"}
+                </button>
+              </div>
+
+              {activePlan && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ fontSize: 12, color: "#0f172a", background: "#ffffffcc", padding: "8px 10px", borderRadius: 8 }}>
+                    <strong>{isZh ? "头部视觉洞察：" : "Category Insight: "}</strong>
+                    {activePlan.benchmarkInsight}
+                  </div>
+                  {activePlan.concepts.map((c) => {
+                    const active = selectedTemplateId === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedTemplateId(c.id);
+                          setSelectedCustomPrompt(c.prompt);
+                        }}
+                        style={{
+                          textAlign: "left",
+                          padding: "10px 12px",
+                          borderRadius: 10,
+                          cursor: "pointer",
+                          background: active ? "#ffffff" : "#ffffffa8",
+                          border: active ? "2px solid #059669" : "1px solid #cbd5e1",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: "#064e3b" }}>
+                            ✦ {c.title}
+                          </span>
+                          <span className="rp-pill rp-pill-green">{c.benchmarkRef}</span>
+                        </div>
+                        <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>
+                          {c.whyItConverts}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
-                {isZh ? "2. 选择电商模板（锁死原商品不变形）" : "2. Choose E-Commerce Template"}
+                {isZh ? "2. 或选择通用基础模板（白底合规 / 透明抠图等）" : "2. Or Pick a Universal Base Template"}
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
                 {data.templates.map((tpl) => {
@@ -335,7 +473,10 @@ export default function AiImageStudioPage() {
                     <button
                       key={tpl.id}
                       type="button"
-                      onClick={() => setSelectedTemplateId(tpl.id)}
+                      onClick={() => {
+                        setSelectedTemplateId(tpl.id);
+                        setSelectedCustomPrompt("");
+                      }}
                       style={{
                         textAlign: "left",
                         padding: "12px 14px",

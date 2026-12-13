@@ -82,11 +82,140 @@ async function fetchImageAsDataUrl(url: string): Promise<string | null> {
   }
 }
 
+export interface DynamicVisualConcept {
+  id: string;
+  title: string;
+  benchmarkRef: string;
+  whyItConverts: string;
+  prompt: string;
+}
+
+export interface CategoryVisualPlan {
+  benchmarkInsight: string;
+  concepts: DynamicVisualConcept[];
+}
+
+/**
+ * 分析同类目头部店铺的视觉拍摄风格，为当前商品动态生成 3 套专属高转化拍摄方案
+ */
+export async function suggestCategoryVisualConcepts(params: {
+  productTitle: string;
+  productType?: string;
+  price?: string;
+  description?: string;
+}): Promise<CategoryVisualPlan> {
+  const openrouterKey = process.env.OPENROUTER_API_KEY;
+  const fallbackKey = process.env.LLM_API_KEY;
+
+  const apiKey = openrouterKey || fallbackKey;
+  const baseUrl = openrouterKey
+    ? "https://openrouter.ai/api/v1"
+    : (process.env.LLM_API_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const model = openrouterKey
+    ? process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar"
+    : process.env.LLM_MODEL || "gpt-4o-mini";
+
+  const fallbackPlan: CategoryVisualPlan = {
+    benchmarkInsight: `Top-ranking stores selling "${params.productType || params.productTitle}" pair crisp studio hero shots with authentic real-world action scenes that highlight texture, scale, and use environment.`,
+    concepts: [
+      {
+        id: "cat_hero",
+        title: "Category Leader Editorial Hero",
+        benchmarkRef: "Top DTC Brand Style",
+        whyItConverts: "Clean directional lighting + subtle category-matched backdrop boosts CTR in Google Shopping & AI cards.",
+        prompt: `Commercial flagship e-commerce hero photography for ${params.productTitle}. Keep the exact original product completely unchanged in shape, color, texture, and branding. Place it in a clean, category-authentic editorial studio setting with crisp directional lighting and natural depth of field.`,
+      },
+      {
+        id: "cat_action",
+        title: "Real-World Usage Scene",
+        benchmarkRef: "High-Converting Lifestyle Ad",
+        whyItConverts: "Helps shoppers instantly picture using the product in its natural environment.",
+        prompt: `Authentic high-conversion lifestyle product photography for ${params.productTitle}. Keep the exact original product unchanged. Place it naturally in its real-world outdoor or indoor usage environment with crisp natural daylight, realistic shadows, and magazine-grade composition.`,
+      },
+      {
+        id: "cat_detail",
+        title: "Premium Texture & Craft Showcase",
+        benchmarkRef: "Flagship PDP Gallery",
+        whyItConverts: "Highlights build quality and justifies premium pricing.",
+        prompt: `Luxury commercial product photography for ${params.productTitle}. Keep the exact original product completely unchanged. Dramatic architectural lighting highlighting material craftsmanship on a matching tactile surface, ultra-sharp 2K catalog quality.`,
+      },
+    ],
+  };
+
+  if (!apiKey) return fallbackPlan;
+
+  const prompt = `You are a top e-commerce Creative Director & Visual Search SEO strategist.
+Analyze how top-ranking Shopify / DTC brands in this exact product category shoot their highest-converting product photos:
+- Product Title: ${params.productTitle}
+- Category: ${params.productType || "General E-commerce"}
+- Price: ${params.price || "N/A"}
+- Description: ${(params.description || "").slice(0, 600)}
+
+Return ONLY valid JSON (no markdown fences) with:
+{
+  "benchmarkInsight": "1-2 concise sentences summarizing how top-ranking brands in this exact niche photograph their products to win clicks in Google Shopping & AI Search.",
+  "concepts": [
+    {
+      "id": "concept_1",
+      "title": "Short catchy concept name (3-5 words)",
+      "benchmarkRef": "Inspired by [2-3 top real brands in this niche]",
+      "whyItConverts": "1 concise sentence on why this style improves visual search & conversion",
+      "prompt": "Detailed English commercial photography prompt for Seedream image editing. MUST start with: Keep the exact original product completely unchanged in shape, color, logo, and proportions. Describe the exact category-authentic background, props, lighting, angle, and mood. No text overlays, no watermarks."
+    }
+  ]
+}
+Provide exactly 3 distinct, non-generic concepts tailored specifically to this product category.`;
+
+  try {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: "Return strict JSON only. No markdown fences." },
+          { role: "user", content: prompt },
+        ],
+      }),
+    });
+    if (!res.ok) return fallbackPlan;
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const raw = (data.choices?.[0]?.message?.content || "{}")
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+    const parsed = JSON.parse(raw) as Partial<CategoryVisualPlan>;
+    if (Array.isArray(parsed.concepts) && parsed.concepts.length > 0) {
+      return {
+        benchmarkInsight: String(parsed.benchmarkInsight || fallbackPlan.benchmarkInsight),
+        concepts: parsed.concepts.slice(0, 3).map((c, idx) => ({
+          id: String(c.id || `concept_${idx + 1}`),
+          title: String(c.title || `Custom Concept ${idx + 1}`),
+          benchmarkRef: String(c.benchmarkRef || "Category Leader Style"),
+          whyItConverts: String(c.whyItConverts || ""),
+          prompt: String(c.prompt || ""),
+        })),
+      };
+    }
+    return fallbackPlan;
+  } catch (err) {
+    console.error("suggestCategoryVisualConcepts failed:", err);
+    return fallbackPlan;
+  }
+}
+
 export async function generateTemplateProductImage(params: {
   sourceImageUrl?: string;
   productTitle: string;
   productType?: string;
   templateId: string;
+  customPrompt?: string;
   customNote?: string;
 }): Promise<{ imageUrl: string; size: string; model: string }> {
   const apiKey = process.env.ARK_API_KEY;
@@ -105,7 +234,11 @@ export async function generateTemplateProductImage(params: {
     ? ` Additional merchant preference: ${params.customNote.trim()}.`
     : "";
 
-  const prompt = `${template.promptTemplate} Product: "${params.productTitle}"${
+  const basePrompt = params.customPrompt?.trim()
+    ? params.customPrompt.trim()
+    : template.promptTemplate;
+
+  const prompt = `${basePrompt} Product: "${params.productTitle}"${
     params.productType ? ` (${params.productType})` : ""
   }.${extra} No text overlays, no watermarks.`;
 
