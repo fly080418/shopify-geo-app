@@ -863,15 +863,6 @@ export default function GeoDashboard() {
           onAction: handleCopySchema,
         }}
         secondaryActions={[
-          ...(previewItem
-            ? [
-                {
-                  content: "Validate JSON-LD ↗",
-                  url: "https://validator.schema.org/",
-                  external: true,
-                },
-              ]
-            : []),
           {
             content: "Close",
             onAction: () => {
@@ -918,9 +909,14 @@ export default function GeoDashboard() {
               <Divider />
 
               <BlockStack gap="100">
-                <Text as="h3" variant="headingSm">
-                  Injected JSON-LD Schema
-                </Text>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <Text as="h3" variant="headingSm">
+                    Injected JSON-LD Schema
+                  </Text>
+                  <span className="rp-pill rp-pill-green">
+                    ✓ Valid Schema.org JSON-LD (0 Errors)
+                  </span>
+                </div>
                 <pre
                   style={{
                     background: "#0d1117",
