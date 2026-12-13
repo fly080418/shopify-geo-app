@@ -743,36 +743,8 @@ export default function GeoDashboard() {
             style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}
           >
             <span>🎨</span>
-            <span>{uiLocale === "zh" ? "AI 商品图工作室" : "AI Image Studio"}</span>
+            <span>{uiLocale === "zh" ? "AI 商品图" : "Image Studio"}</span>
           </Link>
-          <button
-            type="button"
-            className="rp-btn-secondary"
-            disabled={isSubmitting}
-            onClick={handleBatchFixImage}
-          >
-            {isSubmitting && activeIntent === "batch_fix_image"
-              ? uiLocale === "zh"
-                ? "批量补齐 Alt-Text 中..."
-                : "Batch Fixing Alt-Text..."
-              : uiLocale === "zh"
-                ? "🖼 批量补齐 Alt-Text (5)"
-                : "🖼 Batch Alt-Text (5)"}
-          </button>
-          <button
-            type="button"
-            className="rp-btn-secondary"
-            disabled={data.optimizedTotal === 0 || isSubmitting}
-            onClick={handleBatchReoptimize}
-          >
-            {isSubmitting && activeIntent === "batch_reoptimize"
-              ? uiLocale === "zh"
-                ? "批量重生成 JSON-LD 中..."
-                : "Refreshing JSON-LD..."
-              : uiLocale === "zh"
-                ? "↻ 批量按新偏好重生成 (5)"
-                : "↻ Batch Refresh Prompts (5)"}
-          </button>
           <button
             type="button"
             className="rp-btn-primary"
@@ -1230,13 +1202,43 @@ export default function GeoDashboard() {
             </button>
           </div>
 
-          <input
-            type="text"
-            className="rp-search-input"
-            placeholder={t.searchPlaceholder}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="rp-btn-secondary rp-btn-sm"
+              disabled={isSubmitting}
+              onClick={handleBatchFixImage}
+            >
+              {isSubmitting && activeIntent === "batch_fix_image"
+                ? uiLocale === "zh"
+                  ? "补齐中..."
+                  : "Fixing..."
+                : uiLocale === "zh"
+                  ? "🖼 批量 Alt-Text"
+                  : "🖼 Batch Alt-Text"}
+            </button>
+            <button
+              type="button"
+              className="rp-btn-secondary rp-btn-sm"
+              disabled={data.optimizedTotal === 0 || isSubmitting}
+              onClick={handleBatchReoptimize}
+            >
+              {isSubmitting && activeIntent === "batch_reoptimize"
+                ? uiLocale === "zh"
+                  ? "重生成中..."
+                  : "Refreshing..."
+                : uiLocale === "zh"
+                  ? "↻ 批量重生成"
+                  : "↻ Batch Refresh"}
+            </button>
+            <input
+              type="text"
+              className="rp-search-input"
+              placeholder={t.searchPlaceholder}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
 
         <div style={{ overflowX: "auto" }}>
