@@ -278,12 +278,33 @@ export default function AiImageStudioPage() {
     productId: string;
     plan: CategoryVisualPlan;
   } | null>(null);
+  const [generatedHistory, setGeneratedHistory] = useState<
+    Array<{ url: string; templateId: string; productId: string; size: string }>
+  >([]);
+  const [selectedGeneratedUrl, setSelectedGeneratedUrl] = useState("");
   const [customNote, setCustomNote] = useState("");
   const [isZh, setIsZh] = useState(false);
 
   useEffect(() => {
     if (actionData?.confirmationUrl) {
       window.open(actionData.confirmationUrl, "_top");
+    }
+    if (actionData?.generatedUrl && actionData?.productId && !actionData?.synced) {
+      const url = actionData.generatedUrl;
+      const pid = actionData.productId;
+      setSelectedGeneratedUrl(url);
+      setGeneratedHistory((prev) => {
+        if (prev.some((x) => x.url === url)) return prev;
+        return [
+          {
+            url,
+            templateId: selectedTemplateId,
+            productId: pid,
+            size: actionData.size || "2K",
+          },
+          ...prev,
+        ].slice(0, 6);
+      });
     }
     if (actionData?.visualPlan && actionData?.productId) {
       setCachedPlan({
@@ -308,8 +329,17 @@ export default function AiImageStudioPage() {
   const isBusy = navigation.state !== "idle";
   const activeIntent = navigation.formData?.get("intent");
 
+  const productHistory = generatedHistory.filter(
+    (h) => h.productId === selectedProduct?.id
+  );
   const generatedUrl =
-    actionData?.productId === selectedProduct?.id ? actionData?.generatedUrl : "";
+    (selectedGeneratedUrl &&
+    productHistory.some((h) => h.url === selectedGeneratedUrl)
+      ? selectedGeneratedUrl
+      : "") ||
+    (actionData?.productId === selectedProduct?.id ? actionData?.generatedUrl : "") ||
+    productHistory[0]?.url ||
+    "";
 
   const activePlan =
     cachedPlan?.productId === selectedProduct?.id ? cachedPlan.plan : null;
@@ -745,6 +775,45 @@ export default function AiImageStudioPage() {
                 >
                   {isZh ? "⬇ 下载 2K PNG" : "⬇ Download 2K PNG"}
                 </a>
+              </div>
+            )}
+
+            {productHistory.length > 1 && (
+              <div style={{ marginTop: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#64748b", marginBottom: 8 }}>
+                  {isZh
+                    ? `本次已生成方案对比（${productHistory.length} 张，点击切换，不重复扣额度）`
+                    : `Session History (${productHistory.length} renders — click to compare)`}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {productHistory.map((h, idx) => (
+                    <button
+                      key={h.url}
+                      type="button"
+                      onClick={() => setSelectedGeneratedUrl(h.url)}
+                      style={{
+                        padding: 2,
+                        borderRadius: 8,
+                        border:
+                          generatedUrl === h.url
+                            ? "2px solid #10b981"
+                            : "1px solid #cbd5e1",
+                        background: "#fff",
+                        cursor: "pointer",
+                        width: 64,
+                        height: 64,
+                        overflow: "hidden",
+                      }}
+                      title={`#${idx + 1} (${h.size})`}
+                    >
+                      <img
+                        src={h.url}
+                        alt={`Render ${idx + 1}`}
+                        style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 6 }}
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>

@@ -77,6 +77,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     shop,
     plan: settings.plan,
+    weeklyReportEmail: settings.weeklyReportEmail,
+    weeklyReportEnabled: settings.weeklyReportEnabled,
     historyLimit,
     count,
     optimizedCount,
@@ -104,6 +106,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const engine = (String(formData.get("engine") || "chatgpt") === "perplexity"
     ? "perplexity"
     : "chatgpt") as CitationEngine;
+
+  if (intent === "save_weekly_report") {
+    const email = String(formData.get("weeklyReportEmail") || "").trim();
+    const enabled = formData.get("weeklyReportEnabled") === "true";
+    await prisma.shopSettings.upsert({
+      where: { shop },
+      update: { weeklyReportEmail: email, weeklyReportEnabled: enabled },
+      create: { shop, weeklyReportEmail: email, weeklyReportEnabled: enabled },
+    });
+    return json({
+      fixMessage: enabled
+        ? `Weekly AI Visibility Report enabled for ${email || "your store email"}!`
+        : "Weekly AI Visibility Report paused.",
+    });
+  }
 
   if (intent === "live_rank") {
     if (!query) {
@@ -275,6 +292,10 @@ export default function CitationLabPage() {
     data.shop.replace(".myshopify.com", "")
   );
   const [engine, setEngine] = useState<CitationEngine>("perplexity");
+  const [reportEmail, setReportEmail] = useState(data.weeklyReportEmail || "");
+  const [reportEnabled, setReportEnabled] = useState(
+    Boolean(data.weeklyReportEnabled)
+  );
   const [isZh, setIsZh] = useState(false);
 
   useEffect(() => {
@@ -822,6 +843,66 @@ export default function CitationLabPage() {
             </BlockStack>
           </Card>
         )}
+
+        {/* 每周 AI 可见度战报配置（Pro 专属） */}
+        <Card>
+          <BlockStack gap="300">
+            <InlineStack align="space-between" blockAlign="center">
+              <Text as="h3" variant="headingMd">
+                {isZh
+                  ? "📧 每周 AI 可见度战报（Weekly AI Visibility Report）"
+                  : "📧 Weekly AI Visibility Email Report"}
+              </Text>
+              <Badge tone={data.plan === "PRO" ? "success" : "info"}>
+                {data.plan === "PRO"
+                  ? isZh
+                    ? "Pro 已解锁"
+                    : "Pro Unlocked"
+                  : isZh
+                    ? "Pro 专属"
+                    : "Pro Feature"}
+              </Badge>
+            </InlineStack>
+            <Text as="p" variant="bodySm" tone="subdued">
+              {isZh
+                ? "每周一自动汇总你的店铺在 ChatGPT / Perplexity 排名变化、竞品动态与 30 天真实 AI 引流数据发送到指定邮箱。"
+                : "Receive a weekly digest of your ChatGPT & Perplexity ranking changes, competitor moves, and AI referral traffic."}
+            </Text>
+            <InlineStack gap="300" blockAlign="end" wrap={false}>
+              <div style={{ flex: 1 }}>
+                <TextField
+                  label={isZh ? "接收战报邮箱" : "Report recipient email"}
+                  value={reportEmail}
+                  onChange={setReportEmail}
+                  autoComplete="email"
+                  disabled={data.plan !== "PRO"}
+                  placeholder="founder@yourstore.com"
+                />
+              </div>
+              <Button
+                variant={reportEnabled ? "secondary" : "primary"}
+                disabled={isSubmitting || data.plan !== "PRO" || !reportEmail.trim()}
+                onClick={() => {
+                  const next = !reportEnabled;
+                  setReportEnabled(next);
+                  const fd = new FormData();
+                  fd.append("intent", "save_weekly_report");
+                  fd.append("weeklyReportEmail", reportEmail);
+                  fd.append("weeklyReportEnabled", String(next));
+                  submit(fd, { method: "post" });
+                }}
+              >
+                {reportEnabled
+                  ? isZh
+                    ? "已开启（点击暂停）"
+                    : "Enabled (Pause)"
+                  : isZh
+                    ? "开启每周战报"
+                    : "Enable Weekly Report"}
+              </Button>
+            </InlineStack>
+          </BlockStack>
+        </Card>
       </BlockStack>
     </Page>
   );
