@@ -411,11 +411,18 @@ export default function GeoDashboard() {
         <div className="rp-brand">
           <div className="rp-logo-mark">R</div>
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" }}>
                 RankPulse GEO Analytics
               </h1>
               <span className="rp-pill rp-pill-green">● Live</span>
+              <Link
+                to="/app/billing"
+                className="rp-pill rp-pill-blue"
+                style={{ textDecoration: "none" }}
+              >
+                {data.plan} Plan ↗
+              </Link>
             </div>
             <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
               AI Search Visibility &amp; Schema Intelligence for {data.shop}
@@ -424,15 +431,6 @@ export default function GeoDashboard() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Link to="/app/citation" className="rp-btn-secondary">
-            ✦ AI Citation Lab
-          </Link>
-          <Link to="/app/llms" className="rp-btn-secondary">
-            llms.txt Directory
-          </Link>
-          <Link to="/app/billing" className="rp-btn-secondary">
-            Plans ({data.plan})
-          </Link>
           <button
             type="button"
             className="rp-btn-primary"
@@ -440,7 +438,7 @@ export default function GeoDashboard() {
             onClick={handleBatchOptimize}
           >
             {isSubmitting && activeIntent === "batch"
-              ? `Optimizing batch...`
+              ? "Optimizing batch..."
               : `✦ Batch Optimize (${Math.min(5, unoptimizedCount)})`}
           </button>
         </div>
