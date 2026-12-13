@@ -273,6 +273,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         shopDomain: shop,
         product: target,
         aiSummary: llmOutput.aiSummary,
+        imageAltText: llmOutput.imageAltText,
         faqs: llmOutput.faqs,
       });
       await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
@@ -344,6 +345,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     shopDomain: shop,
     product: target,
     aiSummary: llmOutput.aiSummary,
+    imageAltText: llmOutput.imageAltText,
     faqs: llmOutput.faqs,
   });
 
