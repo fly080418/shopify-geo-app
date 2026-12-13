@@ -20,8 +20,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     });
   }
 
+  const isFull = url.searchParams.get("full") === "1";
+
   const settings = await prisma.shopSettings.findUnique({ where: { shop } });
-  if (settings?.llmsTxtContent) {
+  if (!isFull && settings?.llmsTxtContent) {
     return new Response(settings.llmsTxtContent, {
       status: 200,
       headers: {
@@ -46,7 +48,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       title: p.title,
       handle: p.handle,
       aiSummary: p.aiSummary,
+      faqs: JSON.parse(p.faqJson || "[]") as Array<{
+        question: string;
+        answer: string;
+      }>,
     })),
+    full: isFull,
   });
 
   return new Response(content, {

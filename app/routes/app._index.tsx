@@ -209,7 +209,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         aiSummary: llmOutput.aiSummary,
         faqs: llmOutput.faqs,
       });
-      await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd);
+      await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
       const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
 
       await prisma.productGeoRecord.upsert({
@@ -275,7 +275,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     faqs: llmOutput.faqs,
   });
 
-  await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd);
+  await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
 
   const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
   await prisma.productGeoRecord.upsert({
@@ -409,6 +409,9 @@ export default function GeoDashboard() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Link to="/app/citation" className="rp-btn-secondary">
+            ✦ AI Citation Lab
+          </Link>
           <Link to="/app/llms" className="rp-btn-secondary">
             llms.txt Directory
           </Link>
@@ -422,7 +425,7 @@ export default function GeoDashboard() {
             onClick={handleBatchOptimize}
           >
             {isSubmitting && activeIntent === "batch"
-              ? "Optimizing..."
+              ? `Optimizing batch...`
               : `✦ Batch Optimize (${Math.min(5, unoptimizedCount)})`}
           </button>
         </div>

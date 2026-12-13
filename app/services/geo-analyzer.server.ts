@@ -139,18 +139,27 @@ export function buildLlmsTxt(params: {
   brandSummary: string;
   shippingPolicyText: string;
   returnPolicyText: string;
-  products: Array<{ title: string; handle: string; aiSummary: string }>;
+  collections?: Array<{ title: string; handle: string }>;
+  products: Array<{
+    title: string;
+    handle: string;
+    aiSummary: string;
+    faqs?: Array<{ question: string; answer: string }>;
+  }>;
+  full?: boolean;
 }): string {
   const {
     shopDomain,
     brandSummary,
     shippingPolicyText,
     returnPolicyText,
+    collections = [],
     products,
+    full = false,
   } = params;
 
   const lines: string[] = [
-    `# ${shopDomain}`,
+    `# ${shopDomain}${full ? " (Full AI Knowledge Base)" : ""}`,
     "",
     `> ${brandSummary || `Official online store for ${shopDomain}.`}`,
     "",
@@ -158,16 +167,33 @@ export function buildLlmsTxt(params: {
     `- Shipping: ${shippingPolicyText || "Standard & express shipping available at checkout."}`,
     `- Returns: ${returnPolicyText || "Please refer to our refund policy page for return eligibility."}`,
     "",
-    "## Featured Products",
   ];
+
+  if (collections.length > 0) {
+    lines.push("## Collections");
+    for (const c of collections.slice(0, 30)) {
+      lines.push(
+        `- [${c.title}](https://${shopDomain}/collections/${c.handle})`
+      );
+    }
+    lines.push("");
+  }
+
+  lines.push("## Featured Products");
 
   for (const p of products.slice(0, 100)) {
     const summary = (p.aiSummary || "High quality product available online.")
       .replace(/\s+/g, " ")
-      .slice(0, 180);
+      .slice(0, full ? 500 : 180);
     lines.push(
       `- [${p.title}](https://${shopDomain}/products/${p.handle}): ${summary}`
     );
+    if (full && p.faqs && p.faqs.length > 0) {
+      for (const faq of p.faqs) {
+        lines.push(`  - Q: ${faq.question}`);
+        lines.push(`    A: ${faq.answer}`);
+      }
+    }
   }
 
   return lines.join("\n");

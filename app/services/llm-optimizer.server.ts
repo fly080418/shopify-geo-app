@@ -118,3 +118,125 @@ function buildFallbackOutput(product: ShopifyProductInput): LlmGeoOutput {
     ],
   };
 }
+
+export interface CitationSimulationResult {
+  matchScore: number;
+  wouldRecommend: boolean;
+  recommendedProduct: string;
+  aiAnswerPreview: string;
+  missingSignals: string[];
+  actionTips: string[];
+}
+
+/**
+ * AI 推荐模拟器（AI Citation Simulator）
+ * 模拟买家在 ChatGPT / Perplexity 提问时，评估当前店铺商品被引用的概率与缺失卖点
+ */
+export async function simulateAiCitation(params: {
+  query: string;
+  shopDomain: string;
+  products: Array<{
+    title: string;
+    geoScore: number;
+    isOptimized: boolean;
+    aiSummary: string;
+  }>;
+}): Promise<CitationSimulationResult> {
+  const apiKey = process.env.LLM_API_KEY;
+  const baseUrl = (
+    process.env.LLM_API_BASE_URL || "https://api.openai.com/v1"
+  ).replace(/\/+$/, "");
+  const model = process.env.LLM_MODEL || "gpt-4o-mini";
+
+  const catalogText = params.products
+    .slice(0, 20)
+    .map(
+      (p) =>
+        `- ${p.title} (GEO Score: ${p.geoScore}/100, Schema: ${p.isOptimized ? "Active" : "Missing"}): ${p.aiSummary || "No AI summary yet"}`
+    )
+    .join("\n");
+
+  if (!apiKey || apiKey === "sk-your-api-key-here") {
+    const top = params.products[0];
+    return {
+      matchScore: top?.isOptimized ? 82 : 45,
+      wouldRecommend: Boolean(top?.isOptimized),
+      recommendedProduct: top?.title || "None",
+      aiAnswerPreview: top
+        ? `Based on available product data from ${params.shopDomain}, ${top.title} is a relevant match for "${params.query}".`
+        : `No optimized products found for "${params.query}".`,
+      missingSignals: [
+        "Add detailed sizing, materials, and comparison specs",
+        "Ensure Product + FAQPage JSON-LD is active on all top SKUs",
+      ],
+      actionTips: [
+        "Run Optimize on top-selling products matching this buyer query",
+        "Publish your llms.txt directory with clear shipping and return policies",
+      ],
+    };
+  }
+
+  const prompt = `You are simulating how ChatGPT Shopping and Perplexity evaluate a Shopify store (${params.shopDomain}) for a buyer query.
+Buyer Query: "${params.query}"
+
+Store Catalog:
+${catalogText}
+
+Return ONLY valid JSON with:
+1. "matchScore": integer 0-100 representing likelihood this store is cited/recommended.
+2. "wouldRecommend": boolean (true if matchScore >= 70).
+3. "recommendedProduct": title of the best matching product (or "None").
+4. "aiAnswerPreview": 2-3 sentence simulated ChatGPT/Perplexity shopping recommendation referencing the store/product.
+5. "missingSignals": array of 2-3 concrete missing facts/attributes hurting AI citation.
+6. "actionTips": array of 2-3 specific optimization steps for the merchant.`;
+
+  try {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.3,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: "Return strict JSON only." },
+          { role: "user", content: prompt },
+        ],
+      }),
+    });
+
+    if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const parsed = JSON.parse(
+      data.choices?.[0]?.message?.content || "{}"
+    ) as Partial<CitationSimulationResult>;
+
+    return {
+      matchScore: Math.max(0, Math.min(100, Number(parsed.matchScore ?? 60))),
+      wouldRecommend: Boolean(parsed.wouldRecommend),
+      recommendedProduct: String(parsed.recommendedProduct || "None"),
+      aiAnswerPreview: String(parsed.aiAnswerPreview || ""),
+      missingSignals: Array.isArray(parsed.missingSignals)
+        ? parsed.missingSignals.map(String)
+        : [],
+      actionTips: Array.isArray(parsed.actionTips)
+        ? parsed.actionTips.map(String)
+        : [],
+    };
+  } catch (err) {
+    console.error("simulateAiCitation failed:", err);
+    return {
+      matchScore: 55,
+      wouldRecommend: false,
+      recommendedProduct: params.products[0]?.title || "None",
+      aiAnswerPreview: `Unable to reach live AI simulator; estimated readiness based on current catalog metadata.`,
+      missingSignals: ["Ensure product descriptions include specs and FAQs"],
+      actionTips: ["Optimize more products on the GEO Dashboard"],
+    };
+  }
+}

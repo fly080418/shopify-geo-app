@@ -22,6 +22,7 @@ import {
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { buildLlmsTxt } from "../services/geo-analyzer.server";
+import { fetchShopifyCollections } from "../services/shopify-sync.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -64,7 +65,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const formData = await request.formData();
 
@@ -72,17 +73,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const shippingPolicyText = String(formData.get("shippingPolicyText") || "");
   const returnPolicyText = String(formData.get("returnPolicyText") || "");
 
-  const products = await prisma.productGeoRecord.findMany({
-    where: { shop },
-    orderBy: { geoScore: "desc" },
-    take: 100,
-  });
+  const [products, collections] = await Promise.all([
+    prisma.productGeoRecord.findMany({
+      where: { shop },
+      orderBy: { geoScore: "desc" },
+      take: 100,
+    }),
+    fetchShopifyCollections(admin, 25),
+  ]);
 
   const llmsTxtContent = buildLlmsTxt({
     shopDomain: shop,
     brandSummary,
     shippingPolicyText,
     returnPolicyText,
+    collections,
     products: products.map((p) => ({
       title: p.title,
       handle: p.handle,

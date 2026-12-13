@@ -1,0 +1,51 @@
+{% comment %}
+  App Block: 商品页可见 AI FAQ 折叠手风琴组件（直接读取 geo_optimizer.faqs_json Metafield）
+{% endcomment %}
+{% assign faqs = product.metafields.geo_optimizer.faqs_json.value %}
+{% if faqs != blank and faqs.size > 0 %}
+  <section class="rp-faq-block" style="margin: 28px 0; font-family: inherit;">
+    <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 14px 0; color: {{ block.settings.heading_color }};">
+      {{ block.settings.heading }}
+    </h2>
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      {% for faq in faqs %}
+        <details style="border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; background: {{ block.settings.bg_color }};">
+          <summary style="font-weight: 600; cursor: pointer; font-size: 15px; list-style: none; display: flex; justify-content: space-between; align-items: center;">
+            <span>{{ faq.question }}</span>
+            <span style="font-size: 18px; opacity: 0.6;">+</span>
+          </summary>
+          <p style="margin: 10px 0 0 0; font-size: 14px; line-height: 1.6; opacity: 0.85;">
+            {{ faq.answer }}
+          </p>
+        </details>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+{% schema %}
+{
+  "name": "AI Product FAQs",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Frequently Asked Questions"
+    },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Heading color",
+      "default": "#0f172a"
+    },
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Card background",
+      "default": "#ffffff"
+    }
+  ]
+}
+{% endschema %}

@@ -102,20 +102,31 @@ export async function fetchShopifyProducts(
 export async function saveGeoSchemaMetafield(
   admin: AdminGraphqlClient,
   productId: string,
-  schemaJsonLd: string
+  schemaJsonLd: string,
+  faqs?: Array<{ question: string; answer: string }>
 ): Promise<void> {
-  const response = await admin.graphql(SET_METAFIELD_MUTATION, {
-    variables: {
-      metafields: [
-        {
-          ownerId: productId,
-          namespace: "geo_optimizer",
-          key: "schema_json_ld",
-          type: "json",
-          value: schemaJsonLd,
-        },
-      ],
+  const metafields = [
+    {
+      ownerId: productId,
+      namespace: "geo_optimizer",
+      key: "schema_json_ld",
+      type: "json",
+      value: schemaJsonLd,
     },
+  ];
+
+  if (faqs && faqs.length > 0) {
+    metafields.push({
+      ownerId: productId,
+      namespace: "geo_optimizer",
+      key: "faqs_json",
+      type: "json",
+      value: JSON.stringify(faqs),
+    });
+  }
+
+  const response = await admin.graphql(SET_METAFIELD_MUTATION, {
+    variables: { metafields },
   });
 
   const json = (await response.json()) as {
@@ -131,5 +142,39 @@ export async function saveGeoSchemaMetafield(
     throw new Error(
       `Shopify metafieldsSet error: ${errors.map((e) => e.message).join("; ")}`
     );
+  }
+}
+
+const FETCH_COLLECTIONS_QUERY = `#graphql
+  query FetchCollectionsForLlms($first: Int!) {
+    collections(first: $first) {
+      edges {
+        node {
+          title
+          handle
+        }
+      }
+    }
+  }
+`;
+
+export async function fetchShopifyCollections(
+  admin: AdminGraphqlClient,
+  limit = 25
+): Promise<Array<{ title: string; handle: string }>> {
+  try {
+    const response = await admin.graphql(FETCH_COLLECTIONS_QUERY, {
+      variables: { first: limit },
+    });
+    const json = (await response.json()) as {
+      data?: {
+        collections?: {
+          edges?: Array<{ node: { title: string; handle: string } }>;
+        };
+      };
+    };
+    return (json.data?.collections?.edges || []).map((e) => e.node);
+  } catch {
+    return [];
   }
 }
