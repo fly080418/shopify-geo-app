@@ -2,6 +2,7 @@ import type { ShopifyProductInput } from "./geo-analyzer.server";
 
 export interface LlmGeoOutput {
   aiSummary: string;
+  imageAltText: string;
   faqs: Array<{ question: string; answer: string }>;
 }
 
@@ -39,7 +40,8 @@ export async function generateGeoOptimization(
 Write all output strictly in ${targetLanguage} using a ${brandVoice} brand tone.${focusNote}
 Given the product data below, return ONLY valid JSON with:
 1. "aiSummary": A factual, high-density 2-3 sentence product summary optimized for ChatGPT, Perplexity, and Google AI Overviews. Highlight what the product is, who it is best for, and its key practical value. Never invent specs, warranties, or claims not supported by the input.
-2. "faqs": An array of 4 concise, natural-language buyer Q&A objects with "question" and "answer" fields (covering primary use case, suitability, key features, and purchasing details). Keep answers factual and grounded strictly in the provided data.
+2. "imageAltText": A concise, descriptive image alt text (under 115 characters) optimized for Google Images and AI visual search (mention product name, category, and key visual/functional trait).
+3. "faqs": An array of 4 concise, natural-language buyer Q&A objects with "question" and "answer" fields (covering primary use case, suitability, key features, and purchasing details). Keep answers factual and grounded strictly in the provided data.
 
 Product:
 - Title: ${product.title}
@@ -88,6 +90,10 @@ Product:
     ) {
       return {
         aiSummary: parsed.aiSummary,
+        imageAltText:
+          typeof parsed.imageAltText === "string" && parsed.imageAltText.trim()
+            ? parsed.imageAltText.trim().slice(0, 125)
+            : `${product.title} — ${product.productType || "product"} by ${product.vendor || "store"}`.slice(0, 125),
         faqs: parsed.faqs.slice(0, 5).map((f) => ({
           question: String(f.question || ""),
           answer: String(f.answer || ""),
@@ -107,6 +113,7 @@ function buildFallbackOutput(product: ShopifyProductInput): LlmGeoOutput {
   const category = product.productType || "item";
   return {
     aiSummary: `${product.title} by ${brand} is a ${category} priced at ${product.price} ${product.currencyCode}. Designed for shoppers looking for reliable quality and clear value.`,
+    imageAltText: `${product.title} ${category} by ${brand}`.slice(0, 125),
     faqs: [
       {
         question: `What is ${product.title} best used for?`,

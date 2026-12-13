@@ -20,7 +20,9 @@ const FETCH_PRODUCTS_QUERY = `#graphql
           productType
           tags
           featuredImage {
+            id
             url
+            altText
           }
           priceRangeV2 {
             minVariantPrice {
@@ -72,7 +74,11 @@ export async function fetchShopifyProducts(
             vendor: string;
             productType: string;
             tags: string[];
-            featuredImage?: { url: string } | null;
+            featuredImage?: {
+              id?: string;
+              url: string;
+              altText?: string | null;
+            } | null;
             priceRangeV2?: {
               minVariantPrice?: { amount: string; currencyCode: string };
             };
@@ -95,6 +101,8 @@ export async function fetchShopifyProducts(
     price: node.priceRangeV2?.minVariantPrice?.amount || "0.00",
     currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
     imageUrl: node.featuredImage?.url,
+    imageId: node.featuredImage?.id,
+    imageAltText: node.featuredImage?.altText || "",
     hasGeoMetafield: Boolean(node.metafield?.value),
   }));
 }
@@ -176,5 +184,42 @@ export async function fetchShopifyCollections(
     return (json.data?.collections?.edges || []).map((e) => e.node);
   } catch {
     return [];
+  }
+}
+
+const UPDATE_PRODUCT_MEDIA_ALT_MUTATION = `#graphql
+  mutation UpdateProductImageAlt($productId: ID!, $media: [UpdateMediaInput!]!) {
+    productUpdateMedia(productId: $productId, media: $media) {
+      mediaUserErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+/**
+ * 将 AI 生成的视觉检索优化 Alt-Text 自动写回商品主图
+ */
+export async function updateProductImageAltText(
+  admin: AdminGraphqlClient,
+  productId: string,
+  mediaId: string | undefined,
+  altText: string
+): Promise<void> {
+  if (!mediaId || !altText.trim()) return;
+  try {
+    // 将 ProductImage GID 或 MediaImage GID 统一安全提交
+    const targetMediaId = mediaId.includes("ProductImage")
+      ? mediaId.replace("ProductImage", "MediaImage")
+      : mediaId;
+    await admin.graphql(UPDATE_PRODUCT_MEDIA_ALT_MUTATION, {
+      variables: {
+        productId,
+        media: [{ id: targetMediaId, alt: altText.trim().slice(0, 125) }],
+      },
+    });
+  } catch (err) {
+    console.error("updateProductImageAltText skipped:", err);
   }
 }

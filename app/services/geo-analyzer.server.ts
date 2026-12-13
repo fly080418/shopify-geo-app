@@ -9,6 +9,8 @@ export interface ShopifyProductInput {
   price: string;
   currencyCode: string;
   imageUrl?: string;
+  imageId?: string;
+  imageAltText?: string;
   hasGeoMetafield: boolean;
 }
 
@@ -60,6 +62,11 @@ export function auditProductGeo(product: ShopifyProductInput): GeoAuditResult {
     score += 30;
   } else {
     issues.push("Missing AI-optimized JSON-LD Schema & FAQ block");
+  }
+
+  // 5. 图片视觉检索 Alt-Text 检查
+  if (product.imageUrl && (!product.imageAltText || product.imageAltText.trim().length < 10)) {
+    issues.push("Missing AI-searchable product image alt text");
   }
 
   return {

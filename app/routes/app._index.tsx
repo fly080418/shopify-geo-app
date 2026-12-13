@@ -18,6 +18,7 @@ import {
 import {
   fetchShopifyProducts,
   saveGeoSchemaMetafield,
+  updateProductImageAltText,
 } from "../services/shopify-sync.server";
 import { generateGeoOptimization } from "../services/llm-optimizer.server";
 
@@ -210,6 +211,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         faqs: llmOutput.faqs,
       });
       await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
+      await updateProductImageAltText(
+        admin,
+        target.id,
+        target.imageId,
+        llmOutput.imageAltText
+      );
       const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
 
       await prisma.productGeoRecord.upsert({
