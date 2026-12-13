@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import {
@@ -9,6 +9,11 @@ import {
   useSubmit,
 } from "@remix-run/react";
 import { Banner, BlockStack, Box, Divider, Modal, Text } from "@shopify/polaris";
+import {
+  UI_LOCALE_OPTIONS,
+  UI_TRANSLATIONS,
+  type UiLocale,
+} from "../utils/i18n";
 import { authenticate, PLAN_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
@@ -387,6 +392,21 @@ export default function GeoDashboard() {
   const [quickPrompt, setQuickPrompt] = useState(
     "best affordable snowboard for beginners"
   );
+  const [uiLocale, setUiLocale] = useState<UiLocale>("en");
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("rp_ui_locale") as UiLocale | null;
+    if (saved && saved in UI_TRANSLATIONS) {
+      setUiLocale(saved);
+    }
+  }, []);
+
+  const handleLocaleChange = (loc: UiLocale) => {
+    setUiLocale(loc);
+    window.localStorage.setItem("rp_ui_locale", loc);
+  };
+
+  const t = UI_TRANSLATIONS[uiLocale];
 
   const isSubmitting = navigation.state === "submitting";
   const activeIntent = navigation.formData?.get("intent");
@@ -464,24 +484,37 @@ export default function GeoDashboard() {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" }}>
-                RankPulse GEO Analytics
+                {t.appTitle}
               </h1>
-              <span className="rp-pill rp-pill-green">● Live</span>
+              <span className="rp-pill rp-pill-green">{t.liveBadge}</span>
               <Link
                 to="/app/billing"
                 className="rp-pill rp-pill-blue"
                 style={{ textDecoration: "none" }}
               >
-                {data.plan} Plan ↗
+                {data.plan} {t.planSuffix}
               </Link>
             </div>
             <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-              AI Search Visibility &amp; Schema Intelligence for {data.shop}
+              {t.subtitlePrefix} {data.shop}
             </div>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <select
+            aria-label="Interface Language"
+            value={uiLocale}
+            onChange={(e) => handleLocaleChange(e.target.value as UiLocale)}
+            className="rp-btn-secondary"
+            style={{ padding: "8px 10px", fontWeight: 600 }}
+          >
+            {UI_LOCALE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             className="rp-btn-primary"
@@ -489,8 +522,8 @@ export default function GeoDashboard() {
             onClick={handleBatchOptimize}
           >
             {isSubmitting && activeIntent === "batch"
-              ? "Optimizing batch..."
-              : `✦ Batch Optimize (${Math.min(5, unoptimizedCount)})`}
+              ? t.optimizingBatch
+              : `${t.batchOptimize} (${Math.min(5, unoptimizedCount)})`}
           </button>
         </div>
       </div>
@@ -518,7 +551,7 @@ export default function GeoDashboard() {
       <div className="rp-kpi-grid">
         <div className="rp-metric-card">
           <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
-            Store GEO Score
+            {t.kpiGeoScore}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
@@ -536,17 +569,17 @@ export default function GeoDashboard() {
               style={{ marginLeft: "auto" }}
             >
               {data.avgScore >= 80
-                ? "Healthy"
+                ? t.statusHealthy
                 : data.avgScore >= 50
-                  ? "Needs Work"
-                  : "Critical"}
+                  ? t.statusNeedsWork
+                  : t.statusCritical}
             </span>
           </div>
         </div>
 
         <div className="rp-metric-card">
           <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
-            JSON-LD Coverage
+            {t.kpiJsonLd}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
@@ -560,24 +593,24 @@ export default function GeoDashboard() {
 
         <div className="rp-metric-card">
           <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
-            llms.txt Endpoint
+            {t.kpiLlms}
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 }}>
             <span style={{ fontSize: 18, fontWeight: 700 }}>
-              {data.hasLlmsTxt ? "Active" : "Pending"}
+              {data.hasLlmsTxt ? t.active : t.pending}
             </span>
             <Link
               to="/app/llms"
               style={{ fontSize: 12, fontWeight: 600, color: "#2563eb", textDecoration: "none" }}
             >
-              Configure →
+              {t.configure}
             </Link>
           </div>
         </div>
 
         <div className="rp-metric-card">
           <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
-            Monthly AI Quota
+            {t.kpiQuota}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 8 }}>
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
@@ -596,7 +629,7 @@ export default function GeoDashboard() {
                 textDecoration: "none",
               }}
             >
-              Upgrade →
+              {t.upgrade}
             </Link>
           </div>
         </div>
