@@ -378,3 +378,169 @@ Return ONLY valid JSON with:
     };
   }
 }
+
+export interface LiveRankItem {
+  rank: number;
+  brand: string;
+  product: string;
+  domain: string;
+  reason: string;
+}
+
+export interface LiveAiRankResult {
+  query: string;
+  brandOrDomain: string;
+  yourRank: number | null;
+  engineLabel: string;
+  isLiveWebSearch: boolean;
+  summary: string;
+  topResults: LiveRankItem[];
+}
+
+/**
+ * 真实全网 AI 排名盲测（Live AI Rank Tracker）
+ * 不传入任何店铺内部数据，直接调用联网版 Perplexity Sonar 或 ChatGPT Search 查询真实 Top 5 推荐榜单
+ */
+export async function checkLiveAiRank(params: {
+  query: string;
+  brandOrDomain: string;
+  engine?: CitationEngine;
+}): Promise<LiveAiRankResult> {
+  const engine: CitationEngine = params.engine || "perplexity";
+  const openrouterKey = process.env.OPENROUTER_API_KEY;
+  const perplexityKey = process.env.PERPLEXITY_API_KEY;
+  const openaiKey = process.env.OPENAI_API_KEY;
+
+  let apiKey = "";
+  let baseUrl = "";
+  let model = "";
+  let engineLabel = "";
+  let isLiveWebSearch = false;
+
+  if (engine === "perplexity") {
+    if (perplexityKey) {
+      apiKey = perplexityKey;
+      baseUrl = "https://api.perplexity.ai";
+      model = process.env.PERPLEXITY_MODEL || "sonar";
+      engineLabel = `Live Perplexity Web Search (${model})`;
+      isLiveWebSearch = true;
+    } else if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar";
+      engineLabel = `Live Perplexity Web Search (${model})`;
+      isLiveWebSearch = true;
+    }
+  } else {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = "openai/gpt-4o-mini-search-preview";
+      engineLabel = `Live ChatGPT Web Search (${model})`;
+      isLiveWebSearch = true;
+    } else if (openaiKey) {
+      apiKey = openaiKey;
+      baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+      model = "gpt-4o-mini-search-preview";
+      engineLabel = `Live ChatGPT Web Search (${model})`;
+      isLiveWebSearch = true;
+    }
+  }
+
+  if (!apiKey) {
+    throw new Error(
+      "Live Web Rank Tracker requires OPENROUTER_API_KEY (or PERPLEXITY_API_KEY / OPENAI_API_KEY) in Cloud Run."
+    );
+  }
+
+  const prompt = `A real shopper is searching for: "${params.query}".
+Search the live web and list the top 5 most recommended brands/products you would recommend right now.
+Return ONLY valid JSON (no markdown fences) with this exact structure:
+{
+  "summary": "1-2 sentence overview of what buyers should look for",
+  "topResults": [
+    {
+      "rank": 1,
+      "brand": "Brand Name",
+      "product": "Specific Product Name",
+      "domain": "brand-website.com",
+      "reason": "1 concise sentence explaining why AI recommends it"
+    }
+  ]
+}`;
+
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are a live shopping search engine. Always return strict JSON only without markdown fences.",
+        },
+        { role: "user", content: prompt },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Live rank engine error (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const raw = (data.choices?.[0]?.message?.content || "{}")
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/, "")
+    .trim();
+
+  const parsed = JSON.parse(raw) as {
+    summary?: string;
+    topResults?: Array<Partial<LiveRankItem>>;
+  };
+
+  const topResults: LiveRankItem[] = (parsed.topResults || [])
+    .slice(0, 5)
+    .map((item, idx) => ({
+      rank: Number(item.rank || idx + 1),
+      brand: String(item.brand || "Unknown"),
+      product: String(item.product || ""),
+      domain: String(item.domain || ""),
+      reason: String(item.reason || ""),
+    }));
+
+  // 自动匹配商家品牌名或域名，计算真实名次
+  const target = params.brandOrDomain
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\.myshopify\.com$/, "")
+    .trim();
+
+  let yourRank: number | null = null;
+  if (target) {
+    const hit = topResults.find((item) => {
+      const hay = `${item.brand} ${item.product} ${item.domain}`.toLowerCase();
+      return hay.includes(target);
+    });
+    if (hit) yourRank = hit.rank;
+  }
+
+  return {
+    query: params.query,
+    brandOrDomain: params.brandOrDomain,
+    yourRank,
+    engineLabel,
+    isLiveWebSearch,
+    summary: String(parsed.summary || ""),
+    topResults,
+  };
+}

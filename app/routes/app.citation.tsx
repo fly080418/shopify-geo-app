@@ -23,10 +23,12 @@ import {
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import {
+  checkLiveAiRank,
   generateGeoOptimization,
   simulateAiCitation,
   type CitationEngine,
   type CitationSimulationResult,
+  type LiveAiRankResult,
 } from "../services/llm-optimizer.server";
 import {
   auditProductGeo,
@@ -66,6 +68,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const engine = (String(formData.get("engine") || "chatgpt") === "perplexity"
     ? "perplexity"
     : "chatgpt") as CitationEngine;
+
+  if (intent === "live_rank") {
+    if (!query) {
+      return json({ error: "Please enter a buyer search keyword." }, { status: 400 });
+    }
+    const brandOrDomain = String(formData.get("brandOrDomain") || shop).trim();
+    try {
+      const liveRank = await checkLiveAiRank({ query, brandOrDomain, engine });
+      return json({ query, liveRank });
+    } catch (err) {
+      return json(
+        { error: err instanceof Error ? err.message : String(err) },
+        { status: 500 }
+      );
+    }
+  }
 
   if (intent === "apply_fix") {
     const productTitle = String(formData.get("productTitle") || "").trim();
@@ -191,7 +209,10 @@ export default function CitationLabPage() {
   const submit = useSubmit();
 
   const [query, setQuery] = useState(data.initialQuery);
-  const [engine, setEngine] = useState<CitationEngine>("chatgpt");
+  const [brandOrDomain, setBrandOrDomain] = useState(
+    data.shop.replace(".myshopify.com", "")
+  );
+  const [engine, setEngine] = useState<CitationEngine>("perplexity");
   const isSubmitting = navigation.state !== "idle";
   const activeIntent = navigation.formData?.get("intent");
 
@@ -203,8 +224,19 @@ export default function CitationLabPage() {
     submit(fd, { method: "post" });
   };
 
+  const handleCheckLiveRank = () => {
+    const fd = new FormData();
+    fd.append("intent", "live_rank");
+    fd.append("query", query);
+    fd.append("brandOrDomain", brandOrDomain);
+    fd.append("engine", engine);
+    submit(fd, { method: "post" });
+  };
+
   const sim: CitationSimulationResult | null =
     actionData && "result" in actionData ? actionData.result : null;
+  const liveRank: LiveAiRankResult | null =
+    actionData && "liveRank" in actionData ? actionData.liveRank : null;
 
   const handleApplyFix = () => {
     if (!sim) return;
@@ -233,23 +265,24 @@ export default function CitationLabPage() {
             </Banner>
           )}
 
+        {actionData &&
+          "error" in actionData &&
+          typeof actionData.error === "string" && (
+            <Banner tone="critical" title="Error">
+              <p>{actionData.error}</p>
+            </Banner>
+          )}
+
         <div className="rp-panel">
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
-              Simulate a Buyer Prompt in ChatGPT / Perplexity
+              🌐 Live AI Web Rank Tracker &amp; Citation Simulator
             </Text>
             <Text as="p" variant="bodySm" tone="subdued">
               Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
-              {data.count} total products
+              {data.count} total products · Choose <strong>Check Live Web Rank</strong> to search the real internet (no store data injected), or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
             </Text>
             <InlineStack gap="200" blockAlign="center">
-              <button
-                type="button"
-                className={engine === "chatgpt" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
-                onClick={() => setEngine("chatgpt")}
-              >
-                ChatGPT (OpenAI){data.hasOpenAi ? " · Live" : " · Fallback"}
-              </button>
               <button
                 type="button"
                 className={engine === "perplexity" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
@@ -257,29 +290,140 @@ export default function CitationLabPage() {
               >
                 Perplexity (Web Sonar){data.hasPerplexity ? " · Live" : " · Fallback"}
               </button>
+              <button
+                type="button"
+                className={engine === "chatgpt" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
+                onClick={() => setEngine("chatgpt")}
+              >
+                ChatGPT (OpenAI Search){data.hasOpenAi ? " · Live" : " · Fallback"}
+              </button>
             </InlineStack>
-            <InlineStack gap="300" blockAlign="end">
-              <div style={{ flex: 1 }}>
+            <InlineStack gap="300" blockAlign="end" wrap={false}>
+              <div style={{ flex: 2 }}>
                 <TextField
-                  label="Buyer search prompt"
-                  labelHidden
+                  label="Buyer search keyword"
                   value={query}
                   onChange={setQuery}
                   autoComplete="off"
-                  placeholder="e.g., best waterproof winter jacket under $150"
+                  placeholder="e.g., best snowboard for beginners"
                 />
               </div>
+              <div style={{ flex: 1 }}>
+                <TextField
+                  label="Your brand or domain to track"
+                  value={brandOrDomain}
+                  onChange={setBrandOrDomain}
+                  autoComplete="off"
+                  placeholder="e.g., Burton or mystore.com"
+                />
+              </div>
+            </InlineStack>
+            <InlineStack gap="300">
               <Button
                 variant="primary"
+                loading={isSubmitting && activeIntent === "live_rank"}
+                disabled={isSubmitting}
+                onClick={handleCheckLiveRank}
+              >
+                🌐 Check Live Web Rank (Top 5)
+              </Button>
+              <Button
                 loading={isSubmitting && activeIntent === "simulate"}
                 disabled={isSubmitting}
                 onClick={handleRun}
               >
-                Run AI Citation Test
+                ✦ Run Store GEO Readiness &amp; Auto-Fix
               </Button>
             </InlineStack>
           </BlockStack>
         </div>
+
+        {liveRank && (
+          <Card>
+            <BlockStack gap="400">
+              <InlineStack align="space-between" blockAlign="center">
+                <BlockStack gap="100">
+                  <Text as="h3" variant="headingMd">
+                    Live Web Search Ranking for &ldquo;{liveRank.query}&rdquo;
+                  </Text>
+                  <Text as="p" variant="bodySm" tone="subdued">
+                    Engine: <strong>{liveRank.engineLabel}</strong> · Tracking:{" "}
+                    <strong>{liveRank.brandOrDomain}</strong>
+                  </Text>
+                </BlockStack>
+                <Badge tone={liveRank.yourRank ? "success" : "attention"}>
+                  {liveRank.yourRank
+                    ? `Ranked #${liveRank.yourRank} in Top 5`
+                    : "Not Ranked in Top 5 Yet"}
+                </Badge>
+              </InlineStack>
+
+              {liveRank.summary && (
+                <Text as="p" variant="bodyMd">
+                  {liveRank.summary}
+                </Text>
+              )}
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {liveRank.topResults.map((item) => {
+                  const isYou = liveRank.yourRank === item.rank;
+                  return (
+                    <div
+                      key={item.rank}
+                      style={{
+                        padding: "12px 14px",
+                        borderRadius: 10,
+                        border: isYou ? "2px solid #10b981" : "1px solid #e2e8f0",
+                        background: isYou ? "#ecfdf5" : "#f8fafc",
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: 12,
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 28,
+                          height: 28,
+                          borderRadius: 999,
+                          background: isYou ? "#10b981" : "#0f172a",
+                          color: "#fff",
+                          fontSize: 13,
+                          fontWeight: 800,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        #{item.rank}
+                      </span>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <strong style={{ fontSize: 14, color: "#0f172a" }}>
+                            {item.brand}
+                          </strong>
+                          {item.product && (
+                            <span style={{ fontSize: 13, color: "#334155" }}>
+                              — {item.product}
+                            </span>
+                          )}
+                          {item.domain && (
+                            <span style={{ fontSize: 11, color: "#64748b" }}>
+                              ({item.domain})
+                            </span>
+                          )}
+                          {isYou && <Badge tone="success">Your Store</Badge>}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#475569", marginTop: 4 }}>
+                          {item.reason}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </BlockStack>
+          </Card>
+        )}
 
         {sim && (
           <InlineGrid columns={{ xs: 1, md: 2 }} gap="400">
