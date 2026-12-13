@@ -12,7 +12,7 @@ import {
   Page,
   Text,
 } from "@shopify/polaris";
-import { authenticate, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
+import { authenticate, PRO_PLAN } from "../shopify.server";
 import prisma from "../db.server";
 
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
@@ -32,7 +32,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const shopHandle = shop.replace(".myshopify.com", "");
-  // Shopify Managed Pricing 官方托管定价页地址
   const managedPricingUrl = `https://admin.shopify.com/store/${shopHandle}/charges/ai-search-optimizer-geo/pricing_plans`;
 
   let activePlan = "FREE";
@@ -76,7 +75,7 @@ export default function BillingPage() {
   return (
     <Page
       title="Plans & Billing"
-      subtitle="Scale your store's AI search visibility across ChatGPT, Perplexity & Google AI"
+      subtitle="Choose the right plan to scale your store's visibility across ChatGPT, Perplexity & Google AI"
       backAction={{ content: "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
@@ -87,26 +86,43 @@ export default function BillingPage() {
         )}
 
         <InlineGrid columns={{ xs: 1, md: 3 }} gap="500">
-          <div className="rp-plan-card">
+          {/* 1. Free — 清爽银白入门风 */}
+          <div
+            className="rp-plan-card"
+            style={{
+              background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
+              border: "1px solid #cbd5e1",
+              borderTop: "4px solid #64748b",
+            }}
+          >
             <div>
               <InlineStack align="space-between" blockAlign="center">
-                <Text as="h2" variant="headingLg">
+                <span style={{ fontSize: "20px", fontWeight: 700, color: "#0f172a" }}>
                   Free
-                </Text>
-                {activePlan === "FREE" && <Badge tone="success">Current</Badge>}
+                </span>
+                {activePlan === "FREE" ? (
+                  <Badge tone="success">Current</Badge>
+                ) : (
+                  <span className="rp-pill" style={{ background: "#f1f5f9", color: "#475569" }}>
+                    STARTER KIT
+                  </span>
+                )}
               </InlineStack>
-              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800 }}>
+              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800, color: "#0f172a" }}>
                 $0
                 <span style={{ fontSize: "14px", fontWeight: 400, color: "#64748b" }}>
                   {" "}
                   / month
                 </span>
               </div>
+              <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+                Explore AI search readiness for free
+              </div>
               <ul className="rp-check-list" style={{ color: "#334155" }}>
-                <li>✓ Full store GEO Score audit</li>
+                <li>✓ Full store GEO Score &amp; AI Engine audit</li>
                 <li>✓ Up to 5 AI product optimizations</li>
-                <li>✓ Hosted llms.txt endpoint</li>
-                <li>✓ Theme App Extension JSON-LD</li>
+                <li>✓ Visual Search Image Alt-Text sync</li>
+                <li>✓ Hosted llms.txt &amp; Theme JSON-LD Embed</li>
               </ul>
             </div>
             <Button disabled fullWidth>
@@ -114,17 +130,26 @@ export default function BillingPage() {
             </Button>
           </div>
 
-          <div className="rp-plan-card rp-plan-featured">
+          {/* 2. Starter — 深邃靛蓝翡翠绿主推卡 */}
+          <div
+            className="rp-plan-card rp-plan-featured"
+            style={{
+              background:
+                "radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.25) 0%, transparent 50%), linear-gradient(180deg, #0f172a 0%, #0b2926 100%)",
+              border: "2px solid #10b981",
+              boxShadow: "0 18px 38px rgba(16, 185, 129, 0.2)",
+            }}
+          >
             <div>
               <InlineStack align="space-between" blockAlign="center">
-                <span style={{ fontSize: "20px", fontWeight: 700, color: "#fff" }}>
+                <span style={{ fontSize: "20px", fontWeight: 700, color: "#ffffff" }}>
                   Starter
                 </span>
                 <span
                   style={{
-                    background: "rgba(16, 185, 129, 0.2)",
+                    background: "rgba(16, 185, 129, 0.22)",
                     color: "#6ee7b7",
-                    border: "1px solid rgba(52, 211, 153, 0.5)",
+                    border: "1px solid rgba(52, 211, 153, 0.55)",
                     padding: "3px 10px",
                     borderRadius: "999px",
                     fontSize: "11px",
@@ -148,11 +173,15 @@ export default function BillingPage() {
                   / month
                 </span>
               </div>
+              <div style={{ fontSize: "12px", color: "#94a3b8", marginTop: "4px" }}>
+                Best for growing Shopify brands
+              </div>
               <ul className="rp-check-list" style={{ color: "#e2e8f0" }}>
-                <li>✦ Up to 200 AI product optimizations</li>
-                <li>✦ 1-Click Batch Optimize mode</li>
-                <li>✦ Product + FAQPage JSON-LD Schema</li>
-                <li>✦ Auto-synced llms.txt directory</li>
+                <li>✦ Up to 200 AI product optimizations / mo</li>
+                <li>✦ Batch Optimize &amp; Visible FAQ Accordion</li>
+                <li>✦ 5 Languages &amp; Brand Voice control</li>
+                <li>✦ llms.txt + llms-full.txt (with Collections)</li>
+                <li>✦ Real-time products/update auto-sync</li>
               </ul>
             </div>
             <Button
@@ -166,26 +195,51 @@ export default function BillingPage() {
             </Button>
           </div>
 
-          <div className="rp-plan-card">
+          {/* 3. Pro — 皇家紫金尊享旗舰卡 */}
+          <div
+            className="rp-plan-card"
+            style={{
+              background:
+                "linear-gradient(180deg, #faf5ff 0%, #ffffff 45%, #f5f3ff 100%)",
+              border: "1.5px solid #c4b5fd",
+              borderTop: "4px solid #7c3aed",
+              boxShadow: "0 12px 28px rgba(124, 58, 237, 0.1)",
+            }}
+          >
             <div>
               <InlineStack align="space-between" blockAlign="center">
-                <Text as="h2" variant="headingLg">
+                <span style={{ fontSize: "20px", fontWeight: 700, color: "#4c1d95" }}>
                   Pro
-                </Text>
-                {activePlan === "PRO" && <Badge tone="success">Current</Badge>}
+                </span>
+                <span
+                  style={{
+                    background: "linear-gradient(90deg, #7c3aed 0%, #4f46e5 100%)",
+                    color: "#ffffff",
+                    padding: "3px 10px",
+                    borderRadius: "999px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                  }}
+                >
+                  {activePlan === "PRO" ? "CURRENT PLAN" : "FULL POWER"}
+                </span>
               </InlineStack>
-              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800 }}>
+              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800, color: "#2e1065" }}>
                 $49
-                <span style={{ fontSize: "14px", fontWeight: 400, color: "#64748b" }}>
+                <span style={{ fontSize: "14px", fontWeight: 400, color: "#6d28d9" }}>
                   {" "}
                   / month
                 </span>
               </div>
-              <ul className="rp-check-list" style={{ color: "#334155" }}>
-                <li>✓ Unlimited AI product optimizations</li>
-                <li>✓ Priority LLM generation quality</li>
-                <li>✓ Full catalog batch automation</li>
-                <li>✓ Priority email support</li>
+              <div style={{ fontSize: "12px", color: "#6d28d9", marginTop: "4px" }}>
+                Unlimited scale &amp; AI Citation intelligence
+              </div>
+              <ul className="rp-check-list" style={{ color: "#3b0764" }}>
+                <li>★ Unlimited AI product optimizations</li>
+                <li>★ AI Citation Lab &amp; Category Benchmarks</li>
+                <li>★ Auto-Fix &amp; Re-Test optimization loop</li>
+                <li>★ Auto-Pilot (auto-optimize new products)</li>
+                <li>★ Priority email &amp; schema support</li>
               </ul>
             </div>
             <Button
