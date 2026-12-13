@@ -642,13 +642,13 @@ export default function GeoDashboard() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
             <div>
               <div style={{ fontSize: 15, fontWeight: 700 }}>
-                Catalog AI Visibility Distribution
+                {t.distTitle}
               </div>
               <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-                Products grouped by ChatGPT &amp; Perplexity readiness score
+                {t.distSubtitle}
               </div>
             </div>
-            <span className="rp-pill rp-pill-blue">Real-time Audit</span>
+            <span className="rp-pill rp-pill-blue">{t.realtimeAudit}</span>
           </div>
 
           <div
@@ -705,10 +705,10 @@ export default function GeoDashboard() {
         {/* 右侧：4 大 AI 搜索引擎就绪度面板 */}
         <div className="rp-panel">
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
-            AI Engine Readiness
+            {t.engineTitle}
           </div>
           <div style={{ fontSize: 12, color: "#64748b", marginBottom: 16 }}>
-            Signal coverage for major generative engines
+            {t.engineSubtitle}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -770,14 +770,13 @@ export default function GeoDashboard() {
               marginBottom: 6,
             }}
           >
-            <span>✦ Live AI Citation &amp; Benchmark Check</span>
+            <span>{t.citationTag}</span>
           </div>
           <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>
-            See How ChatGPT &amp; Perplexity Recommend Your Store
+            {t.citationTitle}
           </div>
           <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
-            Compare your catalog against top-ranking category benchmarks and run
-            Auto-Fix &amp; Re-Test.
+            {t.citationDesc}
           </div>
         </div>
 
@@ -795,7 +794,7 @@ export default function GeoDashboard() {
             type="text"
             value={quickPrompt}
             onChange={(e) => setQuickPrompt(e.target.value)}
-            placeholder="Ask like a buyer (e.g., best beginner snowboard)..."
+            placeholder={t.citationPlaceholder}
             style={{
               flex: "1 1 220px",
               maxWidth: 340,
@@ -821,7 +820,7 @@ export default function GeoDashboard() {
               whiteSpace: "nowrap",
             }}
           >
-            Run Citation Check →
+            {t.citationBtn}
           </Link>
         </div>
       </div>
@@ -841,11 +840,11 @@ export default function GeoDashboard() {
       >
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
-            ⚙ AI Engine Settings
+            {t.aiSettingsTitle}
           </div>
 
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#475569" }}>
-            <span>Language:</span>
+            <span>{t.outputLang}</span>
             <select
               value={targetLanguage}
               onChange={(e) => setTargetLanguage(e.target.value)}
@@ -868,7 +867,7 @@ export default function GeoDashboard() {
           </label>
 
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#475569" }}>
-            <span>Brand Voice:</span>
+            <span>{t.brandVoice}</span>
             <select
               value={brandVoice}
               onChange={(e) => setBrandVoice(e.target.value)}
@@ -893,7 +892,7 @@ export default function GeoDashboard() {
               checked={autoOptimize}
               onChange={(e) => setAutoOptimize(e.target.checked)}
             />
-            <span>Auto-Pilot (Auto-optimize new products)</span>
+            <span>{t.autoPilot}</span>
           </label>
         </div>
 
@@ -903,7 +902,7 @@ export default function GeoDashboard() {
           disabled={isSubmitting && activeIntent === "settings"}
           onClick={handleSavePreferences}
         >
-          {isSubmitting && activeIntent === "settings" ? "Saving..." : "Save Settings"}
+          {isSubmitting && activeIntent === "settings" ? t.saving : t.saveSettings}
         </button>
       </div>
 
@@ -916,28 +915,28 @@ export default function GeoDashboard() {
               className={`rp-seg-tab ${selectedTab === "all" ? "active" : ""}`}
               onClick={() => setSelectedTab("all")}
             >
-              All ({data.totalProducts})
+              {t.tabAll} ({data.totalProducts})
             </button>
             <button
               type="button"
               className={`rp-seg-tab ${selectedTab === "pending" ? "active" : ""}`}
               onClick={() => setSelectedTab("pending")}
             >
-              Needs Work ({unoptimizedCount})
+              {t.tabNeedsWork} ({unoptimizedCount})
             </button>
             <button
               type="button"
               className={`rp-seg-tab ${selectedTab === "ready" ? "active" : ""}`}
               onClick={() => setSelectedTab("ready")}
             >
-              AI-Ready ({data.optimizedTotal})
+              {t.tabReady} ({data.optimizedTotal})
             </button>
           </div>
 
           <input
             type="text"
             className="rp-search-input"
-            placeholder="Search products..."
+            placeholder={t.searchPlaceholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -947,19 +946,19 @@ export default function GeoDashboard() {
           <table className="rp-table">
             <thead>
               <tr>
-                <th>Product</th>
-                <th>GEO Score</th>
-                <th>Schema Status</th>
-                <th>Image SEO</th>
-                <th>Top Diagnosis</th>
-                <th style={{ textAlign: "right" }}>Actions</th>
+                <th>{t.colProduct}</th>
+                <th>{t.colScore}</th>
+                <th>{t.colSchema}</th>
+                <th>{t.colImageSeo}</th>
+                <th>{t.colDiagnosis}</th>
+                <th style={{ textAlign: "right" }}>{t.colActions}</th>
               </tr>
             </thead>
             <tbody>
               {filteredProducts.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
-                    No matching products found.
+                    {t.noProducts}
                   </td>
                 </tr>
               ) : (
@@ -1012,16 +1011,16 @@ export default function GeoDashboard() {
 
                       <td>
                         {item.isOptimized ? (
-                          <span className="rp-pill rp-pill-green">● Schema Active</span>
+                          <span className="rp-pill rp-pill-green">{t.schemaActive}</span>
                         ) : (
-                          <span className="rp-pill rp-pill-amber">○ Not Optimized</span>
+                          <span className="rp-pill rp-pill-amber">{t.notOptimized}</span>
                         )}
                       </td>
 
                       <td>
                         {item.imageAltText ? (
                           <span className="rp-pill rp-pill-green" title={item.imageAltText}>
-                            ✓ Image GEO Ready
+                            {t.imageReady}
                           </span>
                         ) : (
                           <button
@@ -1033,8 +1032,8 @@ export default function GeoDashboard() {
                             {isSubmitting &&
                             activeIntent === "fix_image" &&
                             activeProductId === item.id
-                              ? "Fixing..."
-                              : "✦ Fix Image"}
+                              ? t.fixing
+                              : t.fixImage}
                           </button>
                         )}
                       </td>
@@ -1049,7 +1048,7 @@ export default function GeoDashboard() {
                           </span>
                         ) : (
                           <span style={{ color: "#059669", fontWeight: 500 }}>
-                            ✓ Ready for AI citations
+                            {t.readyForAi}
                           </span>
                         )}
                       </td>
@@ -1062,7 +1061,7 @@ export default function GeoDashboard() {
                               className="rp-btn-secondary rp-btn-sm"
                               onClick={() => setPreviewItem(item)}
                             >
-                              Preview
+                              {t.preview}
                             </button>
                           )}
                           <button
@@ -1074,10 +1073,10 @@ export default function GeoDashboard() {
                             onClick={() => handleOptimize(item.id)}
                           >
                             {loading
-                              ? "Running..."
+                              ? t.running
                               : item.isOptimized
-                                ? "Re-Optimize"
-                                : "Optimize"}
+                                ? t.reOptimize
+                                : t.optimize}
                           </button>
                         </div>
                       </td>
