@@ -1,6 +1,6 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { useLoaderData, useRouteError } from "@remix-run/react";
+import { useLoaderData, useNavigation, useRouteError, useSubmit } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import {
   Badge,
@@ -28,54 +28,91 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
   }
 `;
 
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
+  if (!isStaging) {
+    return json({ ok: false }, { status: 403 });
+  }
+  const formData = await request.formData();
+  const targetPlan = String(formData.get("plan") || "PRO").toUpperCase();
+  if (!["FREE", "STARTER", "PRO"].includes(targetPlan)) {
+    return json({ ok: false }, { status: 400 });
+  }
+  await prisma.shopSettings.upsert({
+    where: { shop: session.shop },
+    update: { plan: targetPlan },
+    create: { shop: session.shop, plan: targetPlan },
+  });
+  return json({ ok: true, plan: targetPlan });
+};
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const shopHandle = shop.replace(".myshopify.com", "");
+  const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
   const managedPricingUrl = `https://admin.shopify.com/store/${shopHandle}/charges/ai-search-optimizer-geo/pricing_plans`;
 
-  let activePlan = "FREE";
-  let billingError = "";
-
-  try {
-    const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
-    const data = (await res.json()) as {
-      data?: {
-        currentAppInstallation?: {
-          activeSubscriptions?: Array<{ name: string; status: string }>;
-        };
-      };
-    };
-    const subs = data.data?.currentAppInstallation?.activeSubscriptions || [];
-    const active = subs.find((s) => s.status === "ACTIVE");
-    if (active) {
-      const lower = active.name.toLowerCase();
-      if (lower.includes("pro") || active.name === PRO_PLAN) {
-        activePlan = "PRO";
-      } else if (lower.includes("starter") || active.name === STARTER_PLAN) {
-        activePlan = "STARTER";
-      } else {
-        activePlan = "FREE";
-      }
-    }
-  } catch (err) {
-    if (err instanceof Response) throw err;
-    console.error("GetActiveSubscriptions error:", err);
-    billingError = err instanceof Error ? err.message : String(err);
-  }
-
-  await prisma.shopSettings.upsert({
+  const existingSettings = await prisma.shopSettings.upsert({
     where: { shop },
-    update: { plan: activePlan },
-    create: { shop, plan: activePlan },
+    update: {},
+    create: { shop },
   });
 
-  return json({ activePlan, billingError, managedPricingUrl });
+  let activePlan = isStaging ? existingSettings.plan || "PRO" : "FREE";
+  let billingError = "";
+
+  if (!isStaging) {
+    try {
+      const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
+      const data = (await res.json()) as {
+        data?: {
+          currentAppInstallation?: {
+            activeSubscriptions?: Array<{ name: string; status: string }>;
+          };
+        };
+      };
+      const subs = data.data?.currentAppInstallation?.activeSubscriptions || [];
+      const active = subs.find((s) => s.status === "ACTIVE");
+      if (active) {
+        const lower = active.name.toLowerCase();
+        if (lower.includes("pro") || active.name === PRO_PLAN) {
+          activePlan = "PRO";
+        } else if (lower.includes("starter") || active.name === STARTER_PLAN) {
+          activePlan = "STARTER";
+        } else {
+          activePlan = "FREE";
+        }
+      }
+    } catch (err) {
+      if (err instanceof Response) throw err;
+      console.error("GetActiveSubscriptions error:", err);
+      billingError = err instanceof Error ? err.message : String(err);
+    }
+
+    await prisma.shopSettings.upsert({
+      where: { shop },
+      update: { plan: activePlan },
+      create: { shop, plan: activePlan },
+    });
+  }
+
+  return json({ activePlan, billingError, managedPricingUrl, isStaging });
 };
 
 export default function BillingPage() {
-  const { activePlan, billingError, managedPricingUrl } =
+  const { activePlan, billingError, managedPricingUrl, isStaging } =
     useLoaderData<typeof loader>();
+  const submit = useSubmit();
+  const navigation = useNavigation();
+  const isBusy = navigation.state !== "idle";
+
+  const handleStagingSwitch = (plan: "FREE" | "STARTER" | "PRO") => {
+    const fd = new FormData();
+    fd.append("plan", plan);
+    submit(fd, { method: "post" });
+  };
 
   return (
     <Page
@@ -84,6 +121,35 @@ export default function BillingPage() {
       backAction={{ content: "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
+        {isStaging && (
+          <Banner tone="info" title="Staging 测试环境快捷切换（仅 Staging 可见）">
+            <InlineStack gap="200" blockAlign="center">
+              <Button
+                size="slim"
+                disabled={isBusy || activePlan === "FREE"}
+                onClick={() => handleStagingSwitch("FREE")}
+              >
+                切到 Free
+              </Button>
+              <Button
+                size="slim"
+                disabled={isBusy || activePlan === "STARTER"}
+                onClick={() => handleStagingSwitch("STARTER")}
+              >
+                切到 Starter
+              </Button>
+              <Button
+                size="slim"
+                variant="primary"
+                disabled={isBusy || activePlan === "PRO"}
+                onClick={() => handleStagingSwitch("PRO")}
+              >
+                ✦ 一键切到 Pro 权益
+              </Button>
+            </InlineStack>
+          </Banner>
+        )}
+
         {billingError && (
           <Banner tone="warning" title="Billing status note">
             <p>{billingError}</p>
