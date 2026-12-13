@@ -50,8 +50,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const active = subs.find((s) => s.status === "ACTIVE");
     if (active) {
       const lower = active.name.toLowerCase();
-      activePlan =
-        lower.includes("pro") || active.name === PRO_PLAN ? "PRO" : "STARTER";
+      if (lower.includes("pro") || active.name === PRO_PLAN) {
+        activePlan = "PRO";
+      } else if (lower.includes("starter") || active.name === STARTER_PLAN) {
+        activePlan = "STARTER";
+      } else {
+        activePlan = "FREE";
+      }
     }
   } catch (err) {
     if (err instanceof Response) throw err;
@@ -125,8 +130,13 @@ export default function BillingPage() {
                 <li>✓ Hosted llms.txt &amp; Theme JSON-LD Embed</li>
               </ul>
             </div>
-            <Button disabled fullWidth>
-              {activePlan === "FREE" ? "Active Plan" : "Included"}
+            <Button
+              fullWidth
+              disabled={activePlan === "FREE"}
+              url={managedPricingUrl}
+              target="_top"
+            >
+              {activePlan === "FREE" ? "Active Plan" : "Downgrade to Free"}
             </Button>
           </div>
 
