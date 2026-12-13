@@ -776,6 +776,8 @@ export default function GeoDashboard() {
               }}
             >
               <option value="English">English</option>
+              <option value="Simplified Chinese">Chinese (简体中文)</option>
+              <option value="Traditional Chinese">Chinese (繁體中文)</option>
               <option value="German">German (Deutsch)</option>
               <option value="French">French (Français)</option>
               <option value="Spanish">Spanish (Español)</option>

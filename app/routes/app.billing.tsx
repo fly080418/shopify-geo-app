@@ -179,7 +179,7 @@ export default function BillingPage() {
               <ul className="rp-check-list" style={{ color: "#e2e8f0" }}>
                 <li>✦ Up to 200 AI product optimizations / mo</li>
                 <li>✦ Batch Optimize &amp; Visible FAQ Accordion</li>
-                <li>✦ 5 Languages &amp; Brand Voice control</li>
+                <li>✦ Multi-language (EN/ZH/DE/FR/ES/JA) &amp; Voice</li>
                 <li>✦ llms.txt + llms-full.txt (with Collections)</li>
                 <li>✦ Real-time products/update auto-sync</li>
               </ul>
