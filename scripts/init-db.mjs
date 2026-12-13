@@ -4,17 +4,55 @@ async function main() {
   const dbUrl = process.env.DATABASE_URL || "";
   const match = dbUrl.match(/[?&]schema=([a-zA-Z0-9_]+)/);
   const schema = match ? match[1] : "public";
+  const s = `"${schema}"`;
 
-  if (schema && schema !== "public") {
-    const prisma = new PrismaClient();
-    try {
-      await prisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
-      console.log(`Ensured PostgreSQL schema "${schema}" exists.`);
-    } catch (err) {
-      console.error("Failed to create schema:", err);
-    } finally {
-      await prisma.$disconnect();
+  const prisma = new PrismaClient();
+  try {
+    if (schema && schema !== "public") {
+      await prisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS ${s}`);
+      console.log(`Ensured PostgreSQL schema ${s} exists.`);
     }
+
+    // 幂等补齐新增字段与新表（绕过 PgBouncer 下 prisma db push 偶尔挂起的问题）
+    const ddlStatements = [
+      `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "imageGenCount" INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "extraImageCredits" INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEmail" TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEnabled" BOOLEAN NOT NULL DEFAULT false`,
+      `ALTER TABLE IF EXISTS ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "imageAltText" TEXT NOT NULL DEFAULT ''`,
+      `CREATE TABLE IF NOT EXISTS ${s}."RankHistory" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "shop" TEXT NOT NULL,
+        "keyword" TEXT NOT NULL,
+        "brandOrDomain" TEXT NOT NULL,
+        "engine" TEXT NOT NULL,
+        "rank" INTEGER,
+        "topCompetitor" TEXT NOT NULL DEFAULT '',
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS "RankHistory_shop_createdAt_idx" ON ${s}."RankHistory"("shop", "createdAt")`,
+      `CREATE TABLE IF NOT EXISTS ${s}."AiTrafficEvent" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "shop" TEXT NOT NULL,
+        "source" TEXT NOT NULL,
+        "path" TEXT NOT NULL DEFAULT '/',
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS "AiTrafficEvent_shop_createdAt_idx" ON ${s}."AiTrafficEvent"("shop", "createdAt")`,
+    ];
+
+    for (const sql of ddlStatements) {
+      try {
+        await prisma.$executeRawUnsafe(sql);
+      } catch (e) {
+        console.warn("DDL step skipped:", e instanceof Error ? e.message : e);
+      }
+    }
+    console.log(`Ensured all columns and tables in schema ${s}.`);
+  } catch (err) {
+    console.error("init-db error:", err);
+  } finally {
+    await prisma.$disconnect();
   }
 }
 
