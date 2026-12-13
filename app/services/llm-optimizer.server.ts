@@ -166,6 +166,7 @@ export async function simulateAiCitation(params: {
   }>;
 }): Promise<CitationSimulationResult> {
   const requestedEngine: CitationEngine = params.engine || "chatgpt";
+  const openrouterKey = process.env.OPENROUTER_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
   const perplexityKey = process.env.PERPLEXITY_API_KEY;
 
@@ -175,23 +176,41 @@ export async function simulateAiCitation(params: {
   ).replace(/\/+$/, "");
   let model = process.env.LLM_MODEL || "gpt-4o-mini";
   let isLiveEngine = false;
-  let engineLabel = "Simulated Fallback (Configure OPENAI_API_KEY / PERPLEXITY_API_KEY for Live Engine)";
+  let engineLabel = "Simulated Fallback (Configure OPENROUTER_API_KEY for Live Engines)";
   let useJsonMode = true;
 
-  if (requestedEngine === "chatgpt" && openaiKey) {
-    apiKey = openaiKey;
-    baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-    model = process.env.OPENAI_MODEL || "gpt-4o-mini";
-    isLiveEngine = true;
-    engineLabel = `Live OpenAI ChatGPT (${model})`;
-    useJsonMode = true;
-  } else if (requestedEngine === "perplexity" && perplexityKey) {
-    apiKey = perplexityKey;
-    baseUrl = "https://api.perplexity.ai";
-    model = process.env.PERPLEXITY_MODEL || "sonar";
-    isLiveEngine = true;
-    engineLabel = `Live Perplexity Web Search (${model})`;
-    useJsonMode = false;
+  if (requestedEngine === "chatgpt") {
+    if (openaiKey) {
+      apiKey = openaiKey;
+      baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+      model = process.env.OPENAI_MODEL || "gpt-4o-mini";
+      isLiveEngine = true;
+      engineLabel = `Live OpenAI ChatGPT (${model})`;
+      useJsonMode = true;
+    } else if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_CHATGPT_MODEL || "openai/gpt-4o-mini";
+      isLiveEngine = true;
+      engineLabel = `Live OpenAI ChatGPT (${model})`;
+      useJsonMode = true;
+    }
+  } else if (requestedEngine === "perplexity") {
+    if (perplexityKey) {
+      apiKey = perplexityKey;
+      baseUrl = "https://api.perplexity.ai";
+      model = process.env.PERPLEXITY_MODEL || "sonar";
+      isLiveEngine = true;
+      engineLabel = `Live Perplexity Web Search (${model})`;
+      useJsonMode = false;
+    } else if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar";
+      isLiveEngine = true;
+      engineLabel = `Live Perplexity Web Search (${model})`;
+      useJsonMode = false;
+    }
   }
 
   const catalogText = params.products

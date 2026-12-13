@@ -52,8 +52,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     count,
     optimizedCount,
     initialQuery,
-    hasOpenAi: Boolean(process.env.OPENAI_API_KEY),
-    hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY),
+    hasOpenAi: Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
+    hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY),
   });
 };
 
