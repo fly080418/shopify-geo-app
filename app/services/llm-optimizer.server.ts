@@ -5,24 +5,33 @@ export interface LlmGeoOutput {
   faqs: Array<{ question: string; answer: string }>;
 }
 
+export interface LlmGeoOptions {
+  targetLanguage?: string;
+  brandVoice?: string;
+}
+
 /**
  * 调用 OpenAI 兼容接口为商品生成 AI 搜索友好摘要与 FAQ。
  * 若未配置 LLM_API_KEY，自动降级为确定性规则模板，方便本地开发测试。
  */
 export async function generateGeoOptimization(
-  product: ShopifyProductInput
+  product: ShopifyProductInput,
+  options: LlmGeoOptions = {}
 ): Promise<LlmGeoOutput> {
   const apiKey = process.env.LLM_API_KEY;
   const baseUrl = (
     process.env.LLM_API_BASE_URL || "https://api.openai.com/v1"
   ).replace(/\/+$/, "");
   const model = process.env.LLM_MODEL || "gpt-4o-mini";
+  const targetLanguage = options.targetLanguage || "English";
+  const brandVoice = options.brandVoice || "Professional";
 
   if (!apiKey || apiKey === "sk-your-api-key-here") {
     return buildFallbackOutput(product);
   }
 
   const prompt = `You are a Generative Engine Optimization (GEO) specialist for Shopify e-commerce brands.
+Write all output strictly in ${targetLanguage} using a ${brandVoice} brand tone.
 Given the product data below, return ONLY valid JSON with:
 1. "aiSummary": A factual, high-density 2-3 sentence product summary optimized for ChatGPT, Perplexity, and Google AI Overviews. Highlight what the product is, who it is best for, and its key practical value. Never invent specs, warranties, or claims not supported by the input.
 2. "faqs": An array of 4 concise, natural-language buyer Q&A objects with "question" and "answer" fields (covering primary use case, suitability, key features, and purchasing details). Keep answers factual and grounded strictly in the provided data.

@@ -90,6 +90,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     plan: settings.plan,
     planLimit,
     optimizedCount: settings.optimizedCount,
+    targetLanguage: settings.targetLanguage,
+    brandVoice: settings.brandVoice,
+    autoOptimize: settings.autoOptimize,
     avgScore,
     optimizedTotal,
     totalProducts: records.length,
@@ -122,6 +125,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     create: { shop },
   });
 
+  if (intent === "settings") {
+    const targetLanguage = String(formData.get("targetLanguage") || "English");
+    const brandVoice = String(formData.get("brandVoice") || "Professional");
+    const autoOptimize = formData.get("autoOptimize") === "true";
+
+    await prisma.shopSettings.update({
+      where: { shop },
+      data: { targetLanguage, brandVoice, autoOptimize },
+    });
+
+    return json({
+      success: true,
+      message: `Saved AI preferences (${targetLanguage} • ${brandVoice}${autoOptimize ? " • Auto-Pilot ON" : ""}).`,
+    });
+  }
+
   const limit = PLAN_LIMITS[settings.plan] ?? 5;
   const remaining = Math.max(0, limit - settings.optimizedCount);
 
@@ -151,7 +170,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     let count = 0;
     for (const target of unoptimized) {
-      const llmOutput = await generateGeoOptimization(target);
+      const llmOutput = await generateGeoOptimization(target, {
+        targetLanguage: settings.targetLanguage,
+        brandVoice: settings.brandVoice,
+      });
       const schemaJsonLd = buildProductJsonLd({
         shopDomain: shop,
         product: target,
@@ -213,7 +235,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  const llmOutput = await generateGeoOptimization(target);
+  const llmOutput = await generateGeoOptimization(target, {
+        targetLanguage: settings.targetLanguage,
+        brandVoice: settings.brandVoice,
+      });
   const schemaJsonLd = buildProductJsonLd({
     shopDomain: shop,
     product: target,
@@ -271,6 +296,9 @@ export default function GeoDashboard() {
   const [selectedTab, setSelectedTab] = useState<"all" | "pending" | "ready">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [copied, setCopied] = useState(false);
+  const [targetLanguage, setTargetLanguage] = useState(data.targetLanguage);
+  const [brandVoice, setBrandVoice] = useState(data.brandVoice);
+  const [autoOptimize, setAutoOptimize] = useState(data.autoOptimize);
 
   const isSubmitting = navigation.state === "submitting";
   const activeIntent = navigation.formData?.get("intent");
@@ -313,6 +341,15 @@ export default function GeoDashboard() {
   const handleBatchOptimize = () => {
     const fd = new FormData();
     fd.append("intent", "batch");
+    submit(fd, { method: "post" });
+  };
+
+  const handleSavePreferences = () => {
+    const fd = new FormData();
+    fd.append("intent", "settings");
+    fd.append("targetLanguage", targetLanguage);
+    fd.append("brandVoice", brandVoice);
+    fd.append("autoOptimize", String(autoOptimize));
     submit(fd, { method: "post" });
   };
 
@@ -573,6 +610,85 @@ export default function GeoDashboard() {
         </div>
       </div>
 
+      {/* AI 生成偏好与 Auto-Pilot 快捷栏 */}
+      <div
+        className="rp-panel"
+        style={{
+          marginBottom: 20,
+          padding: "14px 20px",
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 14,
+        }}
+      >
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+            ⚙ AI Engine Settings
+          </div>
+
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#475569" }}>
+            <span>Language:</span>
+            <select
+              value={targetLanguage}
+              onChange={(e) => setTargetLanguage(e.target.value)}
+              style={{
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                padding: "5px 8px",
+                fontSize: 12,
+                background: "#f8fafc",
+              }}
+            >
+              <option value="English">English</option>
+              <option value="German">German (Deutsch)</option>
+              <option value="French">French (Français)</option>
+              <option value="Spanish">Spanish (Español)</option>
+              <option value="Japanese">Japanese (日本語)</option>
+            </select>
+          </label>
+
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#475569" }}>
+            <span>Brand Voice:</span>
+            <select
+              value={brandVoice}
+              onChange={(e) => setBrandVoice(e.target.value)}
+              style={{
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                padding: "5px 8px",
+                fontSize: 12,
+                background: "#f8fafc",
+              }}
+            >
+              <option value="Professional">Professional</option>
+              <option value="Friendly">Friendly &amp; Casual</option>
+              <option value="Luxury">Luxury &amp; Editorial</option>
+              <option value="Technical">Technical &amp; Spec-Focused</option>
+            </select>
+          </label>
+
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#0f172a", fontWeight: 600, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={autoOptimize}
+              onChange={(e) => setAutoOptimize(e.target.checked)}
+            />
+            <span>Auto-Pilot (Auto-optimize new products)</span>
+          </label>
+        </div>
+
+        <button
+          type="button"
+          className="rp-btn-secondary rp-btn-sm"
+          disabled={isSubmitting && activeIntent === "settings"}
+          onClick={handleSavePreferences}
+        >
+          {isSubmitting && activeIntent === "settings" ? "Saving..." : "Save Settings"}
+        </button>
+      </div>
+
       {/* 现代极简商品审计数据表 */}
       <div className="rp-table-card">
         <div className="rp-table-toolbar">
@@ -747,6 +863,17 @@ export default function GeoDashboard() {
           onAction: handleCopySchema,
         }}
         secondaryActions={[
+          ...(previewItem
+            ? [
+                {
+                  content: "Verify in Google Rich Results ↗",
+                  url: `https://search.google.com/test/rich-results?url=${encodeURIComponent(
+                    `https://${data.shop}/products/${previewItem.handle}`
+                  )}`,
+                  external: true,
+                },
+              ]
+            : []),
           {
             content: "Close",
             onAction: () => {
