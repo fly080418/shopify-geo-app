@@ -1,6 +1,6 @@
-# Shopify App Store Listing Copy — AI Search Optimizer (GEO)
+# Shopify App Store Listing Copy (V3.0) — RankPulse: AI SEO & GEO
 
-> 直接复制粘贴到 Shopify Partners 后台 **App Store listing** 表单即可。
+> ⚠️ **发布节奏提醒**：正式版当前正在审核中，请**等正式版拿到 Approved 后、合并 `dev` → `main` 上线时**，再把下方 V3.0 文案复制更新到 Shopify Partners 后台 **App Store listing** 与 **Managed Pricing**。
 
 ---
 
@@ -9,13 +9,13 @@
 * **App name** (<= 30 chars):
   `RankPulse: AI SEO & GEO`
 * **App card subtitle** (<= 62 chars):
-  `Rank products in ChatGPT & Perplexity with JSON-LD & llms.txt`
+  `Live ChatGPT/Perplexity Rank Tracker, GEO Schema & AI Photos`
 * **App URL**:
   `https://rankpulse-geo-585472031705.europe-west1.run.app`
 * **Privacy policy URL**:
   `https://rankpulse-geo-585472031705.europe-west1.run.app/privacy`
 * **Category**:
-  - Primary: `Store design` -> `SEO` (or `Marketing and conversion` -> `SEO`)
+  - Primary: `Marketing and conversion` -> `SEO`
 
 ---
 
@@ -23,63 +23,71 @@
 
 1. `AI SEO`
 2. `GEO`
-3. `llms.txt`
-4. `JSON-LD schema`
-5. `ChatGPT shopping`
+3. `ChatGPT shopping`
+4. `AI product photography`
+5. `llms.txt`
 
 ---
 
 ## 3. App Introduction（一句话简介，<= 100 chars）
 
-`Get your Shopify products recommended by ChatGPT, Perplexity & AI search with 1-click GEO.`
+`Track live ChatGPT & Perplexity rankings, auto-fix JSON-LD & FAQs, and upgrade product photos in 1 click.`
 
 ---
 
 ## 4. App Details（完整英文介绍）
 
-Shoppers are no longer just searching Google — they are asking ChatGPT, Perplexity, Claude, and AI shopping assistants what to buy. If your product pages lack structured Schema.org markup, clear factual summaries, and an AI-readable `llms.txt` directory, AI engines skip your store.
+Shoppers are no longer just searching Google — they are asking **ChatGPT Shopping, Perplexity, Claude, and Google AI Overviews** which products to buy. If your store lacks structured Schema.org data, real-time synced FAQs, an `llms.txt` directory, and high-converting studio product photos, AI engines recommend your competitors instead.
 
-**RankPulse: AI SEO & GEO** turns Generative Engine Optimization (GEO) into a 1-click workflow — no coding or expensive SEO agencies required.
+**RankPulse: AI SEO & GEO** is the all-in-one Generative Engine Optimization & AI Visual Studio built specifically for Shopify merchants:
 
-**What RankPulse does for your store:**
-* **Instant Store GEO Score (0–100):** Automatically audits your entire product catalog and pinpoints exact metadata gaps holding back AI visibility.
-* **1-Click AI Optimization & Batch Mode:** Generates factual, AI-friendly product summaries and customer FAQs tailored for LLM retrieval.
-* **Zero-Code JSON-LD Injection:** Automatically embeds valid `Product` + `FAQPage` Schema.org JSON-LD into your storefront via Shopify Theme App Extensions (zero theme code edits, zero speed impact).
-* **Hosted `llms.txt` Endpoint:** Publishes a clean, always-up-to-date `llms.txt` directory of your brand, shipping/return policies, and top products directly under your store domain.
+* **Live AI Web Rank Tracker (Perplexity & ChatGPT Search):** Run real-time web searches for your target buyer keywords, see your exact Top 5 ranking, inspect the top competitors ahead of you, and track rank history trends over time.
+* **Competitor Gap Analysis + 1-Click Auto-Fix:** Automatically compares your products against the Top 3 ranked leaders and applies targeted fixes to your AI summaries, FAQs, and `Product + FAQPage + ImageObject` JSON-LD metafields.
+* **AI Image Studio (Powered by Seedream 5.5):** Analyze how top-ranking brands in your exact niche shoot their hero images, then generate 2K watermark-free studio & lifestyle product photos in 1 click (or batch) and sync directly to your Shopify product gallery.
+* **Real AI Referral Traffic Attribution:** Track real visitors clicking into your store from `chatgpt.com`, `perplexity.ai`, `claude.ai`, and `gemini.google.com` over the last 30 days.
+* **Zero-Code Theme Extensions & Hosted `llms.txt`:** Auto-inject JSON-LD, visible FAQ Accordions, and a live `/apps/geo` (`llms.txt` + `llms-full.txt`) crawler directory with zero theme code edits.
 
 ---
 
 ## 5. Key Benefits（3 条核心卖点）
 
-1. **Instant GEO Visibility Audit**
-   Scan your entire catalog in seconds to see your Store GEO Score and fix missing AI search signals.
-2. **Auto Product + FAQ JSON-LD**
-   Generate structured summaries and FAQs with AI and inject clean Schema.org markup without touching theme code.
-3. **1-Click Hosted `llms.txt`**
-   Give ChatGPT, Perplexity, and Claude bots a structured directory of your products and store policies.
+1. **Live ChatGPT & Perplexity Rank Tracker**
+   Check your real-time Top 5 AI web rankings, uncover exact gaps vs. top competitors, and track rank history trends.
+2. **1-Click GEO Auto-Fix & AI Traffic Attribution**
+   Batch-optimize JSON-LD, Image Alt-Text, FAQs, and `llms.txt` in 6 languages — and measure real AI referral visits.
+3. **AI Image Studio (2K Product Photos)**
+   Benchmark top category brands and 1-click generate 2K watermark-free studio & lifestyle photos synced directly to Shopify.
 
 ---
 
-## 6. Pricing Plans Copy（套餐文案）
+## 6. Pricing Plans Copy（最新三档套餐 + 图片加油包）
 
 * **Free** — `$0 / month`
-  - Full Store GEO Score audit
-  - Up to 5 AI product optimizations
-  - Hosted `llms.txt` endpoint
-* **Starter** — `$19 / month`
-  - Up to 200 AI product optimizations
-  - Batch optimization & JSON-LD Preview
-  - Auto-synced `llms.txt` & Schema injection
-* **Pro** — `$49 / month`
-  - Unlimited AI product optimizations
-  - Priority AI model quality
-  - Dedicated support
+  - Full Store GEO Score & 4-Engine Readiness audit
+  - Up to 5 AI product optimizations (JSON-LD + FAQ + Alt-Text)
+  - 2 AI Image Studio 2K renders
+  - Live AI Web Rank check (Last 3 history records)
+  - Hosted `llms.txt` endpoint & Theme JSON-LD Embed
+* **Starter** — `$19 / month` *(MOST POPULAR)*
+  - Up to 200 AI product optimizations / month + Batch mode
+  - 30 AI Image Studio 2K renders (+ optional `$19 / 100-image` packs)
+  - Live AI Rank History (25 checks) & per-engine AI Referral Traffic breakdown
+  - Visible FAQ Accordion block & 6-language support
+  - Hosted `llms.txt` + `llms-full.txt` & real-time `products/update` auto-sync
+* **Pro** — `$49 / month` *(FULL POWER)*
+  - Unlimited AI product optimizations + Auto-Pilot for new products
+  - 100 AI Image Studio 2K renders + Top-Ranking Category Visual Director
+  - Full Live AI Rank History (200 checks + Trend Chart)
+  - Competitor Gap Analysis + 1-Click Auto-Fix loop
+  - Weekly AI Visibility Email Report & priority support
 
 ---
 
-## 7. 60 秒审核演示视频录屏脚本（用 Windows 自带录屏或 OBS 录 1 分钟即可）
+## 7. 30 秒高转化 AI 宣传视频分镜脚本（适用于 App Store / YouTube Shorts / TikTok / X）
 
-1. **0:00–0:15**：打开测试店里的 **GEO Dashboard**，展示顶部的 Store GEO Score 和商品列表。
-2. **0:15–0:35**：点击右上角 **`Batch Optimize`**（或单个 **`Optimize with AI`**），等待几秒看到绿色成功提示和分数上涨，然后点击 **`Preview`** 弹窗展示生成的 AI 摘要、FAQ 和 JSON-LD 代码。
-3. **0:35–0:50**：切到左侧 **`llms.txt Setup`**，填一句品牌简介点击保存，展示实时生成的 `llms.txt` 预览。
-4. **0:50–1:00**：切到 **`Plans & Billing`** 展示 Free / Starter (\$19) / Pro (\$49) 套餐页，结束录制。
+| 时间 | 画面（直接录 Staging 真实界面） | 英文旁白 / 字幕（Hook） |
+|---|---|---|
+| **0–5s** | 打开 **AI Citation Lab**，输入 `best snowboard for beginners`，点 **Check Live Web Rank (Top 5)**，瞬间弹出真实 Perplexity Top 5 榜单与排名 | *"Are ChatGPT and Perplexity recommending your Shopify store — or your competitors?"* |
+| **5–12s** | 向下滚动展示 **🔍 与排名前三竞品的差距**，点击 **✦ Auto-Fix** 一键补齐 JSON-LD 与 FAQ | *"RankPulse checks your live AI web rank, finds exact gaps vs. the Top 3 leaders, and fixes your JSON-LD & FAQs in 1 click."* |
+| **12–22s** | 切换到 **AI Image Studio**，点击 **⚡ 1-Click Smart Optimize**，展示左侧普通原图 → 右侧 2K 头部大牌风格主图对比，点击同步到 Shopify | *"Need better product photos too? Our AI Visual Director benchmarks top brands in your niche and generates 2K studio photos in seconds."* |
+| **22–30s** | 回到首页展示 **GEO 分数大屏 + 真实 AI 引流计数器（ChatGPT / Perplexity / Claude）** + Logo 收尾 | *"Track real AI referral traffic and turn AI search into your #1 sales channel. Try RankPulse free on the Shopify App Store."* |
