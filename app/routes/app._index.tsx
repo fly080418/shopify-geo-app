@@ -120,12 +120,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const optimizedTotal = records.filter((r) => r.isOptimized).length;
   const planLimit = PLAN_LIMITS[settings.plan] ?? 5;
 
-  // 统计最近 30 天真实 AI 引擎引流访客
-  const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const trafficEvents = await prisma.aiTrafficEvent.findMany({
-    where: { shop, createdAt: { gte: since30d } },
-    select: { source: true },
-  });
+  // 统计最近 30 天真实 AI 引擎引流访客（表未迁移完时优雅降级为 0，绝不导致整页 500）
+  let trafficEvents: Array<{ source: string }> = [];
+  try {
+    const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    trafficEvents = await prisma.aiTrafficEvent.findMany({
+      where: { shop, createdAt: { gte: since30d } },
+      select: { source: true },
+    });
+  } catch (trafficErr) {
+    console.error("aiTrafficEvent query skipped:", trafficErr);
+  }
   const aiTraffic = {
     total: trafficEvents.length,
     chatgpt: trafficEvents.filter((e) => e.source === "chatgpt").length,

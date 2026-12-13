@@ -55,11 +55,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     create: { shop },
   });
   const historyLimit = RANK_HISTORY_LIMITS[settings.plan] ?? 3;
-  const rankHistory = await prisma.rankHistory.findMany({
-    where: { shop },
-    orderBy: { createdAt: "desc" },
-    take: historyLimit,
-  });
+  let rankHistory: Array<{
+    id: string;
+    keyword: string;
+    brandOrDomain: string;
+    engine: string;
+    rank: number | null;
+    topCompetitor: string;
+    createdAt: Date;
+  }> = [];
+  try {
+    rankHistory = await prisma.rankHistory.findMany({
+      where: { shop },
+      orderBy: { createdAt: "desc" },
+      take: historyLimit,
+    });
+  } catch (histErr) {
+    console.error("rankHistory query skipped:", histErr);
+  }
 
   return json({
     shop,
