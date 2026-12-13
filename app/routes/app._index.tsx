@@ -431,6 +431,16 @@ export default function GeoDashboard() {
     "best affordable snowboard for beginners"
   );
   const [uiLocale, setUiLocale] = useState<UiLocale>("en");
+  const [pendingAction, setPendingAction] = useState<{
+    intent: string;
+    productId?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (navigation.state === "idle") {
+      setPendingAction(null);
+    }
+  }, [navigation.state]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("rp_ui_locale") as UiLocale | null;
@@ -446,9 +456,13 @@ export default function GeoDashboard() {
 
   const t = UI_TRANSLATIONS[uiLocale];
 
-  const isSubmitting = navigation.state === "submitting";
-  const activeIntent = navigation.formData?.get("intent");
-  const activeProductId = navigation.formData?.get("productId");
+  const isSubmitting = navigation.state !== "idle";
+  const activeIntent =
+    (navigation.formData?.get("intent") as string) || pendingAction?.intent || "";
+  const activeProductId =
+    (navigation.formData?.get("productId") as string) ||
+    pendingAction?.productId ||
+    "";
 
   const unoptimizedCount = data.products.filter((p) => !p.isOptimized).length;
   const coveragePct =
@@ -478,6 +492,7 @@ export default function GeoDashboard() {
   }, [data.products, selectedTab, searchQuery]);
 
   const handleOptimize = (productId: string) => {
+    setPendingAction({ intent: "single", productId });
     const fd = new FormData();
     fd.append("intent", "single");
     fd.append("productId", productId);
@@ -485,12 +500,14 @@ export default function GeoDashboard() {
   };
 
   const handleBatchOptimize = () => {
+    setPendingAction({ intent: "batch" });
     const fd = new FormData();
     fd.append("intent", "batch");
     submit(fd, { method: "post" });
   };
 
   const handleFixImage = (productId: string) => {
+    setPendingAction({ intent: "fix_image", productId });
     const fd = new FormData();
     fd.append("intent", "fix_image");
     fd.append("productId", productId);

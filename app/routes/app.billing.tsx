@@ -12,7 +12,7 @@ import {
   Page,
   Text,
 } from "@shopify/polaris";
-import { authenticate, PRO_PLAN } from "../shopify.server";
+import { authenticate, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
 import prisma from "../db.server";
 
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
