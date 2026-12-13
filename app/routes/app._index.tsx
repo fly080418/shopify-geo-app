@@ -866,10 +866,8 @@ export default function GeoDashboard() {
           ...(previewItem
             ? [
                 {
-                  content: "Verify in Google Rich Results ↗",
-                  url: `https://search.google.com/test/rich-results?url=${encodeURIComponent(
-                    `https://${data.shop}/products/${previewItem.handle}`
-                  )}`,
+                  content: "Validate JSON-LD ↗",
+                  url: "https://validator.schema.org/",
                   external: true,
                 },
               ]
