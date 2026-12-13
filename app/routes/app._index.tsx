@@ -544,10 +544,68 @@ export default function GeoDashboard() {
               <span className="rp-pill rp-pill-green">{t.liveBadge}</span>
               <Link
                 to="/app/billing"
-                className="rp-pill rp-pill-blue"
-                style={{ textDecoration: "none" }}
+                style={{
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "4px 11px",
+                  borderRadius: 999,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: "0.01em",
+                  ...(data.plan === "PRO"
+                    ? {
+                        background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+                        color: "#ffffff",
+                        border: "1px solid #6366f1",
+                        boxShadow: "0 2px 8px rgba(79,70,229,0.25)",
+                      }
+                    : data.plan === "STARTER"
+                      ? {
+                          background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+                          color: "#ffffff",
+                          border: "1px solid #10b981",
+                          boxShadow: "0 2px 8px rgba(16,185,129,0.22)",
+                        }
+                      : {
+                          background: "#f1f5f9",
+                          color: "#334155",
+                          border: "1px solid #cbd5e1",
+                        }),
+                }}
               >
-                {data.plan} {t.planSuffix}
+                <span>
+                  {data.plan === "PRO" ? "👑" : data.plan === "STARTER" ? "✦" : "●"}
+                </span>
+                <span>
+                  {uiLocale === "zh" ? "当前套餐：" : "Current: "}
+                  {data.plan === "PRO"
+                    ? "Pro"
+                    : data.plan === "STARTER"
+                      ? "Starter"
+                      : "Free"}
+                </span>
+                <span
+                  style={{
+                    opacity: 0.85,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    paddingLeft: 4,
+                    borderLeft:
+                      data.plan === "FREE"
+                        ? "1px solid #cbd5e1"
+                        : "1px solid rgba(255,255,255,0.35)",
+                  }}
+                >
+                  {data.plan === "PRO"
+                    ? uiLocale === "zh"
+                      ? "管理 ↗"
+                      : "Manage ↗"
+                    : uiLocale === "zh"
+                      ? "升级 ↗"
+                      : "Upgrade ↗"}
+                </span>
               </Link>
             </div>
             <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
