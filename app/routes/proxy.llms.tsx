@@ -20,6 +20,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     });
   }
 
+  // 真实 AI 引擎引流归因上报（ChatGPT / Perplexity / Claude / Gemini）
+  if (url.searchParams.get("track") === "1") {
+    const src = String(url.searchParams.get("src") || "").toLowerCase();
+    const path = String(url.searchParams.get("path") || "/").slice(0, 200);
+    if (["chatgpt", "perplexity", "claude", "gemini"].includes(src)) {
+      await prisma.aiTrafficEvent.create({
+        data: { shop, source: src, path },
+      });
+    }
+    return new Response("ok", { status: 204 });
+  }
+
   const isFull = url.searchParams.get("full") === "1";
 
   const settings = await prisma.shopSettings.findUnique({ where: { shop } });

@@ -30,10 +30,13 @@ model Session {
 model ShopSettings {
   id                 String   @id @default(cuid())
   shop               String   @unique
-  plan               String   @default("FREE") // FREE | STARTER | PRO
-  optimizedCount     Int      @default(0)
-  imageGenCount      Int      @default(0)
-  targetLanguage     String   @default("English")
+  plan                String   @default("FREE") // FREE | STARTER | PRO
+  optimizedCount      Int      @default(0)
+  imageGenCount       Int      @default(0)
+  extraImageCredits   Int      @default(0)
+  weeklyReportEmail   String   @default("")
+  weeklyReportEnabled Boolean  @default(false)
+  targetLanguage      String   @default("English")
   brandVoice         String   @default("Professional")
   autoOptimize       Boolean  @default(false)
   brandSummary       String   @default("")
@@ -62,4 +65,27 @@ model ProductGeoRecord {
 
   @@unique([shop, productId])
   @@index([shop])
+}
+
+model RankHistory {
+  id            String   @id @default(cuid())
+  shop          String
+  keyword       String
+  brandOrDomain String
+  engine        String
+  rank          Int?
+  topCompetitor String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+model AiTrafficEvent {
+  id        String   @id @default(cuid())
+  shop      String
+  source    String   // chatgpt | perplexity | claude | gemini
+  path      String   @default("/")
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
 }

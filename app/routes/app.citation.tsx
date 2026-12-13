@@ -20,7 +20,7 @@ import {
   Text,
   TextField,
 } from "@shopify/polaris";
-import { authenticate } from "../shopify.server";
+import { authenticate, RANK_HISTORY_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
   checkLiveAiRank,
@@ -49,13 +49,36 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const optimizedCount = await prisma.productGeoRecord.count({
     where: { shop, isOptimized: true },
   });
+  const settings = await prisma.shopSettings.upsert({
+    where: { shop },
+    update: {},
+    create: { shop },
+  });
+  const historyLimit = RANK_HISTORY_LIMITS[settings.plan] ?? 3;
+  const rankHistory = await prisma.rankHistory.findMany({
+    where: { shop },
+    orderBy: { createdAt: "desc" },
+    take: historyLimit,
+  });
+
   return json({
     shop,
+    plan: settings.plan,
+    historyLimit,
     count,
     optimizedCount,
     initialQuery,
     hasOpenAi: Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
     hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY),
+    rankHistory: rankHistory.map((h) => ({
+      id: h.id,
+      keyword: h.keyword,
+      brandOrDomain: h.brandOrDomain,
+      engine: h.engine,
+      rank: h.rank,
+      topCompetitor: h.topCompetitor,
+      createdAt: h.createdAt.toISOString(),
+    })),
   });
 };
 
@@ -91,6 +114,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         brandOrDomain,
         engine,
         storeCatalogSnippet,
+      });
+      await prisma.rankHistory.create({
+        data: {
+          shop,
+          keyword: query,
+          brandOrDomain,
+          engine,
+          rank: liveRank.yourRank,
+          topCompetitor: liveRank.topResults[0]?.brand || "",
+        },
       });
       return json({ query, liveRank });
     } catch (err) {
@@ -671,6 +704,110 @@ export default function CitationLabPage() {
               </div>
             </BlockStack>
           </div>
+        )}
+        {/* 历史排名追踪与趋势图（按套餐分层） */}
+        {data.rankHistory.length > 0 && (
+          <Card>
+            <BlockStack gap="300">
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h3" variant="headingMd">
+                  {isZh
+                    ? "📈 AI 关键词排名历史追踪"
+                    : "📈 AI Keyword Rank History & Trend"}
+                </Text>
+                <Badge tone="info">
+                  {isZh
+                    ? `${data.plan} 套餐（保留最近 ${data.historyLimit} 条）`
+                    : `${data.plan} Plan (Last ${data.historyLimit} checks)`}
+                </Badge>
+              </InlineStack>
+
+              {data.rankHistory.length >= 2 && (
+                <div
+                  style={{
+                    background: "#f8fafc",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 10,
+                    padding: "12px 16px",
+                  }}
+                >
+                  <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>
+                    {isZh
+                      ? "排名趋势（越靠上排名越高 · #1 为榜首 · 底部表示暂未进前5）"
+                      : "Rank Trend (Higher = Better · #1 at top · Bottom = Outside Top 5)"}
+                  </div>
+                  <svg viewBox="0 0 420 90" style={{ width: "100%", height: 90 }}>
+                    {(() => {
+                      const pts = [...data.rankHistory].reverse().slice(-12);
+                      const coords = pts.map((p, i) => {
+                        const x =
+                          pts.length === 1
+                            ? 210
+                            : 20 + (i / (pts.length - 1)) * 380;
+                        const y = p.rank ? 12 + (p.rank - 1) * 14 : 78;
+                        return { x, y, rank: p.rank };
+                      });
+                      const poly = coords.map((c) => `${c.x},${c.y}`).join(" ");
+                      return (
+                        <>
+                          <polyline
+                            fill="none"
+                            stroke="#10b981"
+                            strokeWidth="2.5"
+                            points={poly}
+                          />
+                          {coords.map((c, idx) => (
+                            <circle
+                              key={idx}
+                              cx={c.x}
+                              cy={c.y}
+                              r="4"
+                              fill={c.rank ? "#10b981" : "#94a3b8"}
+                            />
+                          ))}
+                        </>
+                      );
+                    })()}
+                  </svg>
+                </div>
+              )}
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {data.rankHistory.slice(0, 10).map((h) => (
+                  <div
+                    key={h.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      background: "#f8fafc",
+                      fontSize: 12,
+                    }}
+                  >
+                    <div>
+                      <strong>{h.keyword}</strong>{" "}
+                      <span style={{ color: "#64748b" }}>
+                        ({h.brandOrDomain} · {h.engine})
+                      </span>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      {h.topCompetitor && (
+                        <span style={{ color: "#64748b" }}>
+                          #1: {h.topCompetitor}
+                        </span>
+                      )}
+                      <Badge tone={h.rank ? "success" : "attention"}>
+                        {h.rank ? `#${h.rank}` : isZh ? "未进前5" : "Not Top 5"}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </BlockStack>
+          </Card>
         )}
       </BlockStack>
     </Page>

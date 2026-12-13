@@ -120,8 +120,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const optimizedTotal = records.filter((r) => r.isOptimized).length;
   const planLimit = PLAN_LIMITS[settings.plan] ?? 5;
 
+  // 统计最近 30 天真实 AI 引擎引流访客
+  const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const trafficEvents = await prisma.aiTrafficEvent.findMany({
+    where: { shop, createdAt: { gte: since30d } },
+    select: { source: true },
+  });
+  const aiTraffic = {
+    total: trafficEvents.length,
+    chatgpt: trafficEvents.filter((e) => e.source === "chatgpt").length,
+    perplexity: trafficEvents.filter((e) => e.source === "perplexity").length,
+    claude: trafficEvents.filter((e) => e.source === "claude").length,
+    gemini: trafficEvents.filter((e) => e.source === "gemini").length,
+  };
+
   return json({
     shop,
+    aiTraffic,
     hasLlmsTxt: Boolean(settings.llmsTxtContent),
     plan: settings.plan,
     planLimit,
@@ -667,6 +682,45 @@ export default function GeoDashboard() {
           </Banner>
         </div>
       )}
+
+      {/* 真实 AI 引擎引流归因统计（最近 30 天，按套餐分层展示） */}
+      <div
+        className="rp-card"
+        style={{
+          marginBottom: 16,
+          padding: "12px 18px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          background: "linear-gradient(90deg, #f8fafc 0%, #f0fdf4 100%)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span className="rp-pill rp-pill-green">
+            🚀 {uiLocale === "zh" ? "AI 真实引流 (30天)" : "AI Referral Traffic (30d)"}:{" "}
+            {data.aiTraffic.total}
+          </span>
+          {data.plan !== "FREE" ? (
+            <span style={{ fontSize: 12, color: "#334155", fontWeight: 600 }}>
+              ChatGPT: {data.aiTraffic.chatgpt} · Perplexity: {data.aiTraffic.perplexity} · Claude:{" "}
+              {data.aiTraffic.claude} · Gemini: {data.aiTraffic.gemini}
+            </span>
+          ) : (
+            <span style={{ fontSize: 12, color: "#64748b" }}>
+              {uiLocale === "zh"
+                ? "升级 Starter / Pro 解锁 ChatGPT、Perplexity、Claude 分渠道引流明细"
+                : "Upgrade to Starter / Pro to unlock per-engine breakdown (ChatGPT, Perplexity, Claude)"}
+            </span>
+          )}
+        </div>
+        {data.plan === "FREE" && (
+          <Link to="/app/billing" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
+            {uiLocale === "zh" ? "解锁分渠道统计 ↗" : "Unlock Breakdown ↗"}
+          </Link>
+        )}
+      </div>
 
       {/* 4 列 Stripe 风格极简 KPI 指标卡 */}
       <div className="rp-kpi-grid">

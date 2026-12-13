@@ -127,6 +127,7 @@ export default function BillingPage() {
                 <li>✓ Full store GEO Score &amp; AI Engine audit</li>
                 <li>✓ Up to 5 AI product optimizations</li>
                 <li>✓ 2 AI Image Studio template renders</li>
+                <li>✓ Top 5 Live AI Rank check (Last 3 history)</li>
                 <li>✓ Visual Search Image Alt-Text sync</li>
                 <li>✓ Hosted llms.txt &amp; Theme JSON-LD Embed</li>
               </ul>
@@ -189,7 +190,8 @@ export default function BillingPage() {
               </div>
               <ul className="rp-check-list" style={{ color: "#e2e8f0" }}>
                 <li>✦ Up to 200 AI product optimizations / mo</li>
-                <li>✦ 30 AI Image Studio 2K template renders</li>
+                <li>✦ 30 AI Image Studio 2K renders (+ $19/100 packs)</li>
+                <li>✦ Live AI Rank History (25 checks) &amp; Traffic Breakdown</li>
                 <li>✦ Batch Optimize &amp; Visible FAQ Accordion</li>
                 <li>✦ Multi-language (EN/ZH/DE/FR/ES/JA) &amp; Voice</li>
                 <li>✦ llms.txt + llms-full.txt (with Collections)</li>
@@ -248,10 +250,10 @@ export default function BillingPage() {
               </div>
               <ul className="rp-check-list" style={{ color: "#3b0764" }}>
                 <li>★ Unlimited AI product optimizations</li>
-                <li>★ 100 AI Image Studio 2K template renders</li>
-                <li>★ AI Citation Lab &amp; Category Benchmarks</li>
-                <li>★ Auto-Fix &amp; Re-Test optimization loop</li>
-                <li>★ Auto-Pilot (auto-optimize new products)</li>
+                <li>★ 100 AI Image Studio 2K renders + Top-Ranking Director</li>
+                <li>★ Full Live AI Rank History (200 checks + Trend Chart)</li>
+                <li>★ Competitor Gap Analysis + 1-Click Auto-Fix Loop</li>
+                <li>★ Auto-Pilot + Weekly AI Visibility Email Report</li>
                 <li>★ Priority email &amp; schema support</li>
               </ul>
             </div>

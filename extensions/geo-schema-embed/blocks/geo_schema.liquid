@@ -6,6 +6,11 @@
     {{ product.metafields.geo_optimizer.schema_json_ld.value }}
   </script>
 {% endif %}
+{% if block.settings.enabled %}
+  <script>
+    (function(){try{var r=(document.referrer||"").toLowerCase(),s="";if(r.indexOf("chatgpt.com")>-1||r.indexOf("openai.com")>-1)s="chatgpt";else if(r.indexOf("perplexity.ai")>-1)s="perplexity";else if(r.indexOf("claude.ai")>-1)s="claude";else if(r.indexOf("gemini.google.com")>-1)s="gemini";if(s){fetch("/apps/geo?track=1&src="+s+"&path="+encodeURIComponent(location.pathname),{keepalive:true});}}catch(e){}})();
+  </script>
+{% endif %}
 
 {% schema %}
 {

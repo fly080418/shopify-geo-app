@@ -78,3 +78,14 @@ export const IMAGE_GEN_LIMITS: Record<string, number> = {
   STARTER: 30,
   PRO: 100,
 };
+
+// 关键词历史排名追踪可见条数限制（按套餐分层）
+export const RANK_HISTORY_LIMITS: Record<string, number> = {
+  FREE: 3,
+  STARTER: 25,
+  PRO: 200,
+};
+
+// 加购图片包（一次性购买，永不过期）
+export const IMAGE_PACK_CREDITS = 100;
+export const IMAGE_PACK_PRICE_USD = 19.0;

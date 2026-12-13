@@ -16,7 +16,12 @@ import {
 } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { Banner, Page } from "@shopify/polaris";
-import { authenticate, IMAGE_GEN_LIMITS } from "../shopify.server";
+import {
+  authenticate,
+  IMAGE_GEN_LIMITS,
+  IMAGE_PACK_CREDITS,
+  IMAGE_PACK_PRICE_USD,
+} from "../shopify.server";
 import prisma from "../db.server";
 import {
   addProductMediaFromUrl,
@@ -32,12 +37,25 @@ import {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
-  const settings = await prisma.shopSettings.upsert({
+  const url = new URL(request.url);
+  let settings = await prisma.shopSettings.upsert({
     where: { shop },
     update: {},
     create: { shop },
   });
-  const imageGenLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 2;
+
+  // 处理加购图片包支付成功回调
+  let packPurchasedNotice = "";
+  if (url.searchParams.get("pack_purchased") === "1" && url.searchParams.get("charge_id")) {
+    settings = await prisma.shopSettings.update({
+      where: { shop },
+      data: { extraImageCredits: { increment: IMAGE_PACK_CREDITS } },
+    });
+    packPurchasedNotice = `Added +${IMAGE_PACK_CREDITS} AI Image Studio credits (never expire)!`;
+  }
+
+  const baseLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 2;
+  const imageGenLimit = baseLimit + settings.extraImageCredits;
   const products = await fetchShopifyProducts(admin, 50);
 
   return json({
@@ -45,6 +63,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     plan: settings.plan,
     imageGenCount: settings.imageGenCount,
     imageGenLimit,
+    extraImageCredits: settings.extraImageCredits,
+    packPurchasedNotice,
     hasApiKey: Boolean(process.env.ARK_API_KEY),
     products: products.map((p) => ({
       id: p.id,
@@ -72,6 +92,47 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "generate");
   const productId = String(formData.get("productId") || "");
+
+  if (intent === "buy_image_pack") {
+    const appUrl =
+      process.env.SHOPIFY_APP_URL ||
+      new URL(request.url).origin;
+    const res = await admin.graphql(
+      `#graphql
+        mutation BuyImageCreditPack($name: String!, $price: MoneyInput!, $returnUrl: URL!, $test: Boolean) {
+          appPurchaseOneTimeCreate(name: $name, price: $price, returnUrl: $returnUrl, test: $test) {
+            confirmationUrl
+            userErrors { field message }
+          }
+        }
+      `,
+      {
+        variables: {
+          name: `RankPulse AI Image Pack (+${IMAGE_PACK_CREDITS} 2K Renders)`,
+          price: { amount: IMAGE_PACK_PRICE_USD, currencyCode: "USD" },
+          returnUrl: `${appUrl}/app/studio?pack_purchased=1`,
+          test: process.env.NODE_ENV !== "production" || shop.includes("test"),
+        },
+      }
+    );
+    const jsonRes = (await res.json()) as {
+      data?: {
+        appPurchaseOneTimeCreate?: {
+          confirmationUrl?: string;
+          userErrors?: Array<{ message: string }>;
+        };
+      };
+    };
+    const errs = jsonRes.data?.appPurchaseOneTimeCreate?.userErrors || [];
+    const confirmationUrl = jsonRes.data?.appPurchaseOneTimeCreate?.confirmationUrl;
+    if (errs.length > 0 || !confirmationUrl) {
+      return json(
+        { ok: false, error: errs[0]?.message || "Unable to create one-time image pack checkout." },
+        { status: 400 }
+      );
+    }
+    return json({ ok: true, confirmationUrl });
+  }
 
   if (intent === "analyze_category") {
     const allProducts = await fetchShopifyProducts(admin, 50);
@@ -130,7 +191,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     update: {},
     create: { shop },
   });
-  const imageGenLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 2;
+  const imageGenLimit =
+    (IMAGE_GEN_LIMITS[settings.plan] ?? 2) + settings.extraImageCredits;
   if (settings.imageGenCount >= imageGenLimit) {
     return json(
       {
@@ -194,6 +256,7 @@ export default function AiImageStudioPage() {
         synced?: boolean;
         productId?: string;
         generatedUrl?: string;
+        confirmationUrl?: string;
         visualPlan?: CategoryVisualPlan;
         size?: string;
         message?: string;
@@ -219,6 +282,9 @@ export default function AiImageStudioPage() {
   const [isZh, setIsZh] = useState(false);
 
   useEffect(() => {
+    if (actionData?.confirmationUrl) {
+      window.open(actionData.confirmationUrl, "_top");
+    }
     if (actionData?.visualPlan && actionData?.productId) {
       setCachedPlan({
         productId: actionData.productId,
@@ -318,10 +384,30 @@ export default function AiImageStudioPage() {
                 : `${data.plan} Plan (${remainingCredits} remaining · Free: 2 / Starter: 30 / Pro: 100)`}
             </span>
           </div>
-          <Link to="/app/billing" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
-            {isZh ? "升级获取更多额度 ↗" : "Upgrade for More Credits ↗"}
-          </Link>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="rp-btn-primary rp-btn-sm"
+              disabled={isBusy}
+              onClick={() => {
+                const fd = new FormData();
+                fd.append("intent", "buy_image_pack");
+                submit(fd, { method: "post" });
+              }}
+            >
+              {isZh ? "+ 加购 100 张图片包 ($19)" : "+ Buy 100-Image Pack ($19)"}
+            </button>
+            <Link to="/app/billing" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
+              {isZh ? "升级套餐 ↗" : "Upgrade Plan ↗"}
+            </Link>
+          </div>
         </div>
+
+        {data.packPurchasedNotice && (
+          <Banner tone="success" title={isZh ? "图片包已到账" : "Image Pack Credited"}>
+            <p>{data.packPurchasedNotice}</p>
+          </Banner>
+        )}
         {!data.hasApiKey && (
           <Banner
             tone="warning"
