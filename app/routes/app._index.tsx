@@ -482,266 +482,231 @@ export default function GeoDashboard() {
           </Banner>
         )}
 
-        {/* 酷炫深邃极光科技感 Hero Banner */}
-        <div
-          style={{
-            position: "relative",
-            overflow: "hidden",
-            borderRadius: "16px",
-            padding: "28px 32px",
-            color: "#ffffff",
-            background:
-              "radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.38) 0%, transparent 45%), radial-gradient(circle at 15% 80%, rgba(59, 130, 246, 0.35) 0%, transparent 50%), linear-gradient(135deg, #0b1120 0%, #111c3a 55%, #0d2b2a 100%)",
-            boxShadow: "0 12px 32px rgba(15, 23, 42, 0.22)",
-            border: "1px solid rgba(255, 255, 255, 0.1)",
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundImage:
-                "linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)",
-              backgroundSize: "28px 28px",
-              pointerEvents: "none",
-            }}
-          />
-          <div
-            style={{
-              position: "relative",
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "24px",
-            }}
-          >
-            <div style={{ maxWidth: "560px" }}>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "4px 12px",
-                  borderRadius: "999px",
-                  background: "rgba(16, 185, 129, 0.18)",
-                  border: "1px solid rgba(52, 211, 153, 0.4)",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  color: "#6ee7b7",
-                  marginBottom: "12px",
-                }}
-              >
-                <span>✦ AI Search Visibility Engine</span>
-              </div>
-              <div
-                style={{
-                  fontSize: "26px",
-                  fontWeight: 800,
-                  lineHeight: 1.2,
-                  letterSpacing: "-0.025em",
-                  marginBottom: "10px",
-                }}
-              >
-                Turn Your Store Into an AI-Recommended Brand
-              </div>
-              <div
-                style={{
-                  fontSize: "13px",
-                  color: "rgba(226, 232, 240, 0.82)",
-                  lineHeight: 1.55,
-                  marginBottom: "16px",
-                }}
-              >
-                Auto-generate factual product summaries, FAQs, Schema.org
-                JSON-LD, and hosted llms.txt so AI shopping assistants cite and
-                recommend your products first.
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                <span className="rp-engine-pill">
-                  <span className="rp-engine-dot" /> ChatGPT Search
-                </span>
-                <span className="rp-engine-pill">
-                  <span className="rp-engine-dot" /> Perplexity
-                </span>
-                <span className="rp-engine-pill">
-                  <span className="rp-engine-dot" /> Claude
-                </span>
-                <span className="rp-engine-pill">
-                  <span className="rp-engine-dot" /> Google AI Overview
-                </span>
-              </div>
-            </div>
-
-            {/* SVG 发光环形 GEO Score 仪表盘 */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "18px",
-                background: "rgba(255, 255, 255, 0.07)",
-                backdropFilter: "blur(12px)",
-                border: "1px solid rgba(255, 255, 255, 0.14)",
-                borderRadius: "16px",
-                padding: "16px 22px",
-              }}
-            >
-              <div style={{ position: "relative", width: 84, height: 84 }}>
-                <svg width="84" height="84" viewBox="0 0 84 84">
-                  <circle
-                    cx="42"
-                    cy="42"
-                    r="35"
-                    fill="none"
-                    stroke="rgba(255,255,255,0.12)"
-                    strokeWidth="7"
-                  />
-                  <circle
-                    cx="42"
-                    cy="42"
-                    r="35"
-                    fill="none"
-                    stroke={data.avgScore >= 75 ? "#34d399" : "#fbbf24"}
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                    strokeDasharray={`${Math.round((data.avgScore / 100) * 220)} 220`}
-                    transform="rotate(-90 42 42)"
-                    style={{
-                      filter:
-                        data.avgScore >= 75
-                          ? "drop-shadow(0 0 6px rgba(52,211,153,0.7))"
-                          : "drop-shadow(0 0 6px rgba(251,191,36,0.7))",
-                    }}
-                  />
-                </svg>
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <span style={{ fontSize: "22px", fontWeight: 800, lineHeight: 1 }}>
-                    {data.avgScore}
-                  </span>
-                  <span style={{ fontSize: "10px", color: "rgba(203,213,225,0.75)" }}>
-                    GEO
-                  </span>
-                </div>
-              </div>
-              <div style={{ fontSize: "12px", color: "#e2e8f0", lineHeight: 1.8 }}>
-                <div style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                  Catalog Readiness
-                </div>
-                <div>
-                  ✓ <strong>{data.optimizedTotal}</strong> / {data.totalProducts} AI-Ready
-                </div>
-                <div>
-                  ✦ Plan: <strong>{data.plan}</strong> ({data.optimizedCount}/
-                  {data.planLimit > 10000 ? "∞" : data.planLimit})
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 3 KPI 高级卡片 */}
-        <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
-          <div className="rp-kpi-card">
-            <BlockStack gap="200">
+        {/* C 风格：Semrush / Ahrefs 专业 SEO 数据可视化双栏看板 */}
+        <InlineGrid columns={{ xs: 1, md: 2 }} gap="400">
+          {/* 左卡：GEO 健康度环形仪表盘 + 4 维度诊断条 */}
+          <div className="rp-kpi-card" style={{ padding: "24px" }}>
+            <BlockStack gap="400">
               <InlineStack align="space-between" blockAlign="center">
-                <InlineStack gap="200" blockAlign="center">
-                  <span
-                    className="rp-kpi-icon"
-                    style={{ background: "#ecfdf5", color: "#059669" }}
-                  >
-                    ✦
-                  </span>
-                  <Text as="h2" variant="headingSm" tone="subdued">
-                    Store GEO Score
+                <BlockStack gap="050">
+                  <Text as="h2" variant="headingMd">
+                    GEO Site Health Overview
                   </Text>
-                </InlineStack>
+                  <Text as="p" variant="bodySm" tone="subdued">
+                    Real-time AI search readiness across {data.totalProducts} products
+                  </Text>
+                </BlockStack>
                 <Badge tone={scoreTone}>{scoreLabel}</Badge>
               </InlineStack>
-              <Text as="p" variant="heading2xl">
-                {data.avgScore}
-                <Text as="span" variant="bodyMd" tone="subdued">
-                  {" "}
-                  / 100
-                </Text>
-              </Text>
-              <ProgressBar
-                progress={data.avgScore}
-                size="small"
-                tone={data.avgScore >= 75 ? "success" : "highlight"}
-              />
+
+              <InlineStack gap="600" blockAlign="center" wrap>
+                {/* 专业大号环形健康度图 */}
+                <div style={{ position: "relative", width: 120, height: 120, flexShrink: 0 }}>
+                  <svg width="120" height="120" viewBox="0 0 120 120">
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      fill="none"
+                      stroke="#f1f5f9"
+                      strokeWidth="12"
+                    />
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      fill="none"
+                      stroke={
+                        data.avgScore >= 80
+                          ? "#10b981"
+                          : data.avgScore >= 55
+                            ? "#f59e0b"
+                            : "#ef4444"
+                      }
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      strokeDasharray={`${Math.round((data.avgScore / 100) * 314)} 314`}
+                      transform="rotate(-90 60 60)"
+                    />
+                  </svg>
+                  <div
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <span style={{ fontSize: "30px", fontWeight: 800, color: "#0f172a", lineHeight: 1 }}>
+                      {data.avgScore}%
+                    </span>
+                    <span style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>
+                      GEO Score
+                    </span>
+                  </div>
+                </div>
+
+                {/* 右侧核心指标明细 */}
+                <div style={{ flex: 1, minWidth: "180px" }}>
+                  <BlockStack gap="300">
+                    <div>
+                      <InlineStack align="space-between">
+                        <Text as="span" variant="bodySm" fontWeight="medium">
+                          JSON-LD Schema Coverage
+                        </Text>
+                        <Text as="span" variant="bodySm" fontWeight="bold">
+                          {data.totalProducts > 0
+                            ? Math.round((data.optimizedTotal / data.totalProducts) * 100)
+                            : 0}
+                          %
+                        </Text>
+                      </InlineStack>
+                      <div style={{ height: 7, background: "#f1f5f9", borderRadius: 99, marginTop: 5, overflow: "hidden" }}>
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${data.totalProducts > 0 ? Math.round((data.optimizedTotal / data.totalProducts) * 100) : 0}%`,
+                            background: "#10b981",
+                            borderRadius: 99,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <InlineStack align="space-between">
+                        <Text as="span" variant="bodySm" fontWeight="medium">
+                          llms.txt Directory Status
+                        </Text>
+                        <Text as="span" variant="bodySm" fontWeight="bold" tone={data.hasLlmsTxt ? "success" : "caution"}>
+                          {data.hasLlmsTxt ? "Published" : "Not Published"}
+                        </Text>
+                      </InlineStack>
+                      <div style={{ height: 7, background: "#f1f5f9", borderRadius: 99, marginTop: 5, overflow: "hidden" }}>
+                        <div
+                          style={{
+                            height: "100%",
+                            width: data.hasLlmsTxt ? "100%" : "15%",
+                            background: data.hasLlmsTxt ? "#3b82f6" : "#f59e0b",
+                            borderRadius: 99,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <InlineStack align="space-between">
+                        <Text as="span" variant="bodySm" fontWeight="medium">
+                          Plan Quota ({data.plan})
+                        </Text>
+                        <Text as="span" variant="bodySm" fontWeight="bold">
+                          {data.optimizedCount} / {data.planLimit > 10000 ? "∞" : data.planLimit}
+                        </Text>
+                      </InlineStack>
+                      <div style={{ height: 7, background: "#f1f5f9", borderRadius: 99, marginTop: 5, overflow: "hidden" }}>
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${Math.min(100, Math.round((data.optimizedCount / Math.max(1, data.planLimit > 10000 ? 100 : data.planLimit)) * 100))}%`,
+                            background: "#6366f1",
+                            borderRadius: 99,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </BlockStack>
+                </div>
+              </InlineStack>
             </BlockStack>
           </div>
 
-          <div className="rp-kpi-card">
-            <BlockStack gap="200">
-              <InlineStack align="space-between" blockAlign="center">
-                <InlineStack gap="200" blockAlign="center">
-                  <span
-                    className="rp-kpi-icon"
-                    style={{ background: "#eff6ff", color: "#2563eb" }}
-                  >
-                    {"{}"}
-                  </span>
-                  <Text as="h2" variant="headingSm" tone="subdued">
-                    AI-Ready Products
-                  </Text>
-                </InlineStack>
-                <Badge tone="info">JSON-LD</Badge>
-              </InlineStack>
-              <Text as="p" variant="heading2xl">
-                {data.optimizedTotal}
-                <Text as="span" variant="bodyMd" tone="subdued">
-                  {" "}
-                  / {data.totalProducts}
-                </Text>
-              </Text>
-              <Text as="p" variant="bodySm" tone="subdued">
-                Product + FAQPage schema active
-              </Text>
-            </BlockStack>
-          </div>
+          {/* 右卡：全店商品分数分布柱状图 */}
+          {(() => {
+            const highCount = data.products.filter((p) => p.geoScore >= 80).length;
+            const midCount = data.products.filter((p) => p.geoScore >= 50 && p.geoScore < 80).length;
+            const lowCount = data.products.filter((p) => p.geoScore < 50).length;
+            const maxBar = Math.max(1, highCount, midCount, lowCount);
+            const bars = [
+              { label: "AI-Ready (80-100)", count: highCount, color: "#10b981", bg: "#ecfdf5" },
+              { label: "Needs Work (50-79)", count: midCount, color: "#f59e0b", bg: "#fffbeb" },
+              { label: "Critical (0-49)", count: lowCount, color: "#ef4444", bg: "#fef2f2" },
+            ];
+            return (
+              <div className="rp-kpi-card" style={{ padding: "24px" }}>
+                <BlockStack gap="400">
+                  <InlineStack align="space-between" blockAlign="center">
+                    <BlockStack gap="050">
+                      <Text as="h2" variant="headingMd">
+                        Product Score Distribution
+                      </Text>
+                      <Text as="p" variant="bodySm" tone="subdued">
+                        Breakdown of catalog readiness for ChatGPT &amp; Perplexity
+                      </Text>
+                    </BlockStack>
+                    <Link to="/app/billing">
+                      <Text as="span" variant="bodySm" fontWeight="semibold">
+                        Upgrade Plan →
+                      </Text>
+                    </Link>
+                  </InlineStack>
 
-          <div className="rp-kpi-card">
-            <BlockStack gap="200">
-              <InlineStack align="space-between" blockAlign="center">
-                <InlineStack gap="200" blockAlign="center">
-                  <span
-                    className="rp-kpi-icon"
-                    style={{ background: "#f5f3ff", color: "#7c3aed" }}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(3, 1fr)",
+                      gap: "16px",
+                      alignItems: "end",
+                      height: "130px",
+                      paddingTop: "10px",
+                    }}
                   >
-                    ⚡
-                  </span>
-                  <Text as="h2" variant="headingSm" tone="subdued">
-                    Plan Quota ({data.plan})
-                  </Text>
-                </InlineStack>
-                <Link to="/app/billing">
-                  <Text as="span" variant="bodySm" fontWeight="semibold">
-                    Upgrade →
-                  </Text>
-                </Link>
-              </InlineStack>
-              <Text as="p" variant="heading2xl">
-                {data.optimizedCount}
-                <Text as="span" variant="bodyMd" tone="subdued">
-                  {" "}
-                  / {data.planLimit > 10000 ? "∞" : data.planLimit}
-                </Text>
-              </Text>
-              <Text as="p" variant="bodySm" tone="subdued">
-                Monthly AI optimizations used
-              </Text>
-            </BlockStack>
-          </div>
+                    {bars.map((bar) => {
+                      const pct = Math.max(14, Math.round((bar.count / maxBar) * 100));
+                      return (
+                        <div
+                          key={bar.label}
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            height: "100%",
+                            justifyContent: "flex-end",
+                            gap: "6px",
+                          }}
+                        >
+                          <span style={{ fontSize: "15px", fontWeight: 800, color: "#0f172a" }}>
+                            {bar.count}
+                          </span>
+                          <div
+                            style={{
+                              width: "100%",
+                              maxWidth: "56px",
+                              height: `${pct}%`,
+                              background: bar.color,
+                              borderRadius: "8px 8px 4px 4px",
+                              transition: "height 0.3s ease",
+                            }}
+                          />
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              color: "#475569",
+                              textAlign: "center",
+                              fontWeight: 500,
+                            }}
+                          >
+                            {bar.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </BlockStack>
+              </div>
+            );
+          })()}
         </InlineGrid>
 
         {/* 快速上手引导条 */}

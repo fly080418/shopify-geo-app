@@ -27,26 +27,74 @@ import prisma from "../db.server";
 
 const isTestBilling = () => process.env.SHOPIFY_BILLING_TEST !== "false";
 
+const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
+  query GetActiveSubscriptions {
+    currentAppInstallation {
+      activeSubscriptions {
+        id
+        name
+        status
+        test
+      }
+    }
+  }
+`;
+
+const CREATE_SUBSCRIPTION_MUTATION = `#graphql
+  mutation CreateAppSubscription(
+    $name: String!
+    $returnUrl: URL!
+    $test: Boolean!
+    $amount: Decimal!
+  ) {
+    appSubscriptionCreate(
+      name: $name
+      returnUrl: $returnUrl
+      test: $test
+      lineItems: [
+        {
+          plan: {
+            appRecurringPricingDetails: {
+              price: { amount: $amount, currencyCode: USD }
+              interval: EVERY_30_DAYS
+            }
+          }
+        }
+      ]
+    ) {
+      confirmationUrl
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { billing, session } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
 
   let activePlan = "FREE";
   let billingError = "";
 
   try {
-    const { hasActivePayment, appSubscriptions } = await billing.check({
-      plans: [STARTER_PLAN, PRO_PLAN],
-      isTest: isTestBilling(),
-    });
-
-    if (hasActivePayment && appSubscriptions.length > 0) {
-      const name = appSubscriptions[0].name;
-      activePlan = name === PRO_PLAN ? "PRO" : "STARTER";
+    const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
+    const data = (await res.json()) as {
+      data?: {
+        currentAppInstallation?: {
+          activeSubscriptions?: Array<{ name: string; status: string }>;
+        };
+      };
+    };
+    const subs = data.data?.currentAppInstallation?.activeSubscriptions || [];
+    const active = subs.find((s) => s.status === "ACTIVE");
+    if (active) {
+      activePlan = active.name === PRO_PLAN ? "PRO" : "STARTER";
     }
   } catch (err) {
     if (err instanceof Response) throw err;
-    console.error("billing.check error:", err);
+    console.error("GetActiveSubscriptions error:", err);
     billingError = err instanceof Error ? err.message : String(err);
   }
 
@@ -60,39 +108,74 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { billing, session } = await authenticate.admin(request);
+  const { admin, session, redirect } = await authenticate.admin(request);
   const formData = await request.formData();
   const selected = String(formData.get("plan") || "");
+
+  const planConfig =
+    selected === "PRO"
+      ? { name: PRO_PLAN, amount: 49.0 }
+      : selected === "STARTER"
+        ? { name: STARTER_PLAN, amount: 19.0 }
+        : null;
+
+  if (!planConfig) {
+    return json({ error: "Invalid plan selected" }, { status: 400 });
+  }
 
   const shopHandle = session.shop.replace(".myshopify.com", "");
   const returnUrl = `https://admin.shopify.com/store/${shopHandle}/apps/ai-search-optimizer-geo/app/billing`;
 
   try {
-    if (selected === "STARTER") {
-      return await billing.request({
-        plan: STARTER_PLAN,
-        isTest: isTestBilling(),
+    const res = await admin.graphql(CREATE_SUBSCRIPTION_MUTATION, {
+      variables: {
+        name: planConfig.name,
         returnUrl,
-      });
+        test: isTestBilling(),
+        amount: planConfig.amount,
+      },
+    });
+
+    const result = (await res.json()) as {
+      data?: {
+        appSubscriptionCreate?: {
+          confirmationUrl?: string | null;
+          userErrors?: Array<{ field?: string[]; message: string }>;
+        };
+      };
+      errors?: Array<{ message: string }>;
+    };
+
+    const topErrors = result.errors?.map((e) => e.message).join("; ");
+    if (topErrors) {
+      return json({ error: topErrors }, { status: 400 });
     }
 
-    if (selected === "PRO") {
-      return await billing.request({
-        plan: PRO_PLAN,
-        isTest: isTestBilling(),
-        returnUrl,
-      });
+    const userErrors = result.data?.appSubscriptionCreate?.userErrors || [];
+    if (userErrors.length > 0) {
+      return json(
+        { error: userErrors.map((e) => e.message).join("; ") },
+        { status: 400 }
+      );
     }
+
+    const confirmationUrl = result.data?.appSubscriptionCreate?.confirmationUrl;
+    if (!confirmationUrl) {
+      return json(
+        { error: "Shopify did not return a confirmationUrl." },
+        { status: 400 }
+      );
+    }
+
+    return redirect(confirmationUrl, { target: "_top" });
   } catch (err) {
     if (err instanceof Response) throw err;
-    console.error("billing.request error:", err);
+    console.error("CreateAppSubscription error:", err);
     return json(
       { error: err instanceof Error ? err.message : String(err) },
       { status: 400 }
     );
   }
-
-  return json({ ok: true });
 };
 
 export default function BillingPage() {
@@ -130,7 +213,6 @@ export default function BillingPage() {
         )}
 
         <InlineGrid columns={{ xs: 1, md: 3 }} gap="500">
-          {/* Free */}
           <div className="rp-plan-card">
             <div>
               <InlineStack align="space-between" blockAlign="center">
@@ -158,7 +240,6 @@ export default function BillingPage() {
             </Button>
           </div>
 
-          {/* Starter (Most Popular 高亮) */}
           <div className="rp-plan-card rp-plan-featured">
             <div>
               <InlineStack align="space-between" blockAlign="center">
@@ -211,7 +292,6 @@ export default function BillingPage() {
             </Button>
           </div>
 
-          {/* Pro */}
           <div className="rp-plan-card">
             <div>
               <InlineStack align="space-between" blockAlign="center">
