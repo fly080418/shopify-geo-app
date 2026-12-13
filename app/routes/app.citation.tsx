@@ -75,7 +75,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     const brandOrDomain = String(formData.get("brandOrDomain") || shop).trim();
     try {
-      const liveRank = await checkLiveAiRank({ query, brandOrDomain, engine });
+      const storeProducts = await prisma.productGeoRecord.findMany({
+        where: { shop },
+        orderBy: { geoScore: "desc" },
+        take: 8,
+      });
+      const storeCatalogSnippet = storeProducts
+        .map(
+          (p) =>
+            `- ${p.title} (GEO: ${p.geoScore}/100): ${p.aiSummary || "No summary yet"}`
+        )
+        .join("\n");
+      const liveRank = await checkLiveAiRank({
+        query,
+        brandOrDomain,
+        engine,
+        storeCatalogSnippet,
+      });
       return json({ query, liveRank });
     } catch (err) {
       return json(
@@ -242,6 +258,20 @@ export default function CitationLabPage() {
     actionData && "result" in actionData ? actionData.result : null;
   const liveRank: LiveAiRankResult | null =
     actionData && "liveRank" in actionData ? actionData.liveRank : null;
+
+  const handleApplyFixFromRank = () => {
+    if (!liveRank) return;
+    const fd = new FormData();
+    fd.append("intent", "apply_fix");
+    fd.append("query", liveRank.query);
+    fd.append("engine", engine);
+    fd.append("productTitle", "");
+    fd.append(
+      "missingSignals",
+      [...liveRank.competitorGaps, ...liveRank.optimizationSteps].join("; ")
+    );
+    submit(fd, { method: "post" });
+  };
 
   const handleApplyFix = () => {
     if (!sim) return;
@@ -452,6 +482,61 @@ export default function CitationLabPage() {
                   );
                 })}
               </div>
+
+              {(liveRank.competitorGaps.length > 0 ||
+                liveRank.optimizationSteps.length > 0) && (
+                <div
+                  style={{
+                    marginTop: 6,
+                    padding: 16,
+                    borderRadius: 12,
+                    background: "linear-gradient(135deg, #fffbeb 0%, #f0fdf4 100%)",
+                    border: "1px solid #fde68a",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 12,
+                  }}
+                >
+                  {liveRank.competitorGaps.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e", marginBottom: 6 }}>
+                        {isZh ? "🔍 与排名前三竞品的差距在哪" : "🔍 Key Gaps vs. Top 3 Ranked Competitors"}
+                      </div>
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155", display: "flex", flexDirection: "column", gap: 4 }}>
+                        {liveRank.competitorGaps.map((g, i) => (
+                          <li key={i}>{g}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {liveRank.optimizationSteps.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#065f46", marginBottom: 6 }}>
+                        {isZh ? "🛠 具体怎么优化（可执行动作）" : "🛠 Actionable Optimization Plan"}
+                      </div>
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155", display: "flex", flexDirection: "column", gap: 4 }}>
+                        {liveRank.optimizationSteps.map((s, i) => (
+                          <li key={i}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div>
+                    <Button
+                      variant="primary"
+                      loading={isSubmitting && activeIntent === "apply_fix"}
+                      disabled={isSubmitting}
+                      onClick={handleApplyFixFromRank}
+                    >
+                      {isZh
+                        ? "✦ 一键按 Top 3 竞品差距自动优化我的商品 (Auto-Fix)"
+                        : "✦ Auto-Fix My Store Based on Top 3 Competitor Gaps"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </BlockStack>
           </Card>
         )}

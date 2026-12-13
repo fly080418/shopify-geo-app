@@ -395,16 +395,20 @@ export interface LiveAiRankResult {
   isLiveWebSearch: boolean;
   summary: string;
   topResults: LiveRankItem[];
+  competitorGaps: string[];
+  optimizationSteps: string[];
 }
 
 /**
  * 真实全网 AI 排名盲测（Live AI Rank Tracker）
- * 不传入任何店铺内部数据，直接调用联网版 Perplexity Sonar 或 ChatGPT Search 查询真实 Top 5 推荐榜单
+ * 不传入任何店铺内部数据，直接调用联网版 Perplexity Sonar 或 ChatGPT Search 查询真实 Top 5 推荐榜单，
+ * 并结合商家当前店铺目录拆解与 Top 3 竞品的差距及可执行优化方案
  */
 export async function checkLiveAiRank(params: {
   query: string;
   brandOrDomain: string;
   engine?: CitationEngine;
+  storeCatalogSnippet?: string;
 }): Promise<LiveAiRankResult> {
   const engine: CitationEngine = params.engine || "perplexity";
   const openrouterKey = process.env.OPENROUTER_API_KEY;
@@ -453,8 +457,12 @@ export async function checkLiveAiRank(params: {
     );
   }
 
+  const storeContext = params.storeCatalogSnippet
+    ? `\nAfter determining the unbiased live web Top 5 above, compare them against the merchant's current store catalog below to identify concrete gaps:\n${params.storeCatalogSnippet}\n`
+    : "";
+
   const prompt = `A real shopper is searching for: "${params.query}".
-Search the live web and list the top 5 most recommended brands/products you would recommend right now.
+Search the live web and list the top 5 most recommended brands/products you would recommend right now (completely unbiased by the merchant's store).${storeContext}
 Return ONLY valid JSON (no markdown fences) with this exact structure:
 {
   "summary": "1-2 sentence overview of what buyers should look for",
@@ -466,6 +474,12 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
       "domain": "brand-website.com",
       "reason": "1 concise sentence explaining why AI recommends it"
     }
+  ],
+  "competitorGaps": [
+    "3 concrete differences between the Top 3 ranked leaders and this merchant's store (specific specs, attributes, pricing tiers, or schema signals the leaders have that the store lacks)"
+  ],
+  "optimizationSteps": [
+    "3 actionable steps the merchant should take on their Shopify product pages, FAQs, and JSON-LD to close the gap with the Top 3"
   ]
 }`;
 
@@ -505,6 +519,8 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
   const parsed = JSON.parse(raw) as {
     summary?: string;
     topResults?: Array<Partial<LiveRankItem>>;
+    competitorGaps?: string[];
+    optimizationSteps?: string[];
   };
 
   const topResults: LiveRankItem[] = (parsed.topResults || [])
@@ -542,5 +558,11 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     isLiveWebSearch,
     summary: String(parsed.summary || ""),
     topResults,
+    competitorGaps: Array.isArray(parsed.competitorGaps)
+      ? parsed.competitorGaps.map(String)
+      : [],
+    optimizationSteps: Array.isArray(parsed.optimizationSteps)
+      ? parsed.optimizationSteps.map(String)
+      : [],
   };
 }
