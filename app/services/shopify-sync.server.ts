@@ -193,10 +193,14 @@ export async function fetchShopifyCollections(
   }
 }
 
-const UPDATE_PRODUCT_MEDIA_ALT_MUTATION = `#graphql
-  mutation UpdateProductImageAlt($productId: ID!, $media: [UpdateMediaInput!]!) {
-    productUpdateMedia(productId: $productId, media: $media) {
-      mediaUserErrors {
+const FILE_UPDATE_ALT_MUTATION = `#graphql
+  mutation UpdateMediaImageAlt($files: [FileUpdateInput!]!) {
+    fileUpdate(files: $files) {
+      files {
+        id
+        alt
+      }
+      userErrors {
         field
         message
       }
@@ -205,32 +209,31 @@ const UPDATE_PRODUCT_MEDIA_ALT_MUTATION = `#graphql
 `;
 
 /**
- * 将 AI 生成的视觉检索优化 Alt-Text 自动写回商品主图
+ * 将 AI 生成的视觉检索优化 Alt-Text 自动写回商品主图（使用最新官方 fileUpdate API）
  */
 export async function updateProductImageAltText(
   admin: AdminGraphqlClient,
-  productId: string,
+  _productId: string,
   mediaId: string | undefined,
   altText: string
 ): Promise<void> {
   if (!mediaId || !altText.trim()) return;
   try {
-    const res = await admin.graphql(UPDATE_PRODUCT_MEDIA_ALT_MUTATION, {
+    const res = await admin.graphql(FILE_UPDATE_ALT_MUTATION, {
       variables: {
-        productId,
-        media: [{ id: mediaId, alt: altText.trim().slice(0, 125) }],
+        files: [{ id: mediaId, alt: altText.trim().slice(0, 125) }],
       },
     });
     const json = (await res.json()) as {
       data?: {
-        productUpdateMedia?: {
-          mediaUserErrors?: Array<{ message: string }>;
+        fileUpdate?: {
+          userErrors?: Array<{ message: string }>;
         };
       };
     };
-    const errs = json.data?.productUpdateMedia?.mediaUserErrors || [];
+    const errs = json.data?.fileUpdate?.userErrors || [];
     if (errs.length > 0) {
-      console.error("productUpdateMedia userErrors:", errs);
+      console.error("fileUpdate userErrors:", errs);
     }
   } catch (err) {
     console.error("updateProductImageAltText skipped:", err);

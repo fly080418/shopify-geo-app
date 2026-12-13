@@ -134,6 +134,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     totalProducts: records.length,
     products: records.map((r) => {
       const liveProd = shopifyProducts.find((sp) => sp.id === r.productId);
+      let fallbackAlt = "";
+      if (!liveProd?.imageAltText && r.schemaJsonLd) {
+        try {
+          const parsed = JSON.parse(r.schemaJsonLd) as {
+            "@graph"?: Array<{ image?: Array<{ caption?: string }> }>;
+          };
+          fallbackAlt = parsed["@graph"]?.[0]?.image?.[0]?.caption || "";
+        } catch {
+          fallbackAlt = "";
+        }
+      }
       return {
         id: r.productId,
         title: r.title,
@@ -142,7 +153,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         issues: JSON.parse(r.issuesJson) as string[],
         isOptimized: r.isOptimized,
         aiSummary: r.aiSummary,
-        imageAltText: liveProd?.imageAltText || "",
+        imageAltText: liveProd?.imageAltText || fallbackAlt,
         faqs: JSON.parse(r.faqJson || "[]") as Array<{
           question: string;
           answer: string;
