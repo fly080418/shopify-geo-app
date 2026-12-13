@@ -82,10 +82,14 @@ export function buildProductJsonLd(params: {
   shopDomain: string;
   product: ShopifyProductInput;
   aiSummary: string;
+  imageAltText?: string;
   faqs: Array<{ question: string; answer: string }>;
 }): string {
-  const { shopDomain, product, aiSummary, faqs } = params;
+  const { shopDomain, product, aiSummary, imageAltText, faqs } = params;
   const productUrl = `https://${shopDomain}/products/${product.handle}`;
+  const altCaption =
+    (imageAltText || product.imageAltText || "").trim() ||
+    `${product.title} — ${product.productType || "product"} by ${product.vendor || shopDomain}`;
 
   const graph: Record<string, unknown>[] = [
     {
@@ -93,7 +97,20 @@ export function buildProductJsonLd(params: {
       name: product.title,
       description: aiSummary || product.description,
       url: productUrl,
-      ...(product.imageUrl ? { image: [product.imageUrl] } : {}),
+      ...(product.imageUrl
+        ? {
+            image: [
+              {
+                "@type": "ImageObject",
+                url: product.imageUrl,
+                contentUrl: product.imageUrl,
+                name: product.title,
+                caption: altCaption,
+                description: altCaption,
+              },
+            ],
+          }
+        : {}),
       brand: {
         "@type": "Brand",
         name: product.vendor || shopDomain,

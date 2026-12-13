@@ -176,6 +176,50 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   }
 
+  if (intent === "fix_image") {
+    const productId = String(formData.get("productId") || "");
+    const allProducts = await fetchShopifyProducts(admin, 50);
+    const target = allProducts.find((p) => p.id === productId);
+    if (!target) {
+      return json({ error: "Product not found", success: false }, { status: 404 });
+    }
+    const llmOutput = await generateGeoOptimization(target, {
+      targetLanguage: settings.targetLanguage,
+      brandVoice: settings.brandVoice,
+    });
+    await updateProductImageAltText(
+      admin,
+      target.id,
+      target.imageId,
+      llmOutput.imageAltText
+    );
+    const existing = await prisma.productGeoRecord.findUnique({
+      where: { shop_productId: { shop, productId: target.id } },
+    });
+    if (existing?.isOptimized) {
+      const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+        question: string;
+        answer: string;
+      }>;
+      const updatedSchema = buildProductJsonLd({
+        shopDomain: shop,
+        product: { ...target, imageAltText: llmOutput.imageAltText },
+        aiSummary: existing.aiSummary,
+        imageAltText: llmOutput.imageAltText,
+        faqs,
+      });
+      await saveGeoSchemaMetafield(admin, target.id, updatedSchema, faqs);
+      await prisma.productGeoRecord.update({
+        where: { shop_productId: { shop, productId: target.id } },
+        data: { schemaJsonLd: updatedSchema },
+      });
+    }
+    return json({
+      success: true,
+      message: `Optimized visual search Alt-Text & ImageObject for "${target.title}"!`,
+    });
+  }
+
   const limit = PLAN_LIMITS[settings.plan] ?? 5;
   const remaining = Math.max(0, limit - settings.optimizedCount);
 
@@ -385,6 +429,13 @@ export default function GeoDashboard() {
   const handleBatchOptimize = () => {
     const fd = new FormData();
     fd.append("intent", "batch");
+    submit(fd, { method: "post" });
+  };
+
+  const handleFixImage = (productId: string) => {
+    const fd = new FormData();
+    fd.append("intent", "fix_image");
+    fd.append("productId", productId);
     submit(fd, { method: "post" });
   };
 
@@ -937,10 +988,21 @@ export default function GeoDashboard() {
                       <td>
                         {item.imageAltText ? (
                           <span className="rp-pill rp-pill-green" title={item.imageAltText}>
-                            ✓ Alt Ready
+                            ✓ Image GEO Ready
                           </span>
                         ) : (
-                          <span className="rp-pill rp-pill-amber">○ Missing Alt</span>
+                          <button
+                            type="button"
+                            className="rp-btn-secondary rp-btn-sm"
+                            disabled={isSubmitting}
+                            onClick={() => handleFixImage(item.id)}
+                          >
+                            {isSubmitting &&
+                            activeIntent === "fix_image" &&
+                            activeProductId === item.id
+                              ? "Fixing..."
+                              : "✦ Fix Image"}
+                          </button>
                         )}
                       </td>
 
