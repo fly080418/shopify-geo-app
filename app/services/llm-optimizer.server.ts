@@ -234,7 +234,7 @@ Return ONLY valid JSON with:
       },
       body: JSON.stringify({
         model,
-        temperature: 0.3,
+        temperature: 0,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: "Return strict JSON only." },
@@ -251,10 +251,30 @@ Return ONLY valid JSON with:
       data.choices?.[0]?.message?.content || "{}"
     ) as Partial<CitationSimulationResult>;
 
+    // 确定性结构分 (70%) + AI 语义相关性分 (30%)，消除随机波动
+    const matchedTitle = String(parsed.recommendedProduct || "None");
+    const matchedProd =
+      params.products.find(
+        (p) => p.title.toLowerCase() === matchedTitle.toLowerCase()
+      ) || params.products[0];
+
+    let structuralScore = 0;
+    if (matchedProd) {
+      structuralScore += 20;
+      if (matchedProd.isOptimized) structuralScore += 20;
+      if (matchedProd.aiSummary && matchedProd.aiSummary.length >= 40)
+        structuralScore += 15;
+      if (matchedProd.faqs && matchedProd.faqs.length >= 3)
+        structuralScore += 15;
+    }
+    const rawLlmScore = Math.max(0, Math.min(100, Number(parsed.matchScore ?? 60)));
+    const semanticScore = Math.round((rawLlmScore / 100) * 30);
+    const finalScore = Math.min(100, structuralScore + semanticScore);
+
     return {
-      matchScore: Math.max(0, Math.min(100, Number(parsed.matchScore ?? 60))),
-      wouldRecommend: Boolean(parsed.wouldRecommend),
-      recommendedProduct: String(parsed.recommendedProduct || "None"),
+      matchScore: finalScore,
+      wouldRecommend: finalScore >= 70,
+      recommendedProduct: matchedTitle,
       aiAnswerPreview: String(parsed.aiAnswerPreview || ""),
       missingSignals: Array.isArray(parsed.missingSignals)
         ? parsed.missingSignals.map(String)
