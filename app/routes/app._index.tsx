@@ -35,6 +35,7 @@ interface ProductRow {
   issues: string[];
   isOptimized: boolean;
   aiSummary: string;
+  imageUrl: string;
   imageAltText: string;
   faqs: Array<{ question: string; answer: string }>;
   schemaJsonLd: string;
@@ -173,6 +174,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         issues: JSON.parse(r.issuesJson) as string[],
         isOptimized: r.isOptimized,
         aiSummary: r.aiSummary,
+        imageUrl: liveProd?.imageUrl || "",
         imageAltText: liveProd?.imageAltText || r.imageAltText || fallbackAlt,
         faqs: JSON.parse(r.faqJson || "[]") as Array<{
           question: string;
@@ -1399,6 +1401,7 @@ export default function GeoDashboard() {
 
       {/* AI 优化结果预览弹窗 */}
       <Modal
+        size="large"
         open={Boolean(previewItem)}
         onClose={() => {
           setPreviewItem(null);
@@ -1445,9 +1448,54 @@ export default function GeoDashboard() {
                   </span>
                 </div>
                 <Box padding="300" background="bg-surface-secondary" borderRadius="200">
-                  <Text as="p" variant="bodySm">
-                    {previewItem.imageAltText || "Click Re-Optimize to generate AI image alt text."}
-                  </Text>
+                  <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                    {previewItem.imageUrl ? (
+                      <img
+                        src={previewItem.imageUrl}
+                        alt={previewItem.imageAltText || previewItem.title}
+                        style={{
+                          width: 96,
+                          height: 96,
+                          objectFit: "contain",
+                          borderRadius: 10,
+                          border: "1px solid #e2e8f0",
+                          background: "#ffffff",
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: 96,
+                          height: 96,
+                          borderRadius: 10,
+                          border: "1px dashed #cbd5e1",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 11,
+                          color: "#94a3b8",
+                          flexShrink: 0,
+                        }}
+                      >
+                        No Image
+                      </div>
+                    )}
+                    <div style={{ flex: 1, minWidth: 200 }}>
+                      <Text as="p" variant="bodySm">
+                        {previewItem.imageAltText || "Click Re-Optimize to generate AI image alt text."}
+                      </Text>
+                      <div style={{ marginTop: 8 }}>
+                        <Link
+                          to={`/app/studio?productId=${encodeURIComponent(previewItem.id)}`}
+                          className="rp-btn-secondary rp-btn-sm"
+                          style={{ textDecoration: "none", display: "inline-block" }}
+                        >
+                          {uiLocale === "zh" ? "🎨 打开 AI 商品图工作室优化主图 →" : "🎨 Open in AI Image Studio →"}
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
                 </Box>
               </BlockStack>
 
