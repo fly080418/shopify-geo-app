@@ -866,6 +866,7 @@ export default function GeoDashboard() {
                 <th>Product</th>
                 <th>GEO Score</th>
                 <th>Schema Status</th>
+                <th>Image SEO</th>
                 <th>Top Diagnosis</th>
                 <th style={{ textAlign: "right" }}>Actions</th>
               </tr>
@@ -873,7 +874,7 @@ export default function GeoDashboard() {
             <tbody>
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
+                  <td colSpan={6} style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
                     No matching products found.
                   </td>
                 </tr>
@@ -930,6 +931,16 @@ export default function GeoDashboard() {
                           <span className="rp-pill rp-pill-green">● Schema Active</span>
                         ) : (
                           <span className="rp-pill rp-pill-amber">○ Not Optimized</span>
+                        )}
+                      </td>
+
+                      <td>
+                        {item.imageAltText ? (
+                          <span className="rp-pill rp-pill-green" title={item.imageAltText}>
+                            ✓ Alt Ready
+                          </span>
+                        ) : (
+                          <span className="rp-pill rp-pill-amber">○ Missing Alt</span>
                         )}
                       </td>
 
