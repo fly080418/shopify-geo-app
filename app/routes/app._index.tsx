@@ -579,7 +579,7 @@ export default function GeoDashboard() {
                   {data.plan === "PRO" ? "👑" : data.plan === "STARTER" ? "✦" : "●"}
                 </span>
                 <span>
-                  {uiLocale === "zh" ? "当前套餐：" : "Current: "}
+                  {uiLocale === "zh" ? "当前套餐：" : "Current Plan: "}
                   {data.plan === "PRO"
                     ? "Pro"
                     : data.plan === "STARTER"
