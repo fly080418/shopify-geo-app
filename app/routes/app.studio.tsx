@@ -6,6 +6,7 @@ import type {
 } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import {
+  Link,
   useActionData,
   useLoaderData,
   useNavigation,
@@ -15,7 +16,8 @@ import {
 } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { Banner, Page } from "@shopify/polaris";
-import { authenticate } from "../shopify.server";
+import { authenticate, IMAGE_GEN_LIMITS } from "../shopify.server";
+import prisma from "../db.server";
 import {
   addProductMediaFromUrl,
   fetchShopifyProducts,
@@ -27,10 +29,20 @@ import {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
+  const shop = session.shop;
+  const settings = await prisma.shopSettings.upsert({
+    where: { shop },
+    update: {},
+    create: { shop },
+  });
+  const imageGenLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 2;
   const products = await fetchShopifyProducts(admin, 50);
 
   return json({
-    shop: session.shop,
+    shop,
+    plan: settings.plan,
+    imageGenCount: settings.imageGenCount,
+    imageGenLimit,
     hasApiKey: Boolean(process.env.ARK_API_KEY),
     products: products.map((p) => ({
       id: p.id,
@@ -53,7 +65,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
+  const shop = session.shop;
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "generate");
   const productId = String(formData.get("productId") || "");
@@ -89,6 +102,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
+  // 严格校验独立图片生成额度，防止超额调用生图 API
+  const settings = await prisma.shopSettings.upsert({
+    where: { shop },
+    update: {},
+    create: { shop },
+  });
+  const imageGenLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 2;
+  if (settings.imageGenCount >= imageGenLimit) {
+    return json(
+      {
+        ok: false,
+        productId,
+        error: `You have used all ${imageGenLimit} AI Image Studio credits on your ${settings.plan} plan. Upgrade to Starter (30 images) or Pro (100 images) to generate more.`,
+      },
+      { status: 403 }
+    );
+  }
+
   const templateId = String(formData.get("templateId") || "studio_white");
   const customNote = String(formData.get("customNote") || "");
   const allProducts = await fetchShopifyProducts(admin, 50);
@@ -104,6 +135,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       productType: target.productType,
       templateId,
       customNote,
+    });
+    await prisma.shopSettings.update({
+      where: { shop },
+      data: { imageGenCount: { increment: 1 } },
     });
     return json({
       ok: true,
@@ -190,6 +225,8 @@ export default function AiImageStudioPage() {
     submit(fd, { method: "post" });
   };
 
+  const remainingCredits = Math.max(0, data.imageGenLimit - data.imageGenCount);
+
   return (
     <Page
       title={isZh ? "AI 商品图工作室 (Seedream 5.5)" : "AI Image Studio (Seedream 5.5)"}
@@ -201,6 +238,32 @@ export default function AiImageStudioPage() {
       backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 18, paddingBottom: 32 }}>
+        {/* 独立图片生成额度条 */}
+        <div
+          className="rp-card"
+          style={{
+            padding: "12px 18px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span className={`rp-pill ${remainingCredits > 0 ? "rp-pill-green" : "rp-pill-red"}`}>
+              {isZh ? "AI 生图额度" : "AI Image Credits"}: {data.imageGenCount} / {data.imageGenLimit}
+            </span>
+            <span style={{ fontSize: 12, color: "#64748b" }}>
+              {isZh
+                ? `当前套餐 ${data.plan}（剩余 ${remainingCredits} 张 · Free 2张 / Starter 30张 / Pro 100张）`
+                : `${data.plan} Plan (${remainingCredits} remaining · Free: 2 / Starter: 30 / Pro: 100)`}
+            </span>
+          </div>
+          <Link to="/app/billing" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
+            {isZh ? "升级获取更多额度 ↗" : "Upgrade for More Credits ↗"}
+          </Link>
+        </div>
         {!data.hasApiKey && (
           <Banner
             tone="warning"
@@ -336,11 +399,15 @@ export default function AiImageStudioPage() {
             <button
               type="button"
               className="rp-btn-primary"
-              disabled={isBusy || !selectedProduct || !data.hasApiKey}
+              disabled={isBusy || !selectedProduct || !data.hasApiKey || remainingCredits <= 0}
               onClick={handleGenerate}
               style={{ width: "100%", padding: "12px 16px", fontSize: 14 }}
             >
-              {isBusy && activeIntent === "generate"
+              {remainingCredits <= 0
+                ? isZh
+                  ? "图片额度已用完 — 请升级套餐"
+                  : "Image Credits Used Up — Upgrade Plan"
+                : isBusy && activeIntent === "generate"
                 ? isZh
                   ? "✦ Seedream 5.5 正在生成 2K 高清图（约 15 秒）..."
                   : "✦ Generating 2K Image with Seedream 5.5 (~15s)..."

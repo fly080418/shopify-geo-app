@@ -32,6 +32,7 @@ model ShopSettings {
   shop               String   @unique
   plan               String   @default("FREE") // FREE | STARTER | PRO
   optimizedCount     Int      @default(0)
+  imageGenCount      Int      @default(0)
   targetLanguage     String   @default("English")
   brandVoice         String   @default("Professional")
   autoOptimize       Boolean  @default(false)

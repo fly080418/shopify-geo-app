@@ -71,3 +71,10 @@ export const unauthenticated = shopify.unauthenticated;
 export const login = shopify.login;
 export const registerWebhooks = shopify.registerWebhooks;
 export const sessionStorage = shopify.sessionStorage;
+
+// AI Image Studio 独立硬性图片额度（严格锁死生图 API 成本，保证 94%+ 毛利）
+export const IMAGE_GEN_LIMITS: Record<string, number> = {
+  FREE: 2,
+  STARTER: 30,
+  PRO: 100,
+};
