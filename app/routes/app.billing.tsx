@@ -1,16 +1,6 @@
-import type {
-  ActionFunctionArgs,
-  HeadersFunction,
-  LoaderFunctionArgs,
-} from "@remix-run/node";
+import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import {
-  useActionData,
-  useLoaderData,
-  useNavigation,
-  useRouteError,
-  useSubmit,
-} from "@remix-run/react";
+import { useLoaderData, useRouteError } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import {
   Badge,
@@ -25,8 +15,6 @@ import {
 import { authenticate, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
 import prisma from "../db.server";
 
-const isTestBilling = () => process.env.SHOPIFY_BILLING_TEST !== "false";
-
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
   query GetActiveSubscriptions {
     currentAppInstallation {
@@ -40,40 +28,12 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
   }
 `;
 
-const CREATE_SUBSCRIPTION_MUTATION = `#graphql
-  mutation CreateAppSubscription(
-    $name: String!
-    $returnUrl: URL!
-    $test: Boolean!
-    $amount: Decimal!
-  ) {
-    appSubscriptionCreate(
-      name: $name
-      returnUrl: $returnUrl
-      test: $test
-      lineItems: [
-        {
-          plan: {
-            appRecurringPricingDetails: {
-              price: { amount: $amount, currencyCode: USD }
-              interval: EVERY_30_DAYS
-            }
-          }
-        }
-      ]
-    ) {
-      confirmationUrl
-      userErrors {
-        field
-        message
-      }
-    }
-  }
-`;
-
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
+  const shopHandle = shop.replace(".myshopify.com", "");
+  // Shopify Managed Pricing 官方托管定价页地址
+  const managedPricingUrl = `https://admin.shopify.com/store/${shopHandle}/charges/ai-search-optimizer-geo/pricing_plans`;
 
   let activePlan = "FREE";
   let billingError = "";
@@ -90,7 +50,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const subs = data.data?.currentAppInstallation?.activeSubscriptions || [];
     const active = subs.find((s) => s.status === "ACTIVE");
     if (active) {
-      activePlan = active.name === PRO_PLAN ? "PRO" : "STARTER";
+      const lower = active.name.toLowerCase();
+      activePlan =
+        lower.includes("pro") || active.name === PRO_PLAN ? "PRO" : "STARTER";
     }
   } catch (err) {
     if (err instanceof Response) throw err;
@@ -104,94 +66,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     create: { shop, plan: activePlan },
   });
 
-  return json({ activePlan, billingError });
-};
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin, session, redirect } = await authenticate.admin(request);
-  const formData = await request.formData();
-  const selected = String(formData.get("plan") || "");
-
-  const planConfig =
-    selected === "PRO"
-      ? { name: PRO_PLAN, amount: 49.0 }
-      : selected === "STARTER"
-        ? { name: STARTER_PLAN, amount: 19.0 }
-        : null;
-
-  if (!planConfig) {
-    return json({ error: "Invalid plan selected" }, { status: 400 });
-  }
-
-  const shopHandle = session.shop.replace(".myshopify.com", "");
-  const returnUrl = `https://admin.shopify.com/store/${shopHandle}/apps/ai-search-optimizer-geo/app/billing`;
-
-  try {
-    const res = await admin.graphql(CREATE_SUBSCRIPTION_MUTATION, {
-      variables: {
-        name: planConfig.name,
-        returnUrl,
-        test: isTestBilling(),
-        amount: planConfig.amount,
-      },
-    });
-
-    const result = (await res.json()) as {
-      data?: {
-        appSubscriptionCreate?: {
-          confirmationUrl?: string | null;
-          userErrors?: Array<{ field?: string[]; message: string }>;
-        };
-      };
-      errors?: Array<{ message: string }>;
-    };
-
-    const topErrors = result.errors?.map((e) => e.message).join("; ");
-    if (topErrors) {
-      return json({ error: topErrors }, { status: 400 });
-    }
-
-    const userErrors = result.data?.appSubscriptionCreate?.userErrors || [];
-    if (userErrors.length > 0) {
-      return json(
-        { error: userErrors.map((e) => e.message).join("; ") },
-        { status: 400 }
-      );
-    }
-
-    const confirmationUrl = result.data?.appSubscriptionCreate?.confirmationUrl;
-    if (!confirmationUrl) {
-      return json(
-        { error: "Shopify did not return a confirmationUrl." },
-        { status: 400 }
-      );
-    }
-
-    return redirect(confirmationUrl, { target: "_top" });
-  } catch (err) {
-    if (err instanceof Response) throw err;
-    console.error("CreateAppSubscription error:", err);
-    return json(
-      { error: err instanceof Error ? err.message : String(err) },
-      { status: 400 }
-    );
-  }
+  return json({ activePlan, billingError, managedPricingUrl });
 };
 
 export default function BillingPage() {
-  const { activePlan, billingError } = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
-  const navigation = useNavigation();
-  const submit = useSubmit();
-
-  const isSubmitting = navigation.state === "submitting";
-  const submittingPlan = navigation.formData?.get("plan");
-
-  const upgrade = (plan: string) => {
-    const fd = new FormData();
-    fd.append("plan", plan);
-    submit(fd, { method: "post" });
-  };
+  const { activePlan, billingError, managedPricingUrl } =
+    useLoaderData<typeof loader>();
 
   return (
     <Page
@@ -203,12 +83,6 @@ export default function BillingPage() {
         {billingError && (
           <Banner tone="warning" title="Billing status note">
             <p>{billingError}</p>
-          </Banner>
-        )}
-
-        {actionData && "error" in actionData && actionData.error && (
-          <Banner tone="critical" title="Unable to start subscription">
-            <p>{actionData.error}</p>
           </Banner>
         )}
 
@@ -284,9 +158,9 @@ export default function BillingPage() {
             <Button
               variant="primary"
               fullWidth
-              disabled={activePlan === "STARTER" || isSubmitting}
-              loading={isSubmitting && submittingPlan === "STARTER"}
-              onClick={() => upgrade("STARTER")}
+              disabled={activePlan === "STARTER"}
+              url={managedPricingUrl}
+              target="_top"
             >
               {activePlan === "STARTER" ? "Active Plan" : "Upgrade to Starter"}
             </Button>
@@ -317,9 +191,9 @@ export default function BillingPage() {
             <Button
               variant="primary"
               fullWidth
-              disabled={activePlan === "PRO" || isSubmitting}
-              loading={isSubmitting && submittingPlan === "PRO"}
-              onClick={() => upgrade("PRO")}
+              disabled={activePlan === "PRO"}
+              url={managedPricingUrl}
+              target="_top"
             >
               {activePlan === "PRO" ? "Active Plan" : "Upgrade to Pro"}
             </Button>
