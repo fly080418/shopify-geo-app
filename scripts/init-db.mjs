@@ -89,6 +89,7 @@ async function main() {
       )`,
       `ALTER TABLE ${s}."AgencyAccount" ADD COLUMN IF NOT EXISTS "tier" TEXT NOT NULL DEFAULT 'STARTER'`,
       `ALTER TABLE ${s}."AgencyAccount" ADD COLUMN IF NOT EXISTS "maxStores" INTEGER NOT NULL DEFAULT 5`,
+      `UPDATE ${s}."AgencyAccount" SET "maxStores" = GREATEST("maxStores", json_array_length("shopsJson"::json)) WHERE "shopsJson" LIKE '[%'`,
       `CREATE TABLE IF NOT EXISTS ${s}."PublicReport" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "storeDomain" TEXT NOT NULL,
