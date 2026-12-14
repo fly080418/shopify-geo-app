@@ -60,6 +60,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
                   ... on AppPurchaseOneTime {
                     id
                     status
+                    test
                     price {
                       amount
                     }
@@ -73,13 +74,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             data?: {
               node?: {
                 status?: string;
+                test?: boolean;
                 price?: { amount?: string | number };
               } | null;
             };
           };
           const node = verifyJson.data?.node;
-          if (node?.status === "ACTIVE") {
-            // 严格按 Shopify 返回的实付金额反推档位，完全不信任 URL 里的 pack 参数
+          const allowTestCharges = process.env.SHOPIFY_BILLING_TEST === "true";
+          if (node?.status === "ACTIVE" && (!node.test || allowTestCharges)) {
+            // 严格按 Shopify 返回的实付金额反推档位，并在同一数据库事务内防重放 + 发放积分
             const paidAmount = parseFloat(String(node.price?.amount || "0"));
             const matchedPack =
               paidAmount >= IMAGE_PACKS.value.priceUsd - 0.01
@@ -88,17 +91,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
                   ? IMAGE_PACKS.lite
                   : null;
             if (matchedPack) {
-              await prisma.processedCharge.create({
-                data: {
-                  chargeId: cleanChargeId,
-                  shop,
-                  credits: matchedPack.credits,
-                },
-              });
-              settings = await prisma.shopSettings.update({
-                where: { shop },
-                data: { extraImageCredits: { increment: matchedPack.credits } },
-              });
+              const [, updatedSettings] = await prisma.$transaction([
+                prisma.processedCharge.create({
+                  data: {
+                    chargeId: cleanChargeId,
+                    shop,
+                    credits: matchedPack.credits,
+                  },
+                }),
+                prisma.shopSettings.update({
+                  where: { shop },
+                  data: { extraImageCredits: { increment: matchedPack.credits } },
+                }),
+              ]);
+              settings = updatedSettings;
               packPurchasedNotice = `Verified $${paidAmount.toFixed(2)} payment! Added +${matchedPack.credits} AI Image Credits (never expire).`;
             }
           }
@@ -183,7 +189,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           name: `RankPulse AI Image Credits (+${pack.credits} Credits)`,
           price: { amount: pack.priceUsd, currencyCode: "USD" },
           returnUrl: `${appUrl}/app/studio?pack_purchased=1&pack=${packKey}`,
-          test: process.env.NODE_ENV !== "production" || shop.includes("test"),
+          test: process.env.SHOPIFY_BILLING_TEST === "true",
         },
       }
     );
