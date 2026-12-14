@@ -177,8 +177,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       cookieToken = hashToken(adminSecret);
     } else if (key.length >= 8) {
       const keyHash = hashAgencyKey(key);
-      const found = await prisma.agencyAccount.findUnique({ where: { apiKey: keyHash } });
-      if (found) cookieToken = keyHash;
+      const foundHashed = await prisma.agencyAccount.findUnique({ where: { apiKey: keyHash } });
+      if (foundHashed) {
+        cookieToken = keyHash;
+      } else {
+        // 平滑兼容历史明文 rpa_ Key：命中后原地升级为 SHA-256 哈希，避免存量账号被锁死
+        const foundLegacy = await prisma.agencyAccount.findUnique({ where: { apiKey: key } });
+        if (foundLegacy) {
+          await prisma.agencyAccount.update({
+            where: { id: foundLegacy.id },
+            data: { apiKey: keyHash },
+          });
+          cookieToken = keyHash;
+        }
+      }
     }
 
     if (cookieToken) {

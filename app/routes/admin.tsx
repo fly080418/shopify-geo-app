@@ -138,10 +138,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "create_agency") {
     const name = String(fd.get("agencyName") || "").trim().slice(0, 80) || "Partner Agency";
     const shopsRaw = String(fd.get("agencyShops") || "");
-    const shopsList = shopsRaw
+    const rawItems = shopsRaw
       .split(/[\n,]+/)
-      .map((s) => s.trim().toLowerCase())
-      .filter((s) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(s));
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const shopsList: string[] = [];
+    const droppedItems: string[] = [];
+    for (const item of rawItems) {
+      const normalized = item
+        .replace(/^https?:\/\//i, "")
+        .replace(/\/.*$/, "")
+        .replace(/^www\./i, "")
+        .toLowerCase();
+      if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(normalized)) {
+        if (!shopsList.includes(normalized)) shopsList.push(normalized);
+      } else {
+        droppedItems.push(item);
+      }
+    }
     const rawKey = `rpa_${randomBytes(16).toString("hex")}`;
     const keyHash = createHash("sha256").update(`rp-agency-key:${rawKey}`).digest("hex");
     await prisma.agencyAccount.create({
@@ -151,9 +165,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         shopsJson: JSON.stringify(shopsList),
       },
     });
+    const dropNote =
+      droppedItems.length > 0 ? `；以下无效域名已忽略：${droppedItems.join(", ")}` : "";
     return json({
       ok: true,
-      message: `已创建 Agency 账号「${name}」（仅存 SHA-256 哈希），请立即复制一次性 Agency Key（关闭后无法找回）：${rawKey}（绑定 ${shopsList.length} 家店铺）`,
+      message: `已创建 Agency 账号「${name}」（仅存 SHA-256 哈希），请立即复制一次性 Agency Key（关闭后无法找回）：${rawKey}（成功绑定 ${shopsList.length} 家店铺${dropNote}）`,
     });
   }
 
@@ -436,7 +452,14 @@ export default function AdminDashboard() {
                     <td style={{ padding: "8px 10px", color: "#475569" }}>{a.shopsJson}</td>
                     <td style={{ padding: "8px 10px", color: "#64748b" }}>{a.createdAt.slice(0, 10)}</td>
                     <td style={{ padding: "8px 10px" }}>
-                      <Form method="post">
+                      <Form
+                        method="post"
+                        onSubmit={(e) => {
+                          if (!window.confirm(`确认永久吊销并删除代理商「${a.name}」吗？删除后原 Key 将立即失效且无法找回。`)) {
+                            e.preventDefault();
+                          }
+                        }}
+                      >
                         <input type="hidden" name="intent" value="delete_agency" />
                         <input type="hidden" name="agencyId" value={a.id} />
                         <button type="submit" style={{ padding: "3px 8px", fontSize: 11, borderRadius: 6, border: "1px solid #fecaca", background: "#fef2f2", color: "#991b1b", cursor: "pointer" }}>
