@@ -948,6 +948,24 @@ export default function AiImageStudioPage() {
                         <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>
                           {c.whyItConverts}
                         </div>
+                        <div style={{ marginTop: 6 }}>
+                          <a
+                            href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(
+                              `${c.benchmarkRef.replace(/^Inspired by\s*/i, "")} ${selectedProduct?.productType || selectedProduct?.title || ""} product photography`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 600,
+                              color: "#0284c7",
+                              textDecoration: "none",
+                            }}
+                          >
+                            {isZh ? "🔍 查看同类头部实拍参考 ↗" : "🔍 View Category Leader Photos ↗"}
+                          </a>
+                        </div>
                       </button>
                     );
                   })}
