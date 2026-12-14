@@ -1,407 +1,693 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Form, useActionData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
-import {
-  checkLiveAiRank,
-  type LiveAiRankResult,
-} from "../services/llm-optimizer.server";
+import { checkLiveAiRank } from "../services/llm-optimizer.server";
 
 export const meta: MetaFunction = () => [
-  { title: "Free AI Search Visibility Checker for Shopify — RankPulse" },
+  { title: "Free AI Search Visibility Checker for Shopify Stores | RankPulse" },
   {
     name: "description",
     content:
-      "Check whether ChatGPT and Perplexity recommend your Shopify store, see who ranks in the Top 5, and uncover exact gaps.",
+      "Check if Perplexity AI recommends your Shopify store in live web answers. See your rank, top competing brands, and what to fix.",
   },
 ];
 
-// 简易内存限流：每个 IP 每小时最多 5 次免费体检，防刷爆 OpenRouter 额度
-const ipHits = new Map<string, { count: number; resetAt: number }>();
+// 内存速率限制（自动清理过期条目 + 容量上限，防内存泄漏）
+const ipCheckHits = new Map<string, number[]>();
+const ipWaitlistHits = new Map<string, number[]>();
+const MAX_TRACKED_IPS = 5000;
 
-function checkIpRateLimit(request: Request): boolean {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const now = Date.now();
-  const entry = ipHits.get(ip);
-  if (!entry || now > entry.resetAt) {
-    ipHits.set(ip, { count: 1, resetAt: now + 60 * 60 * 1000 });
-    return true;
+// 全局日预算计数（防分布式轮换 IP 刷爆 API 费用）
+let dailyCheckDate = new Date().toISOString().slice(0, 10);
+let dailyCheckCount = 0;
+
+function getTrustedClientIp(request: Request): string {
+  // Cloud Run 在 x-forwarded-for 末尾附加真实客户端 IP；取最右端而非最左端，防止客户端伪造头绕过
+  const xff = request.headers.get("x-forwarded-for");
+  if (xff) {
+    const parts = xff
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
-  if (entry.count >= 5) return false;
-  entry.count += 1;
+  return (
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
+
+function checkRateLimit(
+  store: Map<string, number[]>,
+  ip: string,
+  maxPerWindow: number,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  // 定期清理过期条目，防止 Map 无限增长
+  if (store.size > MAX_TRACKED_IPS) {
+    for (const [key, list] of store.entries()) {
+      const fresh = list.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) store.delete(key);
+      else store.set(key, fresh);
+    }
+    if (store.size > MAX_TRACKED_IPS) store.clear();
+  }
+  const recent = (store.get(ip) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= maxPerWindow) return false;
+  recent.push(now);
+  store.set(ip, recent);
   return true;
 }
 
+function consumeGlobalDailyBudget(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== dailyCheckDate) {
+    dailyCheckDate = today;
+    dailyCheckCount = 0;
+  }
+  const maxDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT || 100);
+  if (dailyCheckCount >= maxDaily) return false;
+  dailyCheckCount += 1;
+  return true;
+}
+
+function isSameOriginPost(request: Request): boolean {
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      return new URL(origin).host === url.host;
+    } catch {
+      return false;
+    }
+  }
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).host === url.host;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sanitizeInput(raw: string, maxLen: number): string {
+  return raw
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[^\x20-\x7E\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af.,\-_/ ]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
 export const action = async ({ request }: ActionFunctionArgs) => {
+  if (!isSameOriginPost(request)) {
+    return json(
+      { ok: false, step: "error" as const, error: "Cross-origin requests are not allowed." },
+      { status: 403 }
+    );
+  }
+
   const fd = await request.formData();
-  const intent = String(fd.get("intent") || "check");
+  const intent = String(fd.get("intent") || "");
+  const ip = getTrustedClientIp(request);
 
   if (intent === "join_waitlist") {
-    const email = String(fd.get("email") || "").trim().toLowerCase();
-    const storeDomain = String(fd.get("storeDomain") || "").trim();
-    const keyword = String(fd.get("keyword") || "").trim();
-    const rawRank = fd.get("lastRank");
-    const lastRank = rawRank && rawRank !== "" ? Number(rawRank) : null;
-
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return json({ ok: false, error: "Please enter a valid email address." }, { status: 400 });
+    if (!checkRateLimit(ipWaitlistHits, ip, 5, 60 * 60 * 1000)) {
+      return json(
+        {
+          ok: false,
+          step: "waitlist_error" as const,
+          error: "Too many submissions from this IP. Please try again later.",
+        },
+        { status: 429 }
+      );
     }
 
-    await prisma.waitlistLead.create({
-      data: {
-        email,
-        storeDomain: storeDomain || "unknown",
-        keyword,
-        lastRank: Number.isFinite(lastRank) ? lastRank : null,
-      },
+    const email = sanitizeInput(String(fd.get("email") || ""), 120).toLowerCase();
+    const storeDomain = sanitizeInput(String(fd.get("storeDomain") || ""), 100).toLowerCase();
+    const keyword = sanitizeInput(String(fd.get("keyword") || ""), 80);
+    const consent = String(fd.get("consent") || "") === "on";
+    const lastRankRaw = String(fd.get("lastRank") || "").trim();
+    const parsedRank = lastRankRaw ? Number(lastRankRaw) : NaN;
+    const lastRank =
+      Number.isInteger(parsedRank) && parsedRank >= 1 && parsedRank <= 50
+        ? parsedRank
+        : null;
+
+    if (!consent) {
+      return json(
+        {
+          ok: false,
+          step: "waitlist_error" as const,
+          error: "Please agree to the Privacy Policy before joining the waitlist.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return json(
+        { ok: false, step: "waitlist_error" as const, error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+    if (!storeDomain) {
+      return json(
+        { ok: false, step: "waitlist_error" as const, error: "Missing store domain." },
+        { status: 400 }
+      );
+    }
+
+    // 去重：同一邮箱 + 店铺不重复写入
+    const existing = await prisma.waitlistLead.findFirst({
+      where: { email, storeDomain },
+      select: { id: true },
     });
+    if (!existing) {
+      await prisma.waitlistLead.create({
+        data: {
+          email,
+          storeDomain,
+          keyword,
+          lastRank,
+        },
+      });
+    }
 
     return json({
       ok: true,
-      waitlistJoined: true,
+      step: "waitlist_joined" as const,
       email,
+      storeDomain,
+      actionChecklist: [
+        "Inject verified Product JSON-LD with real-time Offer price, currency, SKU, and stock status.",
+        "Publish buyer-intent Q&A (FAQPage schema) directly addressing real AI shopping prompts.",
+        "Add high-resolution product images with descriptive ImageObject alt-text and clean CDN URLs.",
+        "Enable continuous price & spec discrepancy monitoring so AI engines stop quoting outdated prices.",
+      ],
     });
   }
 
-  const storeDomain = String(fd.get("storeDomain") || "").trim();
-  const keyword = String(fd.get("keyword") || "").trim();
+  if (intent === "check_rank") {
+    if (process.env.PUBLIC_CHECK_DISABLED === "true") {
+      return json(
+        {
+          ok: false,
+          step: "error" as const,
+          error: "The free live checker is temporarily paused for maintenance. Please try again later.",
+        },
+        { status: 503 }
+      );
+    }
 
-  if (!storeDomain || !keyword) {
-    return json(
-      { ok: false, error: "Please enter both your store domain/brand and a buyer search query." },
-      { status: 400 }
-    );
+    const rawDomain = sanitizeInput(String(fd.get("storeDomain") || ""), 100);
+    const keyword = sanitizeInput(String(fd.get("keyword") || ""), 80);
+
+    const storeDomain = rawDomain
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/.*$/, "")
+      .toLowerCase();
+
+    if (!storeDomain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(storeDomain)) {
+      return json(
+        { ok: false, step: "error" as const, error: "Please enter a valid store domain (e.g. yourbrand.com)." },
+        { status: 400 }
+      );
+    }
+    if (!keyword || keyword.length < 3) {
+      return json(
+        { ok: false, step: "error" as const, error: "Please enter a buyer search query (3-80 characters)." },
+        { status: 400 }
+      );
+    }
+
+    if (!checkRateLimit(ipCheckHits, ip, 5, 60 * 60 * 1000)) {
+      return json(
+        {
+          ok: false,
+          step: "error" as const,
+          error: "Rate limit reached (5 free checks per hour per IP). Join the waitlist below for unlimited store tracking.",
+        },
+        { status: 429 }
+      );
+    }
+
+    if (!consumeGlobalDailyBudget()) {
+      return json(
+        {
+          ok: false,
+          step: "error" as const,
+          error: "Today's free live check quota is full. Join the waitlist below to get notified when your slot opens.",
+        },
+        { status: 429 }
+      );
+    }
+
+    try {
+      const result = await checkLiveAiRank({
+        query: keyword,
+        brandOrDomain: storeDomain,
+        engine: "perplexity",
+      });
+
+      // 未留邮箱前仅下发 Top 3 预览 + 1 条缺口摘要，完整优化清单留待留邮箱后解锁
+      return json({
+        ok: true,
+        step: "checked" as const,
+        storeDomain,
+        keyword,
+        checkedAt: new Date().toISOString(),
+        report: {
+          rank: result.yourRank,
+          totalListed: result.topResults.length,
+          top3: result.topResults.slice(0, 3).map((b) => ({
+            rank: b.rank,
+            brand: b.brand,
+            reason: b.reason,
+          })),
+          gapPreview: result.competitorGaps[0] || "Missing structured Product JSON-LD and verified Offer price signals.",
+          hiddenGapCount: Math.max(0, result.competitorGaps.length - 1),
+          engineLabel: result.engineLabel,
+        },
+      });
+    } catch (err) {
+      // 脱敏处理：不向公开访客暴露内部报错细节或环境变量名
+      console.error("[/check] live AI check failed:", err);
+      return json(
+        {
+          ok: false,
+          step: "error" as const,
+          error: "Live AI search is temporarily unavailable. Please try again in a few minutes.",
+        },
+        { status: 503 }
+      );
+    }
   }
 
-  if (!checkIpRateLimit(request)) {
-    return json(
-      { ok: false, error: "Hourly free check limit reached (5/hr). Join the waitlist below for unlimited access." },
-      { status: 429 }
-    );
-  }
-
-  try {
-    const result = await checkLiveAiRank({
-      query: keyword,
-      brandOrDomain: storeDomain,
-      engine: "perplexity",
-    });
-    return json({ ok: true, result, storeDomain, keyword });
-  } catch (err) {
-    return json(
-      {
-        ok: false,
-        error:
-          err instanceof Error
-            ? `Live AI check unavailable: ${err.message}`
-            : "Live AI check unavailable right now.",
-      },
-      { status: 500 }
-    );
-  }
+  return json({ ok: false, step: "error" as const, error: "Unknown action" }, { status: 400 });
 };
 
-export default function FreeAiCheckLandingPage() {
-  const actionData = useActionData<typeof action>() as
-    | {
-        ok?: boolean;
-        error?: string;
-        result?: LiveAiRankResult;
-        storeDomain?: string;
-        keyword?: string;
-        waitlistJoined?: boolean;
-        email?: string;
-      }
-    | undefined;
+export default function PublicAiVisibilityCheck() {
+  const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const isBusy = navigation.state !== "idle";
-  const activeIntent = navigation.formData?.get("intent");
+  const isSubmitting = navigation.state === "submitting";
+  const submittingIntent = navigation.formData?.get("intent");
 
-  const [storeDomain, setStoreDomain] = useState(actionData?.storeDomain || "");
-  const [keyword, setKeyword] = useState(
-    actionData?.keyword || "best waterproof trail running shoes"
-  );
-  const [cachedResult, setCachedResult] = useState<LiveAiRankResult | null>(null);
-  const [unlocked, setUnlocked] = useState(false);
+  const [lastChecked, setLastChecked] = useState<{
+    storeDomain: string;
+    keyword: string;
+    checkedAt: string;
+    report: {
+      rank: number | null;
+      totalListed: number;
+      top3: Array<{ rank: number; brand: string; reason: string }>;
+      gapPreview: string;
+      hiddenGapCount: number;
+      engineLabel: string;
+    };
+  } | null>(null);
 
-  const result = actionData?.result || cachedResult;
-  if (actionData?.result && actionData.result !== cachedResult) {
-    setCachedResult(actionData.result);
-  }
-  if (actionData?.waitlistJoined && !unlocked) {
-    setUnlocked(true);
-  }
+  const [unlockedChecklist, setUnlockedChecklist] = useState<string[] | null>(null);
+  const [joinedEmail, setJoinedEmail] = useState("");
+
+  useEffect(() => {
+    if (!actionData) return;
+    if (actionData.ok && actionData.step === "checked") {
+      setLastChecked({
+        storeDomain: actionData.storeDomain,
+        keyword: actionData.keyword,
+        checkedAt: actionData.checkedAt,
+        report: actionData.report,
+      });
+      setUnlockedChecklist(null);
+    } else if (actionData.ok && actionData.step === "waitlist_joined") {
+      setUnlockedChecklist(actionData.actionChecklist);
+      setJoinedEmail(actionData.email);
+    }
+  }, [actionData]);
 
   return (
     <div
       style={{
-        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        background: "linear-gradient(180deg, #0f172a 0%, #1e1b4b 45%, #0f172a 100%)",
         minHeight: "100vh",
-        background: "linear-gradient(180deg, #0b1120 0%, #0f172a 45%, #f8fafc 45%, #f8fafc 100%)",
-        color: "#0f172a",
+        color: "#f8fafc",
         padding: "40px 20px 80px",
       }}
     >
       <div style={{ maxWidth: 820, margin: "0 auto" }}>
-        {/* 顶部品牌栏 */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 42 }}>
+        {/* Header */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 40 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div
+            <span
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                color: "#fff",
-                fontWeight: 900,
-                fontSize: 18,
-                display: "flex",
+                display: "inline-flex",
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                background: "linear-gradient(135deg, #6366f1, #22d3ee)",
                 alignItems: "center",
                 justifyContent: "center",
+                fontWeight: 900,
+                fontSize: 16,
               }}
             >
               R
-            </div>
-            <span style={{ color: "#fff", fontWeight: 800, fontSize: 18 }}>RankPulse</span>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color: "#6ee7b7",
-                background: "rgba(16,185,129,0.18)",
-                padding: "3px 9px",
-                borderRadius: 999,
-                border: "1px solid rgba(52,211,153,0.4)",
-              }}
-            >
-              FREE AI VISIBILITY CHECK
+            </span>
+            <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: "-0.02em" }}>
+              RankPulse <span style={{ color: "#38bdf8", fontWeight: 600, fontSize: 13 }}>AI Visibility</span>
             </span>
           </div>
+          <span
+            style={{
+              fontSize: 12,
+              background: "rgba(56, 189, 248, 0.15)",
+              border: "1px solid rgba(56, 189, 248, 0.35)",
+              color: "#7dd3fc",
+              padding: "5px 12px",
+              borderRadius: 999,
+              fontWeight: 600,
+            }}
+          >
+            Free Live Perplexity Check · No Login Required
+          </span>
         </div>
 
-        {/* Hero 标题 */}
-        <div style={{ textAlign: "center", color: "#fff", marginBottom: 32 }}>
-          <h1 style={{ fontSize: 38, fontWeight: 900, lineHeight: 1.15, margin: "0 0 14px", letterSpacing: "-0.03em" }}>
-            Can Shoppers Find Your Store in{" "}
-            <span style={{ color: "#34d399" }}>ChatGPT &amp; Perplexity</span>?
+        {/* Hero */}
+        <div style={{ textAlign: "center", marginBottom: 36 }}>
+          <h1
+            style={{
+              fontSize: "clamp(28px, 5vw, 44px)",
+              fontWeight: 900,
+              lineHeight: 1.15,
+              margin: "0 0 14px",
+              letterSpacing: "-0.03em",
+            }}
+          >
+            Can Perplexity AI actually find your Shopify store?
           </h1>
-          <p style={{ fontSize: 16, color: "#94a3b8", maxWidth: 620, margin: "0 auto", lineHeight: 1.6 }}>
-            Run a live, unbiased AI web search right now. See whether AI recommends your Shopify store,
-            who holds the Top 5 spots, and what product data gaps are costing you sales.
+          <p style={{ fontSize: 16, color: "#cbd5e1", maxWidth: 620, margin: "0 auto", lineHeight: 1.6 }}>
+            Enter your store domain and a real buyer question. We run a live Perplexity web search to see if your
+            brand appears, who is taking the top 3 spots, and what structured signals you are missing.
           </p>
         </div>
 
-        {/* 核心免费体检表单卡片 */}
+        {/* Input Card */}
         <div
           style={{
-            background: "#ffffff",
-            borderRadius: 18,
-            padding: 28,
-            boxShadow: "0 20px 50px rgba(15, 23, 42, 0.16)",
-            border: "1px solid #e2e8f0",
+            background: "rgba(30, 41, 59, 0.85)",
+            border: "1px solid rgba(148, 163, 184, 0.25)",
+            borderRadius: 16,
+            padding: 24,
+            boxShadow: "0 20px 50px rgba(0, 0, 0, 0.35)",
+            marginBottom: 28,
           }}
         >
-          <Form method="post" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <input type="hidden" name="intent" value="check" />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
-                  Your Store Domain or Brand Name
-                </label>
-                <input
-                  type="text"
-                  name="storeDomain"
-                  value={storeDomain}
-                  onChange={(e) => setStoreDomain(e.target.value)}
-                  placeholder="e.g., allbirds.com or MyBrand"
-                  required
-                  style={{
-                    width: "100%",
-                    padding: "12px 14px",
-                    borderRadius: 10,
-                    border: "1px solid #cbd5e1",
-                    fontSize: 14,
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
-                  What Would Your Buyers Ask AI?
-                </label>
-                <input
-                  type="text"
-                  name="keyword"
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="e.g., best running shoes for flat feet"
-                  required
-                  style={{
-                    width: "100%",
-                    padding: "12px 14px",
-                    borderRadius: 10,
-                    border: "1px solid #cbd5e1",
-                    fontSize: 14,
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
+          <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+            <input type="hidden" name="intent" value="check_rank" />
+            <div>
+              <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginBottom: 6, fontWeight: 600 }}>
+                Your Store Domain
+              </label>
+              <input
+                type="text"
+                name="storeDomain"
+                required
+                maxLength={100}
+                defaultValue={lastChecked?.storeDomain || ""}
+                placeholder="e.g. allbirds.com or yourstore.myshopify.com"
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "12px 14px",
+                  borderRadius: 10,
+                  border: "1px solid #475569",
+                  background: "#0f172a",
+                  color: "#f8fafc",
+                  fontSize: 14,
+                }}
+              />
             </div>
-            <button
-              type="submit"
-              disabled={isBusy}
-              style={{
-                padding: "14px 20px",
-                borderRadius: 12,
-                border: "none",
-                background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                color: "#ffffff",
-                fontSize: 15,
-                fontWeight: 800,
-                cursor: isBusy ? "wait" : "pointer",
-              }}
-            >
-              {isBusy && activeIntent === "check"
-                ? "🔍 Searching Live AI Web Results (~8s)..."
-                : "🔍 Run Free Live AI Visibility Check"}
-            </button>
+            <div>
+              <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginBottom: 6, fontWeight: 600 }}>
+                What Buyers Ask AI
+              </label>
+              <input
+                type="text"
+                name="keyword"
+                required
+                maxLength={80}
+                defaultValue={lastChecked?.keyword || ""}
+                placeholder="e.g. best minimalist running shoes under $150"
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "12px 14px",
+                  borderRadius: 10,
+                  border: "1px solid #475569",
+                  background: "#0f172a",
+                  color: "#f8fafc",
+                  fontSize: 14,
+                }}
+              />
+            </div>
+            <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginTop: 4 }}>
+              <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                Runs a real-time Perplexity web observation (~5-10 seconds).
+              </span>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                style={{
+                  padding: "12px 24px",
+                  borderRadius: 10,
+                  border: "none",
+                  background: isSubmitting ? "#475569" : "linear-gradient(135deg, #6366f1, #0ea5e9)",
+                  color: "#fff",
+                  fontWeight: 700,
+                  fontSize: 15,
+                  cursor: isSubmitting ? "wait" : "pointer",
+                }}
+              >
+                {isSubmitting && submittingIntent === "check_rank"
+                  ? "Scanning Live AI Answers..."
+                  : "Check My AI Visibility Free →"}
+              </button>
+            </div>
           </Form>
 
-          {actionData?.error && (
-            <div style={{ marginTop: 14, padding: "10px 14px", borderRadius: 10, background: "#fef2f2", color: "#991b1b", fontSize: 13 }}>
-              {actionData.error}
+          {actionData && !actionData.ok && actionData.step === "error" && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: "10px 14px",
+                borderRadius: 10,
+                background: "rgba(239, 68, 68, 0.15)",
+                border: "1px solid rgba(239, 68, 68, 0.4)",
+                color: "#fca5a5",
+                fontSize: 13,
+              }}
+            >
+              ⚠ {actionData.error}
             </div>
           )}
+        </div>
 
-          {/* 检查结果 + 留邮箱解锁完整报告 */}
-          {result && (
-            <div style={{ marginTop: 24, paddingTop: 24, borderTop: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800 }}>
-                    Live Result for &ldquo;{result.query}&rdquo;
-                  </div>
-                  <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-                    Engine: {result.engineLabel} · Tracking: <strong>{result.brandOrDomain}</strong>
-                  </div>
+        {/* Live Result Preview */}
+        {lastChecked && (
+          <div
+            style={{
+              background: "rgba(15, 23, 42, 0.9)",
+              border: "1px solid rgba(99, 102, 241, 0.4)",
+              borderRadius: 16,
+              padding: 24,
+              marginBottom: 28,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 18 }}>
+              <div>
+                <div style={{ fontSize: 12, color: "#94a3b8" }}>
+                  Live Observation · {lastChecked.report.engineLabel} · {lastChecked.checkedAt.slice(0, 16).replace("T", " ")} UTC
                 </div>
-                <span
-                  style={{
-                    padding: "6px 14px",
-                    borderRadius: 999,
-                    fontSize: 13,
-                    fontWeight: 800,
-                    background: result.yourRank ? "#d1fae5" : "#fef3c7",
-                    color: result.yourRank ? "#065f46" : "#92400e",
-                  }}
-                >
-                  {result.yourRank
-                    ? `✓ Ranked #${result.yourRank} in Top 5`
-                    : "⚠ Not Ranked in Top 5 Yet"}
-                </span>
+                <h2 style={{ margin: "4px 0 0", fontSize: 20 }}>
+                  {lastChecked.storeDomain} for &ldquo;{lastChecked.keyword}&rdquo;
+                </h2>
               </div>
+              <div
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 999,
+                  fontWeight: 800,
+                  fontSize: 15,
+                  background: lastChecked.report.rank ? "rgba(16, 185, 129, 0.2)" : "rgba(239, 68, 68, 0.2)",
+                  color: lastChecked.report.rank ? "#6ee7b7" : "#fca5a5",
+                  border: lastChecked.report.rank ? "1px solid rgba(16, 185, 129, 0.4)" : "1px solid rgba(239, 68, 68, 0.4)",
+                }}
+              >
+                {lastChecked.report.rank
+                  ? `Ranked #${lastChecked.report.rank} in AI Results`
+                  : "Not Mentioned in Top AI Recommendations"}
+              </div>
+            </div>
 
-              {/* 免费展示前 3 名，解锁后展示完整 5 名 + 全部优化建议 */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {result.topResults
-                  .slice(0, unlocked ? 5 : 3)
-                  .map((item) => (
-                    <div
-                      key={item.rank}
+            {/* Top 3 Competitors */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#cbd5e1", marginBottom: 10 }}>
+                Top 3 Brands Currently Winning This AI Prompt:
+              </div>
+              <div style={{ display: "grid", gap: 10 }}>
+                {lastChecked.report.top3.map((b) => (
+                  <div
+                    key={b.rank}
+                    style={{
+                      background: "rgba(30, 41, 59, 0.7)",
+                      border: "1px solid rgba(148, 163, 184, 0.15)",
+                      borderRadius: 10,
+                      padding: "10px 14px",
+                      display: "flex",
+                      gap: 12,
+                      alignItems: "flex-start",
+                    }}
+                  >
+                    <span
                       style={{
-                        padding: "10px 14px",
-                        borderRadius: 10,
-                        background: result.yourRank === item.rank ? "#ecfdf5" : "#f8fafc",
-                        border: result.yourRank === item.rank ? "2px solid #10b981" : "1px solid #e2e8f0",
-                        display: "flex",
-                        gap: 12,
-                        alignItems: "flex-start",
+                        background: "#312e81",
+                        color: "#c7d2fe",
+                        fontWeight: 800,
+                        fontSize: 12,
+                        padding: "3px 8px",
+                        borderRadius: 6,
                       }}
                     >
-                      <span style={{ fontWeight: 800, color: "#0f172a" }}>#{item.rank}</span>
-                      <div style={{ fontSize: 13 }}>
-                        <strong>{item.brand}</strong>
-                        {item.product ? ` — ${item.product}` : ""}{" "}
-                        {item.domain && <span style={{ color: "#64748b", fontSize: 11 }}>({item.domain})</span>}
-                        <div style={{ color: "#475569", fontSize: 12, marginTop: 2 }}>{item.reason}</div>
-                      </div>
+                      #{b.rank}
+                    </span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{b.brand}</div>
+                      <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>{b.reason}</div>
                     </div>
-                  ))}
+                  </div>
+                ))}
               </div>
+            </div>
 
-              {!unlocked ? (
-                <div
-                  style={{
-                    padding: 20,
-                    borderRadius: 14,
-                    background: "linear-gradient(135deg, #0f172a 0%, #064e3b 100%)",
-                    color: "#fff",
-                  }}
-                >
-                  <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>
-                    🔓 Unlock Full Top 5 Report + Exact Fix Checklist
-                  </div>
-                  <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 14 }}>
-                    Enter your email to view the full gap analysis &amp; get notified the moment RankPulse launches on the Shopify App Store (first 10 merchants get 1 month Pro free).
-                  </div>
-                  <Form method="post" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                    <input type="hidden" name="intent" value="join_waitlist" />
-                    <input type="hidden" name="storeDomain" value={result.brandOrDomain} />
-                    <input type="hidden" name="keyword" value={result.query} />
-                    <input type="hidden" name="lastRank" value={result.yourRank ?? ""} />
+            {/* Teaser Gap */}
+            <div style={{ marginBottom: 20, padding: "12px 14px", borderRadius: 10, background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#fcd34d", marginBottom: 4 }}>
+                Key Signal Gap Detected:
+              </div>
+              <div style={{ fontSize: 13, color: "#fde68a" }}>{lastChecked.report.gapPreview}</div>
+            </div>
+
+            {/* Email Gate for Action Checklist & Waitlist */}
+            {!unlockedChecklist ? (
+              <div
+                style={{
+                  background: "linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(14, 165, 233, 0.15))",
+                  border: "1px solid rgba(99, 102, 241, 0.45)",
+                  borderRadius: 12,
+                  padding: 20,
+                }}
+              >
+                <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>
+                  Unlock Your Shopify Fix Checklist + Early Access Notification
+                </div>
+                <p style={{ fontSize: 13, color: "#cbd5e1", margin: "0 0 14px", lineHeight: 1.5 }}>
+                  Leave your email to unlock the step-by-step Shopify GEO fix checklist and get notified as soon as
+                  RankPulse launches on the Shopify App Store.
+                </p>
+                <Form method="post" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <input type="hidden" name="intent" value="join_waitlist" />
+                  <input type="hidden" name="storeDomain" value={lastChecked.storeDomain} />
+                  <input type="hidden" name="keyword" value={lastChecked.keyword} />
+                  <input type="hidden" name="lastRank" value={lastChecked.report.rank ?? ""} />
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                     <input
                       type="email"
                       name="email"
                       required
-                      placeholder="founder@yourstore.com"
+                      maxLength={120}
+                      placeholder="you@yourstore.com"
                       style={{
-                        flex: 1,
-                        minWidth: 220,
+                        flex: "1 1 240px",
                         padding: "11px 14px",
                         borderRadius: 10,
-                        border: "none",
+                        border: "1px solid #6366f1",
+                        background: "#0f172a",
+                        color: "#f8fafc",
                         fontSize: 14,
                       }}
                     />
                     <button
                       type="submit"
-                      disabled={isBusy}
+                      disabled={isSubmitting}
                       style={{
-                        padding: "11px 18px",
+                        padding: "11px 20px",
                         borderRadius: 10,
                         border: "none",
-                        background: "#10b981",
-                        color: "#fff",
+                        background: "#22c55e",
+                        color: "#052e16",
                         fontWeight: 800,
                         fontSize: 14,
                         cursor: "pointer",
                       }}
                     >
-                      {isBusy && activeIntent === "join_waitlist"
+                      {isSubmitting && submittingIntent === "join_waitlist"
                         ? "Unlocking..."
-                        : "Unlock Report & Join Waitlist →"}
+                        : "Unlock Checklist & Join Waitlist"}
                     </button>
-                  </Form>
-                </div>
-              ) : (
-                <div style={{ padding: 16, borderRadius: 12, background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
-                  <div style={{ fontWeight: 800, color: "#065f46", marginBottom: 8 }}>
-                    ✓ You&apos;re on the Early Access Waitlist! Full Gap Analysis Unlocked:
                   </div>
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155" }}>
-                    {result.competitorGaps.map((g, i) => (
-                      <li key={i}>{g}</li>
-                    ))}
-                    {result.optimizationSteps.map((s, i) => (
-                      <li key={`s-${i}`}>{s}</li>
-                    ))}
-                  </ul>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#cbd5e1", cursor: "pointer" }}>
+                    <input type="checkbox" name="consent" required />
+                    <span>
+                      I agree to receive launch updates from RankPulse and accept the{" "}
+                      <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: "#7dd3fc" }}>
+                        Privacy Policy
+                      </a>{" "}
+                      (unsubscribe anytime).
+                    </span>
+                  </label>
+                </Form>
+                {actionData && !actionData.ok && actionData.step === "waitlist_error" && (
+                  <div style={{ color: "#fca5a5", fontSize: 12, marginTop: 8 }}>⚠ {actionData.error}</div>
+                )}
+              </div>
+            ) : (
+              <div
+                style={{
+                  background: "rgba(16, 185, 129, 0.1)",
+                  border: "1px solid rgba(16, 185, 129, 0.35)",
+                  borderRadius: 12,
+                  padding: 20,
+                }}
+              >
+                <div style={{ fontWeight: 800, fontSize: 15, color: "#6ee7b7", marginBottom: 10 }}>
+                  ✓ You&apos;re on the Waitlist ({joinedEmail}) — Fix Checklist Unlocked
                 </div>
-              )}
-            </div>
-          )}
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#e2e8f0", marginBottom: 6 }}>
+                  Recommended Shopify GEO Actions:
+                </div>
+                <ul style={{ margin: 0, paddingLeft: 18, color: "#cbd5e1", fontSize: 13, lineHeight: 1.7 }}>
+                  {unlockedChecklist.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Footer */}
+        <div style={{ textAlign: "center", fontSize: 12, color: "#64748b", marginTop: 32 }}>
+          RankPulse Labs · Built for Shopify Merchants ·{" "}
+          <a href="/privacy" style={{ color: "#94a3b8", textDecoration: "underline" }}>
+            Privacy Policy
+          </a>
         </div>
       </div>
     </div>

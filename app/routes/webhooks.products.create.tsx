@@ -66,7 +66,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       faqs: llmOutput.faqs,
     });
 
-    await saveGeoSchemaMetafield(admin, product.id, schemaJsonLd);
+    await saveGeoSchemaMetafield(admin, product.id, schemaJsonLd, llmOutput.faqs);
     const audit = auditProductGeo({ ...product, hasGeoMetafield: true });
 
     await prisma.productGeoRecord.upsert({

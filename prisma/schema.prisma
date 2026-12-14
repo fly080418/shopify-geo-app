@@ -69,6 +69,7 @@ model ProductGeoRecord {
 
   @@unique([shop, productId])
   @@index([shop])
+  @@index([shop, isOptimized, updatedAt])
 }
 
 model RankHistory {

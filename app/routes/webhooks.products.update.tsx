@@ -11,40 +11,52 @@ import {
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: "$",
+  CAD: "$",
+  AUD: "$",
+  EUR: "€",
+  GBP: "£",
+  JPY: "¥",
+  CNY: "¥",
+};
+
 /**
- * 仅在明确货币上下文中按数值相等替换价格，避免误伤 "5 stars" / "9.99mm" / 句末标点，
- * 同时兼容 "10" / "10.0" / "10.00" / "1,000.00" 等格式。
+ * 单遍扫描：仅在明确货币上下文中按数值相等替换价格对（low/high 一次完成，避免 newLow===oldHigh 二次覆盖），
+ * 同时兼容 "10" / "10.0" / "10.00" / "1,000.00" 及币种符号/代码同步变更。
  */
-function replaceCurrencyPriceInText(
+function replaceCurrencyPricesInText(
   text: string,
-  oldAmount: number,
-  newAmount: number,
+  pairs: Array<{ oldAmount: number; newAmount: number }>,
   oldCurrency: string,
   newCurrency: string
 ): string {
-  if (!text || !Number.isFinite(oldAmount) || !Number.isFinite(newAmount)) return text;
-  const formattedNew = newAmount.toFixed(2);
+  if (!text || pairs.length === 0) return text;
   const escCur = oldCurrency.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  // 匹配前缀货币符号/代码（如 $9.99 / USD 9.99）或后缀币种代码（如 9.99 USD）
   const currencyNumRe = new RegExp(
     `((?:\\$|€|£|¥|(?:USD|EUR|GBP|CAD|AUD|JPY|${escCur})\\s*))(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)(?!\\d)|(?<![\\d.])(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)(\\s*(?:${escCur}))\\b`,
     "gi"
   );
+  const newSym = CURRENCY_SYMBOLS[newCurrency.toUpperCase()];
   return text.replace(
     currencyNumRe,
     (match, preSymbol, preNum, postNum, postCur) => {
       const rawNum = preNum || postNum;
       if (!rawNum) return match;
       const val = parseFloat(String(rawNum).replace(/,/g, ""));
-      if (!Number.isFinite(val) || Math.abs(val - oldAmount) >= 0.005) {
-        return match;
-      }
+      if (!Number.isFinite(val)) return match;
+      const hit = pairs.find((p) => Math.abs(val - p.oldAmount) < 0.005);
+      if (!hit) return match;
+      const formattedNew = hit.newAmount.toFixed(2);
       if (preNum) {
-        const updatedPrefix =
-          oldCurrency !== newCurrency &&
-          String(preSymbol).trim().toUpperCase() === oldCurrency.toUpperCase()
-            ? String(preSymbol).replace(new RegExp(escCur, "i"), newCurrency)
-            : String(preSymbol);
+        let updatedPrefix = String(preSymbol);
+        if (oldCurrency !== newCurrency) {
+          if (updatedPrefix.trim().toUpperCase() === oldCurrency.toUpperCase()) {
+            updatedPrefix = updatedPrefix.replace(new RegExp(escCur, "i"), newCurrency);
+          } else if (/^[\$€£¥]$/.test(updatedPrefix.trim()) && newSym) {
+            updatedPrefix = updatedPrefix.replace(/[\$€£¥]/, newSym);
+          }
+        }
         return `${updatedPrefix}${formattedNew}`;
       }
       const updatedSuffix =
@@ -123,46 +135,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const newHighPrice = updatedProduct.maxPrice ? parseFloat(updatedProduct.maxPrice) : NaN;
       const newCurrency = updatedProduct.currencyCode || oldCurrency;
 
+      const pairs: Array<{ oldAmount: number; newAmount: number }> = [];
       if (
         Number.isFinite(oldLowPrice) &&
         Number.isFinite(newLowPrice) &&
         (Math.abs(oldLowPrice - newLowPrice) >= 0.005 || oldCurrency !== newCurrency)
       ) {
-        syncedSummary = replaceCurrencyPriceInText(
-          syncedSummary,
-          oldLowPrice,
-          newLowPrice,
-          oldCurrency,
-          newCurrency
-        );
-        syncedFaqJson = replaceCurrencyPriceInText(
-          syncedFaqJson,
-          oldLowPrice,
-          newLowPrice,
-          oldCurrency,
-          newCurrency
-        );
+        pairs.push({ oldAmount: oldLowPrice, newAmount: newLowPrice });
       }
-
       if (
         Number.isFinite(oldHighPrice) &&
         Number.isFinite(newHighPrice) &&
         (Math.abs(oldHighPrice - newHighPrice) >= 0.005 || oldCurrency !== newCurrency)
       ) {
-        syncedSummary = replaceCurrencyPriceInText(
-          syncedSummary,
-          oldHighPrice,
-          newHighPrice,
-          oldCurrency,
-          newCurrency
-        );
-        syncedFaqJson = replaceCurrencyPriceInText(
-          syncedFaqJson,
-          oldHighPrice,
-          newHighPrice,
-          oldCurrency,
-          newCurrency
-        );
+        pairs.push({ oldAmount: oldHighPrice, newAmount: newHighPrice });
+      }
+      if (pairs.length > 0) {
+        syncedSummary = replaceCurrencyPricesInText(syncedSummary, pairs, oldCurrency, newCurrency);
+        syncedFaqJson = replaceCurrencyPricesInText(syncedFaqJson, pairs, oldCurrency, newCurrency);
       }
 
       let faqs: Array<{ question: string; answer: string }> = [];

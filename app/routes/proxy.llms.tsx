@@ -81,7 +81,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const products = await prisma.productGeoRecord.findMany({
     where: { shop },
-    orderBy: { geoScore: "desc" },
+    orderBy: [{ isOptimized: "desc" }, { updatedAt: "desc" }],
     take: 100,
   });
 

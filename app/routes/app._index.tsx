@@ -260,7 +260,110 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     let fixed = 0;
+    let failed = 0;
+    let lastError = "";
     for (const target of missingAlt) {
+      try {
+        const llmOutput = await generateGeoOptimization(target, {
+          targetLanguage: settings.targetLanguage,
+          brandVoice: settings.brandVoice,
+        });
+        await updateProductImageAltText(
+          admin,
+          target.id,
+          target.imageId,
+          llmOutput.imageAltText
+        );
+        const existing = recordMap.get(target.id);
+        let updatedSchema = existing?.schemaJsonLd || "";
+        if (existing?.isOptimized) {
+          let faqs: Array<{ question: string; answer: string }> = [];
+          try {
+            faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+              question: string;
+              answer: string;
+            }>;
+          } catch {
+            faqs = [];
+          }
+          updatedSchema = buildProductJsonLd({
+            shopDomain: settings.primaryDomain || shop,
+            product: { ...target, imageAltText: llmOutput.imageAltText },
+            aiSummary: existing.aiSummary,
+            imageAltText: llmOutput.imageAltText,
+            faqs,
+          });
+          await saveGeoSchemaMetafield(admin, target.id, updatedSchema, faqs);
+        }
+        const audit = auditProductGeo(target);
+        await prisma.productGeoRecord.upsert({
+          where: { shop_productId: { shop, productId: target.id } },
+          update: {
+            imageAltText: llmOutput.imageAltText,
+            ...(updatedSchema ? { schemaJsonLd: updatedSchema } : {}),
+          },
+          create: {
+            shop,
+            productId: target.id,
+            title: target.title,
+            handle: target.handle,
+            geoScore: audit.score,
+            issuesJson: JSON.stringify(audit.issues),
+            imageAltText: llmOutput.imageAltText,
+            isOptimized: target.hasGeoMetafield,
+          },
+        });
+        fixed += 1;
+      } catch (err) {
+        failed += 1;
+        lastError = err instanceof Error ? err.message : "AI engine error";
+        console.error(`batch_fix_image failed for ${target.id}:`, err);
+      }
+    }
+
+    if (fixed > 0) {
+      await prisma.shopSettings.update({
+        where: { shop },
+        data: { optimizedCount: { increment: fixed } },
+      });
+    }
+
+    if (fixed === 0 && failed > 0) {
+      return json(
+        {
+          success: false,
+          error: `Batch Alt-Text failed for all ${failed} items (no quota deducted): ${lastError}`,
+        },
+        { status: 502 }
+      );
+    }
+
+    return json({
+      success: true,
+      message:
+        failed > 0
+          ? `Batch fixed Alt-Text for ${fixed} products (${failed} failed, quota only charged for ${fixed}).`
+          : `Batch fixed Visual Search Image Alt-Text & ImageObject for ${fixed} products!`,
+    });
+  }
+
+  if (intent === "fix_image") {
+    const limit = PLAN_LIMITS[settings.plan] ?? 5;
+    if (settings.optimizedCount >= limit) {
+      return json(
+        {
+          error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter or Pro.`,
+          success: false,
+        },
+        { status: 403 }
+      );
+    }
+    const productId = String(formData.get("productId") || "");
+    const target = productId ? await fetchShopifyProductById(admin, productId) : null;
+    if (!target) {
+      return json({ error: "Product not found", success: false }, { status: 404 });
+    }
+    try {
       const llmOutput = await generateGeoOptimization(target, {
         targetLanguage: settings.targetLanguage,
         brandVoice: settings.brandVoice,
@@ -271,13 +374,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         target.imageId,
         llmOutput.imageAltText
       );
-      const existing = recordMap.get(target.id);
+      const existing = await prisma.productGeoRecord.findUnique({
+        where: { shop_productId: { shop, productId: target.id } },
+      });
       let updatedSchema = existing?.schemaJsonLd || "";
       if (existing?.isOptimized) {
-        const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
-          question: string;
-          answer: string;
-        }>;
+        let faqs: Array<{ question: string; answer: string }> = [];
+        try {
+          faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+            question: string;
+            answer: string;
+          }>;
+        } catch {
+          faqs = [];
+        }
         updatedSchema = buildProductJsonLd({
           shopDomain: settings.primaryDomain || shop,
           product: { ...target, imageAltText: llmOutput.imageAltText },
@@ -305,92 +415,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           isOptimized: target.hasGeoMetafield,
         },
       });
-      fixed += 1;
-    }
-
-    if (fixed > 0) {
       await prisma.shopSettings.update({
         where: { shop },
-        data: { optimizedCount: { increment: fixed } },
+        data: { optimizedCount: { increment: 1 } },
       });
-    }
-
-    return json({
-      success: true,
-      message: `Batch fixed Visual Search Image Alt-Text & ImageObject for ${fixed} products!`,
-    });
-  }
-
-  if (intent === "fix_image") {
-    const limit = PLAN_LIMITS[settings.plan] ?? 5;
-    if (settings.optimizedCount >= limit) {
+      return json({
+        success: true,
+        message: `Optimized visual search Alt-Text & ImageObject for "${target.title}"!`,
+      });
+    } catch (err) {
+      console.error(`fix_image failed for ${target.id}:`, err);
       return json(
         {
-          error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter or Pro.`,
           success: false,
+          error: `AI Alt-Text generation failed (no quota deducted): ${err instanceof Error ? err.message : "Unknown error"}`,
         },
-        { status: 403 }
+        { status: 502 }
       );
     }
-    const productId = String(formData.get("productId") || "");
-    const target = productId ? await fetchShopifyProductById(admin, productId) : null;
-    if (!target) {
-      return json({ error: "Product not found", success: false }, { status: 404 });
-    }
-    const llmOutput = await generateGeoOptimization(target, {
-      targetLanguage: settings.targetLanguage,
-      brandVoice: settings.brandVoice,
-    });
-    await updateProductImageAltText(
-      admin,
-      target.id,
-      target.imageId,
-      llmOutput.imageAltText
-    );
-    const existing = await prisma.productGeoRecord.findUnique({
-      where: { shop_productId: { shop, productId: target.id } },
-    });
-    let updatedSchema = existing?.schemaJsonLd || "";
-    if (existing?.isOptimized) {
-      const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
-        question: string;
-        answer: string;
-      }>;
-      updatedSchema = buildProductJsonLd({
-        shopDomain: settings.primaryDomain || shop,
-        product: { ...target, imageAltText: llmOutput.imageAltText },
-        aiSummary: existing.aiSummary,
-        imageAltText: llmOutput.imageAltText,
-        faqs,
-      });
-      await saveGeoSchemaMetafield(admin, target.id, updatedSchema, faqs);
-    }
-    const audit = auditProductGeo(target);
-    await prisma.productGeoRecord.upsert({
-      where: { shop_productId: { shop, productId: target.id } },
-      update: {
-        imageAltText: llmOutput.imageAltText,
-        ...(updatedSchema ? { schemaJsonLd: updatedSchema } : {}),
-      },
-      create: {
-        shop,
-        productId: target.id,
-        title: target.title,
-        handle: target.handle,
-        geoScore: audit.score,
-        issuesJson: JSON.stringify(audit.issues),
-        imageAltText: llmOutput.imageAltText,
-        isOptimized: target.hasGeoMetafield,
-      },
-    });
-    await prisma.shopSettings.update({
-      where: { shop },
-      data: { optimizedCount: { increment: 1 } },
-    });
-    return json({
-      success: true,
-      message: `Optimized visual search Alt-Text & ImageObject for "${target.title}"!`,
-    });
   }
 
   const limit = PLAN_LIMITS[settings.plan] ?? 5;
@@ -424,65 +466,88 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     let count = 0;
+    let failed = 0;
+    let lastError = "";
     for (const target of candidates) {
-      const llmOutput = await generateGeoOptimization(target, {
-        targetLanguage: settings.targetLanguage,
-        brandVoice: settings.brandVoice,
-      });
-      const schemaJsonLd = buildProductJsonLd({
-        shopDomain: settings.primaryDomain || shop,
-        product: target,
-        aiSummary: llmOutput.aiSummary,
-        imageAltText: llmOutput.imageAltText,
-        faqs: llmOutput.faqs,
-      });
-      await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
-      await updateProductImageAltText(
-        admin,
-        target.id,
-        target.imageId,
-        llmOutput.imageAltText
-      );
-      const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
+      try {
+        const llmOutput = await generateGeoOptimization(target, {
+          targetLanguage: settings.targetLanguage,
+          brandVoice: settings.brandVoice,
+        });
+        const schemaJsonLd = buildProductJsonLd({
+          shopDomain: settings.primaryDomain || shop,
+          product: target,
+          aiSummary: llmOutput.aiSummary,
+          imageAltText: llmOutput.imageAltText,
+          faqs: llmOutput.faqs,
+        });
+        await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
+        await updateProductImageAltText(
+          admin,
+          target.id,
+          target.imageId,
+          llmOutput.imageAltText
+        );
+        const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
 
-      await prisma.productGeoRecord.upsert({
-        where: { shop_productId: { shop, productId: target.id } },
-        update: {
-          geoScore: newAudit.score,
-          issuesJson: JSON.stringify(newAudit.issues),
-          aiSummary: llmOutput.aiSummary,
-          imageAltText: llmOutput.imageAltText,
-          faqJson: JSON.stringify(llmOutput.faqs),
-          schemaJsonLd,
-          isOptimized: true,
-          lastOptimizedAt: new Date(),
-        },
-        create: {
-          shop,
-          productId: target.id,
-          title: target.title,
-          handle: target.handle,
-          geoScore: newAudit.score,
-          issuesJson: JSON.stringify(newAudit.issues),
-          aiSummary: llmOutput.aiSummary,
-          imageAltText: llmOutput.imageAltText,
-          faqJson: JSON.stringify(llmOutput.faqs),
-          schemaJsonLd,
-          isOptimized: true,
-          lastOptimizedAt: new Date(),
-        },
-      });
-      count += 1;
+        await prisma.productGeoRecord.upsert({
+          where: { shop_productId: { shop, productId: target.id } },
+          update: {
+            geoScore: newAudit.score,
+            issuesJson: JSON.stringify(newAudit.issues),
+            aiSummary: llmOutput.aiSummary,
+            imageAltText: llmOutput.imageAltText,
+            faqJson: JSON.stringify(llmOutput.faqs),
+            schemaJsonLd,
+            isOptimized: true,
+            lastOptimizedAt: new Date(),
+          },
+          create: {
+            shop,
+            productId: target.id,
+            title: target.title,
+            handle: target.handle,
+            geoScore: newAudit.score,
+            issuesJson: JSON.stringify(newAudit.issues),
+            aiSummary: llmOutput.aiSummary,
+            imageAltText: llmOutput.imageAltText,
+            faqJson: JSON.stringify(llmOutput.faqs),
+            schemaJsonLd,
+            isOptimized: true,
+            lastOptimizedAt: new Date(),
+          },
+        });
+        count += 1;
+      } catch (err) {
+        failed += 1;
+        lastError = err instanceof Error ? err.message : "AI engine error";
+        console.error(`batch optimize failed for ${target.id}:`, err);
+      }
     }
 
-    await prisma.shopSettings.update({
-      where: { shop },
-      data: { optimizedCount: { increment: count } },
-    });
+    if (count > 0) {
+      await prisma.shopSettings.update({
+        where: { shop },
+        data: { optimizedCount: { increment: count } },
+      });
+    }
+
+    if (count === 0 && failed > 0) {
+      return json(
+        {
+          success: false,
+          error: `Batch optimization failed for all ${failed} products (no quota deducted): ${lastError}`,
+        },
+        { status: 502 }
+      );
+    }
 
     return json({
       success: true,
-      message: `Batch optimized ${count} products and injected JSON-LD Schema!`,
+      message:
+        failed > 0
+          ? `Batch optimized ${count} products (${failed} failed, quota only charged for ${count}).`
+          : `Batch optimized ${count} products and injected JSON-LD Schema!`,
     });
   }
 
@@ -499,64 +564,75 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  const llmOutput = await generateGeoOptimization(target, {
-        targetLanguage: settings.targetLanguage,
-        brandVoice: settings.brandVoice,
-      });
-  const schemaJsonLd = buildProductJsonLd({
-    shopDomain: settings.primaryDomain || shop,
-    product: target,
-    aiSummary: llmOutput.aiSummary,
-    imageAltText: llmOutput.imageAltText,
-    faqs: llmOutput.faqs,
-  });
-
-  await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
-  await updateProductImageAltText(
-    admin,
-    target.id,
-    target.imageId,
-    llmOutput.imageAltText
-  );
-
-  const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
-  await prisma.productGeoRecord.upsert({
-    where: { shop_productId: { shop, productId: target.id } },
-    update: {
-      geoScore: newAudit.score,
-      issuesJson: JSON.stringify(newAudit.issues),
+  try {
+    const llmOutput = await generateGeoOptimization(target, {
+      targetLanguage: settings.targetLanguage,
+      brandVoice: settings.brandVoice,
+    });
+    const schemaJsonLd = buildProductJsonLd({
+      shopDomain: settings.primaryDomain || shop,
+      product: target,
       aiSummary: llmOutput.aiSummary,
       imageAltText: llmOutput.imageAltText,
-      faqJson: JSON.stringify(llmOutput.faqs),
-      schemaJsonLd,
-      isOptimized: true,
-      lastOptimizedAt: new Date(),
-    },
-    create: {
-      shop,
-      productId: target.id,
-      title: target.title,
-      handle: target.handle,
-      geoScore: newAudit.score,
-      issuesJson: JSON.stringify(newAudit.issues),
-      aiSummary: llmOutput.aiSummary,
-      imageAltText: llmOutput.imageAltText,
-      faqJson: JSON.stringify(llmOutput.faqs),
-      schemaJsonLd,
-      isOptimized: true,
-      lastOptimizedAt: new Date(),
-    },
-  });
+      faqs: llmOutput.faqs,
+    });
 
-  await prisma.shopSettings.update({
-    where: { shop },
-    data: { optimizedCount: { increment: 1 } },
-  });
+    await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
+    await updateProductImageAltText(
+      admin,
+      target.id,
+      target.imageId,
+      llmOutput.imageAltText
+    );
 
-  return json({
-    success: true,
-    message: `Optimized "${target.title}" and injected JSON-LD Schema!`,
-  });
+    const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
+    await prisma.productGeoRecord.upsert({
+      where: { shop_productId: { shop, productId: target.id } },
+      update: {
+        geoScore: newAudit.score,
+        issuesJson: JSON.stringify(newAudit.issues),
+        aiSummary: llmOutput.aiSummary,
+        imageAltText: llmOutput.imageAltText,
+        faqJson: JSON.stringify(llmOutput.faqs),
+        schemaJsonLd,
+        isOptimized: true,
+        lastOptimizedAt: new Date(),
+      },
+      create: {
+        shop,
+        productId: target.id,
+        title: target.title,
+        handle: target.handle,
+        geoScore: newAudit.score,
+        issuesJson: JSON.stringify(newAudit.issues),
+        aiSummary: llmOutput.aiSummary,
+        imageAltText: llmOutput.imageAltText,
+        faqJson: JSON.stringify(llmOutput.faqs),
+        schemaJsonLd,
+        isOptimized: true,
+        lastOptimizedAt: new Date(),
+      },
+    });
+
+    await prisma.shopSettings.update({
+      where: { shop },
+      data: { optimizedCount: { increment: 1 } },
+    });
+
+    return json({
+      success: true,
+      message: `Optimized "${target.title}" and injected JSON-LD Schema!`,
+    });
+  } catch (err) {
+    console.error(`single optimize failed for ${target.id}:`, err);
+    return json(
+      {
+        success: false,
+        error: `AI optimization failed (no quota deducted): ${err instanceof Error ? err.message : "Unknown error"}`,
+      },
+      { status: 502 }
+    );
+  }
 };
 
 export default function GeoDashboard() {
