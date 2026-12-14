@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
@@ -10,11 +11,13 @@ import {
 
 function checkAdminAuth(request: Request): boolean {
   const secret = process.env.ADMIN_SECRET;
-  // 安全红线：未配置 ADMIN_SECRET 环境变量时默认拒绝一切访问，绝不留硬编码后门
+  // 安全红线：未配置 ADMIN_SECRET 环境变量时默认拒绝一切访问，并使用恒定时间比对防时序攻击
   if (!secret || secret.trim().length < 8) return false;
   const url = new URL(request.url);
-  const key = url.searchParams.get("key") || "";
-  return key === secret;
+  const provided =
+    request.headers.get("x-admin-secret") || url.searchParams.get("key") || "";
+  if (provided.length !== secret.length) return false;
+  return timingSafeEqual(Buffer.from(provided), Buffer.from(secret));
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {

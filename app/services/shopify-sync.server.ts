@@ -29,10 +29,14 @@ const FETCH_PRODUCTS_QUERY = `#graphql
           }
           totalInventory
           tracksInventory
+          variantsCount {
+            count
+          }
           variants(first: 10) {
             edges {
               node {
                 sku
+                inventoryPolicy
               }
             }
           }
@@ -100,7 +104,10 @@ export async function fetchShopifyProducts(
             } | null;
             totalInventory?: number | null;
             tracksInventory?: boolean | null;
-            variants?: { edges?: Array<{ node: { sku?: string | null } }> };
+            variantsCount?: { count: number } | null;
+            variants?: {
+              edges?: Array<{ node: { sku?: string | null; inventoryPolicy?: string | null } }>;
+            };
             priceRangeV2?: {
               minVariantPrice?: { amount: string; currencyCode: string };
               maxVariantPrice?: { amount: string; currencyCode: string };
@@ -123,7 +130,9 @@ export async function fetchShopifyProducts(
   return edges.map(({ node }) => {
     const variantNodes = (node.variants?.edges || []).map((e) => e.node);
     const firstSku = variantNodes.find((v) => v.sku)?.sku || undefined;
+    const allowsBackorder = variantNodes.some((v) => v.inventoryPolicy === "CONTINUE");
     const inStock =
+      allowsBackorder ||
       node.tracksInventory === false ||
       node.totalInventory === null ||
       node.totalInventory === undefined ||
@@ -141,7 +150,7 @@ export async function fetchShopifyProducts(
       currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
       sku: firstSku,
       inStock,
-      variantCount: variantNodes.length || 1,
+      variantCount: node.variantsCount?.count || variantNodes.length || 1,
       imageUrl: node.featuredImage?.url,
       imageId: node.featuredMedia?.id || node.featuredImage?.id,
       imageAltText: node.featuredImage?.altText || "",
@@ -175,10 +184,14 @@ export async function fetchShopifyProductById(
           }
           totalInventory
           tracksInventory
+          variantsCount {
+            count
+          }
           variants(first: 10) {
             edges {
               node {
                 sku
+                inventoryPolicy
               }
             }
           }
@@ -214,7 +227,10 @@ export async function fetchShopifyProductById(
         featuredMedia?: { id: string } | null;
         totalInventory?: number | null;
         tracksInventory?: boolean | null;
-        variants?: { edges?: Array<{ node: { sku?: string | null } }> };
+        variantsCount?: { count: number } | null;
+        variants?: {
+          edges?: Array<{ node: { sku?: string | null; inventoryPolicy?: string | null } }>;
+        };
         priceRangeV2?: {
           minVariantPrice?: { amount: string; currencyCode: string };
           maxVariantPrice?: { amount: string; currencyCode: string };
@@ -233,7 +249,9 @@ export async function fetchShopifyProductById(
   if (!node) return null;
   const variantNodes = (node.variants?.edges || []).map((e) => e.node);
   const firstSku = variantNodes.find((v) => v.sku)?.sku || undefined;
+  const allowsBackorder = variantNodes.some((v) => v.inventoryPolicy === "CONTINUE");
   const inStock =
+    allowsBackorder ||
     node.tracksInventory === false ||
     node.totalInventory === null ||
     node.totalInventory === undefined ||
@@ -251,7 +269,7 @@ export async function fetchShopifyProductById(
     currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
     sku: firstSku,
     inStock,
-    variantCount: variantNodes.length || 1,
+    variantCount: node.variantsCount?.count || variantNodes.length || 1,
     imageUrl: node.featuredImage?.url,
     imageId: node.featuredMedia?.id || node.featuredImage?.id,
     imageAltText: node.featuredImage?.altText || "",
@@ -260,12 +278,11 @@ export async function fetchShopifyProductById(
 }
 
 /**
- * 获取店铺真实对外主域名（如 www.mybrand.com），未绑定自定义域名时回退为 fallbackShop
+ * 获取店铺真实对外主域名（如 www.mybrand.com），失败时返回 null（绝不把 myshopify 锁死进 DB）
  */
 export async function fetchShopPrimaryDomain(
-  admin: AdminGraphqlClient,
-  fallbackShop: string
-): Promise<string> {
+  admin: AdminGraphqlClient
+): Promise<string | null> {
   try {
     const res = await admin.graphql(`#graphql
       query FetchShopPrimaryDomain {
@@ -279,9 +296,9 @@ export async function fetchShopPrimaryDomain(
     const json = (await res.json()) as {
       data?: { shop?: { primaryDomain?: { host?: string } } };
     };
-    return json.data?.shop?.primaryDomain?.host || fallbackShop;
+    return json.data?.shop?.primaryDomain?.host || null;
   } catch {
-    return fallbackShop;
+    return null;
   }
 }
 

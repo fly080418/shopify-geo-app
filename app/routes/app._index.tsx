@@ -47,11 +47,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const shop = session.shop;
 
   let settings = await getMonthlyShopSettings(shop);
-  if (!settings.primaryDomain) {
-    const detected = await fetchShopPrimaryDomain(admin, shop);
+  const detectedDomain = await fetchShopPrimaryDomain(admin);
+  if (detectedDomain && detectedDomain !== settings.primaryDomain) {
+    // 拿到真实主域名且发生变化时更新缓存，同时清空旧域名的 llmsTxtContent 缓存以便重建
     settings = await prisma.shopSettings.update({
       where: { shop },
-      data: { primaryDomain: detected },
+      data: { primaryDomain: detectedDomain, llmsTxtContent: "" },
     });
   }
   const primaryDomain = settings.primaryDomain || shop;
@@ -205,11 +206,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const intent = String(formData.get("intent") || "single");
 
   let settings = await getMonthlyShopSettings(shop);
-  if (!settings.primaryDomain) {
-    const detected = await fetchShopPrimaryDomain(admin, shop);
+  const detectedDomain = await fetchShopPrimaryDomain(admin);
+  if (detectedDomain && detectedDomain !== settings.primaryDomain) {
+    // 拿到真实主域名且发生变化时更新缓存，同时清空旧域名的 llmsTxtContent 缓存以便重建
     settings = await prisma.shopSettings.update({
       where: { shop },
-      data: { primaryDomain: detected },
+      data: { primaryDomain: detectedDomain, llmsTxtContent: "" },
     });
   }
   const primaryDomain = settings.primaryDomain || shop;

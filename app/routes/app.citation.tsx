@@ -131,8 +131,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // 原子条件扣减 AI 联网查询额度（防止并发连点绕过限流）
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
   if (queryIntents.includes(intent)) {
-    const quotaSettings = await getMonthlyShopSettings(shop);
-    const maxQueries = AI_QUERY_LIMITS[quotaSettings.plan] ?? 5;
+    const maxQueries = AI_QUERY_LIMITS[actionSettings.plan] ?? 5;
     const costUnits = intent === "batch_hallucination_audit" ? 3 : 1;
     const claimed = await prisma.shopSettings.updateMany({
       where: { shop, aiQueryCount: { lte: maxQueries - costUnits } },
@@ -141,7 +140,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (claimed.count === 0) {
       return json(
         {
-          error: `You have reached your ${quotaSettings.plan} plan AI query limit (${quotaSettings.aiQueryCount}/${maxQueries}). Upgrade to Starter (50) or Pro (300) for more live checks.`,
+          error: `You have reached your ${actionSettings.plan} plan AI query limit (${actionSettings.aiQueryCount}/${maxQueries}). Upgrade to Starter (50) or Pro (300) for more live checks.`,
         },
         { status: 403 }
       );
