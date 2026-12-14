@@ -183,6 +183,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       } catch {
         parsedIssues = [];
       }
+      let displayScore = r.geoScore;
+      if (r.priceStale) {
+        const staleMsg = "Price changed in Shopify — re-run Auto-Fix to refresh AI summary & FAQs.";
+        if (!parsedIssues.some((i) => i.startsWith("Price changed"))) {
+          parsedIssues = [staleMsg, ...parsedIssues];
+        }
+        displayScore = Math.max(10, displayScore - 10);
+      }
       let parsedFaqs: Array<{ question: string; answer: string }> = [];
       try {
         parsedFaqs = JSON.parse(r.faqJson || "[]") as Array<{
@@ -196,7 +204,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         id: r.productId,
         title: r.title,
         handle: r.handle,
-        geoScore: r.geoScore,
+        geoScore: displayScore,
         issues: parsedIssues,
         isOptimized: r.isOptimized,
         aiSummary: r.aiSummary,
@@ -659,6 +667,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         faqJson: JSON.stringify(llmOutput.faqs),
         schemaJsonLd,
         isOptimized: true,
+        priceStale: false,
         lastOptimizedAt: new Date(),
       },
       create: {
@@ -673,6 +682,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         faqJson: JSON.stringify(llmOutput.faqs),
         schemaJsonLd,
         isOptimized: true,
+        priceStale: false,
         lastOptimizedAt: new Date(),
       },
     });

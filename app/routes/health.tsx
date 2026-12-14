@@ -12,6 +12,7 @@ export const loader = async () => {
       prisma.hallucinationAlert.findFirst({
         select: { id: true, productId: true, rawAnswer: true, citationsJson: true },
       }),
+      prisma.productGeoRecord.findFirst({ select: { id: true, priceStale: true } }),
       prisma.publicCheckDay.findFirst({ select: { day: true } }),
       prisma.waitlistLead.findFirst({ select: { id: true } }),
     ]);
