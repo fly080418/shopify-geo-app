@@ -161,9 +161,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       : Promise.resolve([]),
     validReportShop
       ? prisma.aiTrafficEvent
-          .findMany({
+          .groupBy({
+            by: ["source"],
             where: { shop: validReportShop, createdAt: { gte: since30d } },
-            select: { source: true },
+            _count: { _all: true },
           })
           .catch(() => [])
       : Promise.resolve([]),
@@ -187,7 +188,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     };
   });
 
-  const humanTraffic = reportTraffic.filter((t) => !t.source.startsWith("bot_"));
+  const trafficCountMap = new Map(reportTraffic.map((t) => [t.source, t._count._all]));
+  const humanTrafficTotal =
+    (trafficCountMap.get("chatgpt") ?? 0) +
+    (trafficCountMap.get("perplexity") ?? 0) +
+    (trafficCountMap.get("claude") ?? 0) +
+    (trafficCountMap.get("gemini") ?? 0);
 
   return json({
     authorized: true as const,
@@ -221,11 +227,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       createdAt: r.createdAt.toISOString(),
     })),
     reportTrafficSummary: {
-      total: humanTraffic.length,
-      chatgpt: humanTraffic.filter((t) => t.source === "chatgpt").length,
-      perplexity: humanTraffic.filter((t) => t.source === "perplexity").length,
-      claude: humanTraffic.filter((t) => t.source === "claude").length,
-      gemini: humanTraffic.filter((t) => t.source === "gemini").length,
+      total: humanTrafficTotal,
+      chatgpt: trafficCountMap.get("chatgpt") ?? 0,
+      perplexity: trafficCountMap.get("perplexity") ?? 0,
+      claude: trafficCountMap.get("claude") ?? 0,
+      gemini: trafficCountMap.get("gemini") ?? 0,
     },
     generatedAt: new Date().toISOString(),
   });
@@ -248,8 +254,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const foundHashed = await prisma.agencyAccount.findUnique({ where: { apiKey: keyHash } });
       if (foundHashed) {
         cookieToken = keyHash;
-      } else {
-        // 平滑兼容历史明文 rpa_ Key：命中后原地升级为 SHA-256 哈希，避免存量账号被锁死
+      } else if (/^rpa_[0-9a-f]{32}$/.test(key)) {
+        // 仅允许合法原始 rpa_ 格式触发历史明文 Key 原地升级，彻底防止 pass-the-hash 覆盖账号
         const foundLegacy = await prisma.agencyAccount.findUnique({ where: { apiKey: key } });
         if (foundLegacy) {
           await prisma.agencyAccount.update({
@@ -522,10 +528,13 @@ export default function AgencyPortal() {
                 <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>App-owned $app:geo schema</div>
               </div>
               <div style={{ padding: 16, borderRadius: 12, border: "1px solid #e2e8f0", background: "#fff" }}>
-                <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>AI-Referred Events (30d)</div>
-                <div style={{ fontSize: 28, fontWeight: 900, color: "#0284c7", marginTop: 4 }}>{reportTrafficSummary.total}</div>
+                <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>Live AI Visibility Checks</div>
+                <div style={{ fontSize: 28, fontWeight: 900, color: "#0284c7", marginTop: 4 }}>
+                  {reportRanks.filter((r) => r.rank !== null).length}
+                  <span style={{ fontSize: 14, color: "#94a3b8" }}>/{reportRanks.length}</span>
+                </div>
                 <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>
-                  GPT {reportTrafficSummary.chatgpt} · PPLX {reportTrafficSummary.perplexity} · Claude {reportTrafficSummary.claude}
+                  Recent queries mentioning store
                 </div>
               </div>
             </div>
