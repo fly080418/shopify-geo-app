@@ -106,13 +106,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     })
   );
 
-  const avgScore =
-    records.length > 0
-      ? Math.round(
-          records.reduce((acc, r) => acc + r.geoScore, 0) / records.length
-        )
-      : 0;
-  const optimizedTotal = records.filter((r) => r.isOptimized).length;
+  // 全店聚合统计，避免翻页时 avgScore / optimizedTotal / totalProducts 随当前页漂移
+  const [storeAgg, storeOptimizedTotal] = await Promise.all([
+    prisma.productGeoRecord.aggregate({
+      where: { shop },
+      _avg: { geoScore: true },
+      _count: { _all: true },
+    }),
+    prisma.productGeoRecord.count({
+      where: { shop, isOptimized: true },
+    }),
+  ]);
+  const avgScore = Math.round(storeAgg._avg.geoScore ?? 0);
+  const optimizedTotal = storeOptimizedTotal;
+  const totalProducts = storeAgg._count._all;
   const planLimit = PLAN_LIMITS[settings.plan] ?? 5;
 
   // 统计最近 30 天真实 AI 引擎引流访客（表未迁移完时优雅降级为 0，绝不导致整页 500）
@@ -153,7 +160,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     autoOptimize: settings.autoOptimize,
     avgScore,
     optimizedTotal,
-    totalProducts: records.length,
+    totalProducts,
     hasNextPage,
     endCursor,
     isPaginated: Boolean(afterCursor),
@@ -238,7 +245,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const afterCursor = String(formData.get("after") || "") || null;
     const { products: allProducts } = await fetchShopifyProductsPage(admin, 50, afterCursor);
     const existingRecords = await prisma.productGeoRecord.findMany({
-      where: { shop },
+      where: { shop, productId: { in: allProducts.map((p) => p.id) } },
     });
     const recordMap = new Map(existingRecords.map((r) => [r.productId, r]));
     const missingAlt = allProducts

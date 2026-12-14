@@ -12,6 +12,51 @@ import {
 } from "../services/shopify-sync.server";
 
 /**
+ * 仅在明确货币上下文中按数值相等替换价格，避免误伤 "5 stars" / "9.99mm" / 句末标点，
+ * 同时兼容 "10" / "10.0" / "10.00" / "1,000.00" 等格式。
+ */
+function replaceCurrencyPriceInText(
+  text: string,
+  oldAmount: number,
+  newAmount: number,
+  oldCurrency: string,
+  newCurrency: string
+): string {
+  if (!text || !Number.isFinite(oldAmount) || !Number.isFinite(newAmount)) return text;
+  const formattedNew = newAmount.toFixed(2);
+  const escCur = oldCurrency.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // 匹配前缀货币符号/代码（如 $9.99 / USD 9.99）或后缀币种代码（如 9.99 USD）
+  const currencyNumRe = new RegExp(
+    `((?:\\$|€|£|¥|(?:USD|EUR|GBP|CAD|AUD|JPY|${escCur})\\s*))(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)(?!\\d)|(?<![\\d.])(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)(\\s*(?:${escCur}))\\b`,
+    "gi"
+  );
+  return text.replace(
+    currencyNumRe,
+    (match, preSymbol, preNum, postNum, postCur) => {
+      const rawNum = preNum || postNum;
+      if (!rawNum) return match;
+      const val = parseFloat(String(rawNum).replace(/,/g, ""));
+      if (!Number.isFinite(val) || Math.abs(val - oldAmount) >= 0.005) {
+        return match;
+      }
+      if (preNum) {
+        const updatedPrefix =
+          oldCurrency !== newCurrency &&
+          String(preSymbol).trim().toUpperCase() === oldCurrency.toUpperCase()
+            ? String(preSymbol).replace(new RegExp(escCur, "i"), newCurrency)
+            : String(preSymbol);
+        return `${updatedPrefix}${formattedNew}`;
+      }
+      const updatedSuffix =
+        oldCurrency !== newCurrency
+          ? String(postCur).replace(new RegExp(escCur, "i"), newCurrency)
+          : String(postCur);
+      return `${formattedNew}${updatedSuffix}`;
+    }
+  );
+}
+
+/**
  * 商品更新实时同步 Webhook (products/update)
  * 当商家在 Shopify 后台修改商品标题、描述、价格、handle、品牌等信息时，
  * 自动将最新数据同步回 JSON-LD Metafield、数据库与 llms.txt，确保 100% 一致。
@@ -48,25 +93,76 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const settings = await prisma.shopSettings.findUnique({ where: { shop } });
     const primaryDomain = settings?.primaryDomain || shop;
     if (existing.isOptimized) {
-      // 仅对已优化商品执行带严格数字边界的价格替换（绝不误伤 19.99、尺寸或年份）
-      let oldPrice = "";
+      // 仅对已优化商品执行带货币上下文与数值相等的精准价格同步（覆盖单 Offer 与 AggregateOffer 的 lowPrice/highPrice 及币种变更）
+      let oldLowPrice = NaN;
+      let oldHighPrice = NaN;
+      let oldCurrency = updatedProduct.currencyCode || "USD";
       if (existing.schemaJsonLd) {
         try {
           const parsed = JSON.parse(existing.schemaJsonLd) as {
-            "@graph"?: Array<{ offers?: { price?: string | number; lowPrice?: string | number } }>;
+            "@graph"?: Array<{
+              offers?: {
+                price?: string | number;
+                lowPrice?: string | number;
+                highPrice?: string | number;
+                priceCurrency?: string;
+              };
+            }>;
           };
           const offers = parsed["@graph"]?.[0]?.offers;
-          if (offers?.price !== undefined) oldPrice = String(offers.price);
-          else if (offers?.lowPrice !== undefined) oldPrice = String(offers.lowPrice);
+          if (offers?.priceCurrency) oldCurrency = String(offers.priceCurrency);
+          if (offers?.price !== undefined) oldLowPrice = parseFloat(String(offers.price));
+          else if (offers?.lowPrice !== undefined) oldLowPrice = parseFloat(String(offers.lowPrice));
+          if (offers?.highPrice !== undefined) oldHighPrice = parseFloat(String(offers.highPrice));
         } catch {
           // ignore
         }
       }
-      if (oldPrice && oldPrice !== updatedProduct.price) {
-        const escapedOld = oldPrice.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const priceRegex = new RegExp(`(?<![\\d.,])${escapedOld}(?![\\d.,])`, "g");
-        syncedSummary = syncedSummary.replace(priceRegex, updatedProduct.price);
-        syncedFaqJson = syncedFaqJson.replace(priceRegex, updatedProduct.price);
+
+      const newLowPrice = parseFloat(updatedProduct.price);
+      const newHighPrice = updatedProduct.maxPrice ? parseFloat(updatedProduct.maxPrice) : NaN;
+      const newCurrency = updatedProduct.currencyCode || oldCurrency;
+
+      if (
+        Number.isFinite(oldLowPrice) &&
+        Number.isFinite(newLowPrice) &&
+        (Math.abs(oldLowPrice - newLowPrice) >= 0.005 || oldCurrency !== newCurrency)
+      ) {
+        syncedSummary = replaceCurrencyPriceInText(
+          syncedSummary,
+          oldLowPrice,
+          newLowPrice,
+          oldCurrency,
+          newCurrency
+        );
+        syncedFaqJson = replaceCurrencyPriceInText(
+          syncedFaqJson,
+          oldLowPrice,
+          newLowPrice,
+          oldCurrency,
+          newCurrency
+        );
+      }
+
+      if (
+        Number.isFinite(oldHighPrice) &&
+        Number.isFinite(newHighPrice) &&
+        (Math.abs(oldHighPrice - newHighPrice) >= 0.005 || oldCurrency !== newCurrency)
+      ) {
+        syncedSummary = replaceCurrencyPriceInText(
+          syncedSummary,
+          oldHighPrice,
+          newHighPrice,
+          oldCurrency,
+          newCurrency
+        );
+        syncedFaqJson = replaceCurrencyPriceInText(
+          syncedFaqJson,
+          oldHighPrice,
+          newHighPrice,
+          oldCurrency,
+          newCurrency
+        );
       }
 
       let faqs: Array<{ question: string; answer: string }> = [];
@@ -105,7 +201,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (settings?.llmsTxtContent) {
       const topProducts = await prisma.productGeoRecord.findMany({
         where: { shop },
-        orderBy: { geoScore: "desc" },
+        orderBy: [{ isOptimized: "desc" }, { updatedAt: "desc" }],
         take: 100,
       });
       let savedCollections: Array<{ title: string; handle: string }> = [];

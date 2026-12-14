@@ -30,6 +30,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const rawId = String(p.admin_graphql_api_id || "");
     if (!rawId) return new Response(null, { status: 200 });
 
+    // 幂等保护：若该商品已优化过（如 Shopify 重试投递），直接跳过不重复消耗 LLM 与额度
+    const existingRecord = await prisma.productGeoRecord.findUnique({
+      where: { shop_productId: { shop, productId: rawId } },
+      select: { isOptimized: true },
+    });
+    if (existingRecord?.isOptimized) {
+      return new Response(null, { status: 200 });
+    }
+
     const product = await fetchShopifyProductById(admin, rawId);
     if (!product) {
       return new Response(null, { status: 200 });
@@ -91,7 +100,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // 自动刷新 llms.txt 缓存
     const topProducts = await prisma.productGeoRecord.findMany({
       where: { shop },
-      orderBy: { geoScore: "desc" },
+      orderBy: [{ isOptimized: "desc" }, { updatedAt: "desc" }],
       take: 100,
     });
     let savedCollections: Array<{ title: string; handle: string }> = [];

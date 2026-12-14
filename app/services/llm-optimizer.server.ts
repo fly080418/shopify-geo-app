@@ -29,7 +29,7 @@ export async function generateGeoOptimization(
   const brandVoice = options.brandVoice || "Professional";
 
   if (!apiKey || apiKey === "sk-your-api-key-here") {
-    return buildFallbackOutput(product);
+    throw new Error("LLM_API_KEY is not configured; cannot run AI GEO optimization.");
   }
 
   const focusNote = options.focusContext
@@ -73,8 +73,9 @@ Product:
     });
 
     if (!res.ok) {
-      console.error("LLM API error:", res.status, await res.text());
-      return buildFallbackOutput(product);
+      const errBody = await res.text().catch(() => "");
+      console.error("LLM API error:", res.status, errBody);
+      throw new Error(`LLM optimization API returned HTTP ${res.status}`);
     }
 
     const data = (await res.json()) as {
@@ -101,10 +102,10 @@ Product:
       };
     }
 
-    return buildFallbackOutput(product);
+    throw new Error("LLM returned invalid or empty GEO optimization payload.");
   } catch (err) {
-    console.error("LLM optimization failed, using fallback:", err);
-    return buildFallbackOutput(product);
+    console.error("LLM optimization failed:", err);
+    throw err instanceof Error ? err : new Error("LLM optimization failed");
   }
 }
 
