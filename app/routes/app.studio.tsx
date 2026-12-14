@@ -60,6 +60,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
                   ... on AppPurchaseOneTime {
                     id
                     status
+                    price {
+                      amount
+                    }
                   }
                 }
               }
@@ -67,19 +70,37 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             { variables: { id: gid } }
           );
           const verifyJson = (await verifyRes.json()) as {
-            data?: { node?: { status?: string } | null };
+            data?: {
+              node?: {
+                status?: string;
+                price?: { amount?: string | number };
+              } | null;
+            };
           };
-          if (verifyJson.data?.node?.status === "ACTIVE") {
-            const packKey = url.searchParams.get("pack") === "lite" ? "lite" : "value";
-            const pack = IMAGE_PACKS[packKey];
-            await prisma.processedCharge.create({
-              data: { chargeId: cleanChargeId, shop, credits: pack.credits },
-            });
-            settings = await prisma.shopSettings.update({
-              where: { shop },
-              data: { extraImageCredits: { increment: pack.credits } },
-            });
-            packPurchasedNotice = `Verified payment! Added +${pack.credits} AI Image Credits (never expire).`;
+          const node = verifyJson.data?.node;
+          if (node?.status === "ACTIVE") {
+            // 严格按 Shopify 返回的实付金额反推档位，完全不信任 URL 里的 pack 参数
+            const paidAmount = parseFloat(String(node.price?.amount || "0"));
+            const matchedPack =
+              paidAmount >= IMAGE_PACKS.value.priceUsd - 0.01
+                ? IMAGE_PACKS.value
+                : paidAmount >= IMAGE_PACKS.lite.priceUsd - 0.01
+                  ? IMAGE_PACKS.lite
+                  : null;
+            if (matchedPack) {
+              await prisma.processedCharge.create({
+                data: {
+                  chargeId: cleanChargeId,
+                  shop,
+                  credits: matchedPack.credits,
+                },
+              });
+              settings = await prisma.shopSettings.update({
+                where: { shop },
+                data: { extraImageCredits: { increment: matchedPack.credits } },
+              });
+              packPurchasedNotice = `Verified $${paidAmount.toFixed(2)} payment! Added +${matchedPack.credits} AI Image Credits (never expire).`;
+            }
           }
         } catch (verifyErr) {
           console.error("VerifyOneTimeCharge failed:", verifyErr);
@@ -386,20 +407,36 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const allProducts = await fetchShopifyProducts(admin, 50);
     const target = allProducts.find((p) => p.id === productId);
     if (!target) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+        .catch(() => {});
       return json({ ok: false, error: "Product not found." }, { status: 404 });
     }
-    const visualPlan = await suggestCategoryVisualConcepts({
-      productTitle: target.title,
-      productType: target.productType,
-      price: `${target.price} ${target.currencyCode}`,
-      description: target.description,
-    });
-    return json({
-      ok: true,
-      productId: target.id,
-      visualPlan,
-      message: `Analyzed top-ranking "${target.productType || target.title}" stores and generated 3 custom visual concepts!`,
-    });
+    try {
+      const visualPlan = await suggestCategoryVisualConcepts({
+        productTitle: target.title,
+        productType: target.productType,
+        price: `${target.price} ${target.currencyCode}`,
+        description: target.description,
+      });
+      return json({
+        ok: true,
+        productId: target.id,
+        visualPlan,
+        message: `Analyzed top-ranking "${target.productType || target.title}" stores and generated 3 custom visual concepts!`,
+      });
+    } catch (err) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+        .catch(() => {});
+      return json(
+        {
+          ok: false,
+          error: err instanceof Error ? err.message : "Category analysis failed (credit refunded).",
+        },
+        { status: 500 }
+      );
+    }
   }
 
   if (intent === "sync_to_shopify") {
