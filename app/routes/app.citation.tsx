@@ -20,7 +20,7 @@ import {
   Text,
   TextField,
 } from "@shopify/polaris";
-import { AI_QUERY_LIMITS, authenticate, RANK_HISTORY_LIMITS } from "../shopify.server";
+import { AI_QUERY_LIMITS, authenticate, getMonthlyShopSettings, RANK_HISTORY_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
   auditAiHallucination,
@@ -51,11 +51,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const optimizedCount = await prisma.productGeoRecord.count({
     where: { shop, isOptimized: true },
   });
-  const settings = await prisma.shopSettings.upsert({
-    where: { shop },
-    update: {},
-    create: { shop },
-  });
+  const settings = await getMonthlyShopSettings(shop);
   const historyLimit = RANK_HISTORY_LIMITS[settings.plan] ?? 3;
   let rankHistory: Array<{
     id: string;
@@ -133,11 +129,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // 严格校验 AI 联网查询与幻觉检测额度，防止恶意刷爆 OpenRouter 费用
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
   if (queryIntents.includes(intent)) {
-    const quotaSettings = await prisma.shopSettings.upsert({
-      where: { shop },
-      update: {},
-      create: { shop },
-    });
+    const quotaSettings = await getMonthlyShopSettings(shop);
     const maxQueries = AI_QUERY_LIMITS[quotaSettings.plan] ?? 5;
     const costUnits = intent === "batch_hallucination_audit" ? 3 : 1;
     if (quotaSettings.aiQueryCount + costUnits > maxQueries) {
@@ -164,36 +156,57 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return json({ error: "No products found in store." }, { status: 404 });
     }
     const batchAudits: HallucinationAuditResult[] = [];
+    let failedCount = 0;
     for (const target of targets) {
-      const res = await auditAiHallucination({
-        shopDomain: shop,
-        engine,
-        product: {
-          title: target.title,
-          price: target.price,
-          currencyCode: target.currencyCode,
-          vendor: target.vendor,
-          productType: target.productType,
-          description: target.description,
-          hasGeoMetafield: target.hasGeoMetafield,
-        },
-      });
-      batchAudits.push(res);
-      if (res.status !== "PASS") {
-        await prisma.hallucinationAlert
-          .create({
-            data: {
-              shop,
-              productTitle: res.productTitle,
-              engine,
-              errorType: "price_or_spec_discrepancy",
-              aiClaimedValue: res.aiClaimedPrice,
-              verifiedValue: res.actualPrice,
-              fixed: false,
-            },
-          })
-          .catch(() => {});
+      try {
+        const res = await auditAiHallucination({
+          shopDomain: shop,
+          engine,
+          product: {
+            title: target.title,
+            price: target.price,
+            currencyCode: target.currencyCode,
+            vendor: target.vendor,
+            productType: target.productType,
+            description: target.description,
+            hasGeoMetafield: target.hasGeoMetafield,
+          },
+        });
+        batchAudits.push(res);
+        if (res.status !== "PASS") {
+          await prisma.hallucinationAlert
+            .create({
+              data: {
+                shop,
+                productTitle: res.productTitle,
+                engine,
+                errorType: "price_discrepancy",
+                aiClaimedValue: res.aiClaimedPrice,
+                verifiedValue: res.actualPrice,
+                fixed: false,
+              },
+            })
+            .catch(() => {});
+        }
+      } catch (err) {
+        console.error(`Batch audit failed for ${target.title}:`, err);
+        failedCount += 1;
       }
+    }
+    // 若部分 SKU 检测失败，自动退还对应扣除的额度
+    if (failedCount > 0) {
+      await prisma.shopSettings
+        .update({
+          where: { shop },
+          data: { aiQueryCount: { decrement: failedCount } },
+        })
+        .catch(() => {});
+    }
+    if (batchAudits.length === 0) {
+      return json(
+        { error: "Live AI audit failed for all selected SKUs. Your credits were refunded." },
+        { status: 500 }
+      );
     }
     return json({ batchAudits });
   }
@@ -206,35 +219,49 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!target) {
       return json({ error: "No product found to audit." }, { status: 404 });
     }
-    const hallucinationAudit = await auditAiHallucination({
-      shopDomain: shop,
-      engine,
-      product: {
-        title: target.title,
-        price: target.price,
-        currencyCode: target.currencyCode,
-        vendor: target.vendor,
-        productType: target.productType,
-        description: target.description,
-        hasGeoMetafield: target.hasGeoMetafield,
-      },
-    });
-    if (hallucinationAudit.status !== "PASS") {
-      await prisma.hallucinationAlert
-        .create({
-          data: {
-            shop,
-            productTitle: hallucinationAudit.productTitle,
-            engine,
-            errorType: "price_or_spec_discrepancy",
-            aiClaimedValue: hallucinationAudit.aiClaimedPrice,
-            verifiedValue: hallucinationAudit.actualPrice,
-            fixed: false,
-          },
+    try {
+      const hallucinationAudit = await auditAiHallucination({
+        shopDomain: shop,
+        engine,
+        product: {
+          title: target.title,
+          price: target.price,
+          currencyCode: target.currencyCode,
+          vendor: target.vendor,
+          productType: target.productType,
+          description: target.description,
+          hasGeoMetafield: target.hasGeoMetafield,
+        },
+      });
+      if (hallucinationAudit.status !== "PASS") {
+        await prisma.hallucinationAlert
+          .create({
+            data: {
+              shop,
+              productTitle: hallucinationAudit.productTitle,
+              engine,
+              errorType: "price_discrepancy",
+              aiClaimedValue: hallucinationAudit.aiClaimedPrice,
+              verifiedValue: hallucinationAudit.actualPrice,
+              fixed: false,
+            },
+          })
+          .catch(() => {});
+      }
+      return json({ hallucinationAudit });
+    } catch (err) {
+      // 单条失败自动退还 1 次额度
+      await prisma.shopSettings
+        .update({
+          where: { shop },
+          data: { aiQueryCount: { decrement: 1 } },
         })
         .catch(() => {});
+      return json(
+        { error: err instanceof Error ? err.message : "Live AI audit failed (credit refunded)." },
+        { status: 500 }
+      );
     }
-    return json({ hallucinationAudit });
   }
 
   if (intent === "save_weekly_report") {

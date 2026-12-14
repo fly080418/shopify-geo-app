@@ -12,7 +12,7 @@ import {
   Page,
   Text,
 } from "@shopify/polaris";
-import { authenticate, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
+import { authenticate, getMonthlyShopSettings, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
 import prisma from "../db.server";
 
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
@@ -54,11 +54,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
   const managedPricingUrl = `https://admin.shopify.com/store/${shopHandle}/charges/ai-search-optimizer-geo/pricing_plans`;
 
-  const existingSettings = await prisma.shopSettings.upsert({
-    where: { shop },
-    update: {},
-    create: { shop },
-  });
+  const existingSettings = await getMonthlyShopSettings(shop);
 
   let activePlan = isStaging ? existingSettings.plan || "PRO" : "FREE";
   let billingError = "";

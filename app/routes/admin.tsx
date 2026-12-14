@@ -84,9 +84,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "reset_usage") {
     await prisma.shopSettings.update({
       where: { shop },
-      data: { optimizedCount: 0, imageGenCount: 0, aiQueryCount: 0 },
+      data: {
+        optimizedCount: 0,
+        imageGenCount: 0,
+        aiQueryCount: 0,
+        quotaResetAt: new Date(),
+      },
     });
-    return json({ ok: true, message: `已重置 ${shop} 的全部用量计数器` });
+    return json({ ok: true, message: `已重置 ${shop} 的全部用量计数器并更新重置时间` });
   }
 
   if (intent === "downgrade_free") {

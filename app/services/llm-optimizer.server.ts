@@ -674,44 +674,44 @@ In 2-3 factual sentences, state:
   };
   const rawAiAnswer = String(data.choices?.[0]?.message?.content || "").trim();
 
-  // 第 2 步：纯代码确定性比对（绝不让 AI 自编自演）
-  const priceMatches = rawAiAnswer.match(/(?:\$|USD|EUR|GBP|CAD|AUD|€|£)\s*\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*(?:USD|EUR|GBP|CAD|AUD)/gi) || [];
+  // 第 2 步：纯代码确定性比对（支持主流多币种含 JPY/CNY/¥，且严格区分「真价格偏差」与「一般优化建议」）
+  const priceMatches =
+    rawAiAnswer.match(
+      /(?:\$|€|£|¥|￥|USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)\s*\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*(?:USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)/gi
+    ) || [];
   const verifiedNum = parseFloat(params.product.price || "0");
   const normalizedTarget = verifiedNum.toFixed(2);
-  const aiClaimedPrice =
-    priceMatches.length > 0 ? (priceMatches[0] || "").trim() : "Not publicly indexed";
 
-  const exactPriceFound = priceMatches.some((m) => {
+  const matchedPriceToken = priceMatches.find((m) => {
     const num = parseFloat(m.replace(/[^0-9.]/g, ""));
     return !Number.isNaN(num) && Math.abs(num - verifiedNum) < 0.01;
   });
-  const domainMentioned = rawAiAnswer
-    .toLowerCase()
-    .includes(params.shopDomain.toLowerCase().replace(".myshopify.com", ""));
+  const exactPriceFound = Boolean(matchedPriceToken);
+  const aiClaimedPrice = matchedPriceToken
+    ? matchedPriceToken.trim()
+    : priceMatches.length > 0
+      ? (priceMatches[0] || "").trim()
+      : "Not publicly indexed";
+
+  const hasPriceDiscrepancy = priceMatches.length > 0 && !exactPriceFound;
 
   const discrepancies: string[] = [];
-  if (priceMatches.length === 0) {
-    discrepancies.push(
-      `Public AI search did not return a verified price for "${params.product.title}" (Shopify verified price: ${actualPrice}).`
-    );
-  } else if (!exactPriceFound) {
+  if (hasPriceDiscrepancy) {
     discrepancies.push(
       `Potential price discrepancy: live AI search returned "${aiClaimedPrice}", while Shopify records ${normalizedTarget} ${params.product.currencyCode}.`
     );
-  }
-  if (!domainMentioned) {
+  } else if (priceMatches.length === 0) {
     discrepancies.push(
-      `Your store (${params.shopDomain}) was not directly cited in the live web answer, increasing risk of third-party listing confusion.`
+      `Notice: public AI search did not return an indexed price for "${params.product.title}" yet (Shopify price: ${actualPrice}).`
     );
   }
   if (!params.product.hasGeoMetafield) {
-    discrepancies.push("Product JSON-LD Offer markup is not active on this SKU yet.");
+    discrepancies.push("Recommendation: Product JSON-LD Offer markup is not active on this SKU yet.");
   }
 
   let accuracyScore = 100;
-  if (priceMatches.length === 0) accuracyScore -= 35;
-  else if (!exactPriceFound) accuracyScore -= 45;
-  if (!domainMentioned) accuracyScore -= 25;
+  if (hasPriceDiscrepancy) accuracyScore -= 50;
+  else if (priceMatches.length === 0) accuracyScore -= 25;
   if (!params.product.hasGeoMetafield) accuracyScore -= 15;
   accuracyScore = Math.max(10, accuracyScore);
 
@@ -721,12 +721,12 @@ In 2-3 factual sentences, state:
     aiClaimedPrice,
     rawAiAnswer,
     accuracyScore,
-    status: discrepancies.length === 0 ? "PASS" : "HALLUCINATION_DETECTED",
+    // 只有真正的价格偏差才标为 HALLUCINATION_DETECTED，避免污染告警数据
+    status: hasPriceDiscrepancy ? "HALLUCINATION_DETECTED" : "PASS",
     engineLabel,
     discrepancies,
-    correctionSummary:
-      discrepancies.length === 0
-        ? "Live AI web search matches your verified Shopify price and store record."
-        : `Publish grounded Product + Offer JSON-LD with verified price (${actualPrice}) and clear FAQ facts to reduce price/spec ambiguity.`,
+    correctionSummary: hasPriceDiscrepancy
+      ? `Publish grounded Product + Offer JSON-LD with verified price (${actualPrice}) to resolve price discrepancy.`
+      : "No price discrepancy detected against live AI web search.",
   };
 }

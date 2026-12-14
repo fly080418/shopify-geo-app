@@ -1021,12 +1021,37 @@ export default function GeoDashboard() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {[
-              { name: "ChatGPT Shopping", pct: Math.min(100, Math.round(data.avgScore * 0.95 + (data.hasLlmsTxt ? 5 : 0))), color: "#10b981" },
-              { name: "Perplexity Search", pct: Math.min(100, Math.round(coveragePct * 0.6 + (data.hasLlmsTxt ? 40 : 15))), color: "#3b82f6" },
-              { name: "Google AI Overview", pct: data.avgScore, color: "#6366f1" },
-              { name: "Claude Web Crawler", pct: data.hasLlmsTxt ? 92 : 35, color: "#f59e0b" },
-            ].map((eng) => (
+            {(() => {
+              const total = Math.max(1, data.products.length);
+              const faqPct = Math.round(
+                (data.products.filter((p) => p.faqs.length > 0).length / total) * 100
+              );
+              const altPct = Math.round(
+                (data.products.filter((p) => Boolean(p.imageAltText)).length / total) * 100
+              );
+              return [
+                {
+                  name: uiLocale === "zh" ? "Product JSON-LD 覆盖率" : "Product JSON-LD Coverage",
+                  pct: coveragePct,
+                  color: "#10b981",
+                },
+                {
+                  name: uiLocale === "zh" ? "买家 FAQPage 覆盖率" : "Buyer FAQPage Coverage",
+                  pct: faqPct,
+                  color: "#3b82f6",
+                },
+                {
+                  name: uiLocale === "zh" ? "图片视觉 Alt-Text 覆盖率" : "Image Alt-Text Coverage",
+                  pct: altPct,
+                  color: "#6366f1",
+                },
+                {
+                  name: uiLocale === "zh" ? "llms.txt 目录发布状态" : "Hosted llms.txt Endpoint",
+                  pct: data.hasLlmsTxt ? 100 : 0,
+                  color: "#f59e0b",
+                },
+              ];
+            })().map((eng) => (
               <div key={eng.name}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 5 }}>
                   <span style={{ fontWeight: 600, color: "#1e293b" }}>{eng.name}</span>
