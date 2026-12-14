@@ -254,7 +254,7 @@ export default function BillingPage() {
                 <li>✦ 60 AI Image Credits / mo (1K=1cr, 2K=2cr)</li>
                 <li>✦ Live AI Rank History (25 checks) &amp; Traffic Breakdown</li>
                 <li>✦ Batch Optimize &amp; Visible FAQ Accordion</li>
-                <li>✦ Multi-language (EN/ZH/DE/FR/ES/JA) &amp; Voice</li>
+                <li>✦ 6-language AI output (EN/ZH/DE/FR/ES/JA) &amp; Voice</li>
                 <li>✦ llms.txt + llms-full.txt (with Collections)</li>
                 <li>✦ Real-time products/update auto-sync</li>
               </ul>

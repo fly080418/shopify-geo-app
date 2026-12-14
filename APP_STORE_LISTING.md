@@ -72,7 +72,7 @@ Shoppers are no longer just searching Google — they are asking **ChatGPT Shopp
   - Up to 200 AI product optimizations / month + Batch mode
   - 60 AI Image Credits / month (+ optional `$9/40cr` & `$19/120cr` packs)
   - Live AI Rank History (25 checks) & per-engine AI Referral Traffic breakdown
-  - Visible FAQ Accordion block & 6-language support
+  - Visible FAQ Accordion block & 6-language AI output (EN/ZH/JA/DE/FR/ES)
   - Hosted `llms.txt` + `llms-full.txt` & real-time `products/update` auto-sync
 * **Pro** — `$49 / month` *(FULL POWER)*
   - Unlimited AI product optimizations + Auto-Pilot for new products
