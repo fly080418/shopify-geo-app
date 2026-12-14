@@ -37,15 +37,15 @@
 
 ## 4. App Details（完整英文介绍）
 
-Shoppers are no longer just searching Google — they are asking **ChatGPT Shopping, Perplexity, Claude, and Google AI Overviews** which products to buy. If your store lacks structured Schema.org data, real-time synced FAQs, an `llms.txt` directory, and high-converting studio product photos, AI engines recommend your competitors instead.
+When shoppers ask **ChatGPT Shopping and Perplexity** about your products, AI engines frequently quote **outdated prices, wrong currencies, or missing stock status** — silently costing you high-intent orders.
 
-**RankPulse: AI SEO & GEO** is the all-in-one Generative Engine Optimization & AI Visual Studio built specifically for Shopify merchants:
+**RankPulse: AI SEO & GEO (Price Error Guard)** helps Shopify merchants and agencies catch, fix, and verify AI product fact errors with live web evidence:
 
-* **Live AI Web Rank Tracker (Perplexity & ChatGPT Search):** Run real-time web searches for your target buyer keywords, see your exact Top 5 ranking, inspect the top competitors ahead of you, and track rank history trends over time.
-* **Competitor Gap Analysis + 1-Click Auto-Fix:** Automatically compares your products against the Top 3 ranked leaders and applies targeted fixes to your AI summaries, FAQs, and `Product + FAQPage + ImageObject` JSON-LD metafields.
-* **AI Image Studio (Powered by Seedream 5.5):** Analyze how top-ranking brands in your exact niche shoot their hero images, then generate 2K watermark-free studio & lifestyle product photos in 1 click (or batch) and sync directly to your Shopify product gallery.
-* **Real AI Referral Traffic Attribution:** Track real visitors clicking into your store from `chatgpt.com`, `perplexity.ai`, `claude.ai`, and `gemini.google.com` over the last 30 days.
-* **Zero-Code Storefront Execution & Clean Asset Policy:** Auto-inject verified `Product + Offer + ImageObject + FAQPage` JSON-LD and visible FAQ Accordions directly into your own store assets — no third-party link spam, no AI poisoning, 100% verifiable results. Also includes standard `llms.txt` directory hygiene.
+* **Price Error Guard (Blind Live Audits on Perplexity & ChatGPT):** Run real-time blind web queries against your SKUs without leaking Shopify prices, compare AI's exact quoted price & currency against Shopify, and inspect verifiable raw AI answers and source citations.
+* **1-Click Grounded Fixes + Verified Re-Audit Closure:** Sync verified `Product + Offer + FAQPage + ImageObject` JSON-LD into secure app-owned Shopify metafields (`$app:geo`), then re-run live audits to confirm external price discrepancies are resolved.
+* **Live AI Visibility Observations & Competitor Context:** Check where your store appears in live Perplexity & ChatGPT buyer answers, see which brands are recommended ahead of you, and track visibility trends over time.
+* **AI Image Studio (Optional Add-On):** Upgrade product photography with 1K/2K studio & lifestyle visuals that keep your original product unchanged and sync directly to your Shopify CDN gallery.
+* **Multi-Store Agency White-Label Portal:** Built for Shopify agencies managing multiple client stores — view open price alerts across all clients and export white-label PDF audit reports with verifiable AI evidence.
 
 ---
 

@@ -380,6 +380,44 @@ export default function AgencyPortal() {
           </a>
         </div>
 
+        {/* Agency 按店铺数阶梯计费与扩容条 */}
+        <div
+          style={{
+            background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)",
+            color: "#f8fafc",
+            borderRadius: 12,
+            padding: "16px 20px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800 }}>
+              💼 Agency White-Label Tiers · Current Seats: {stores.length} Store(s)
+            </div>
+            <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
+              Starter ($99/mo · up to 5 stores) · Growth ($199/mo · up to 15 stores) · Unlimited ($299/mo · unlimited stores &amp; custom domain)
+            </div>
+          </div>
+          <a
+            href="mailto:fly070418@gmail.com?subject=RankPulse%20Agency%20Plan%20Upgrade"
+            style={{
+              padding: "8px 14px",
+              borderRadius: 8,
+              background: "#38bdf8",
+              color: "#0f172a",
+              fontSize: 12,
+              fontWeight: 800,
+              textDecoration: "none",
+            }}
+          >
+            升级代理商席位 / 开通白标计费 →
+          </a>
+        </div>
+
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
