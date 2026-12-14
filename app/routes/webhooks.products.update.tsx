@@ -35,27 +35,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return new Response(null, { status: 200 });
     }
 
-    // 统一从 Admin GraphQL 读取 priceRangeV2.minVariantPrice 与真实 currencyCode，与首页 100% 同源
-    const liveProduct = await fetchShopifyProductById(admin, productId);
-    const variants = (p.variants as Array<{ price?: string }> | undefined) || [];
-    const image = p.image as { src?: string } | undefined;
-    const tagsStr = String(p.tags || "");
-
-    const updatedProduct: ShopifyProductInput = liveProduct || {
-      id: productId,
-      title: String(p.title || existing.title),
-      handle: String(p.handle || existing.handle),
-      description: String(p.body_html || "").replace(/<[^>]+>/g, " ").trim(),
-      vendor: String(p.vendor || ""),
-      productType: String(p.product_type || ""),
-      tags: tagsStr
-        ? tagsStr.split(",").map((t) => t.trim()).filter(Boolean)
-        : [],
-      price: variants[0]?.price || "0.00",
-      currencyCode: "USD",
-      imageUrl: image?.src,
-      hasGeoMetafield: existing.isOptimized,
-    };
+    // 统一从 Admin GraphQL 读取 priceRangeV2.minVariantPrice 与真实 currencyCode；商品已删返回 null 时直接跳过
+    const updatedProduct = await fetchShopifyProductById(admin, productId);
+    if (!updatedProduct) {
+      return new Response(null, { status: 200 });
+    }
 
     const audit = auditProductGeo(updatedProduct);
     let schemaJsonLd = existing.schemaJsonLd;
@@ -111,6 +95,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   } catch (err) {
     console.error("products/update sync error:", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/throttl|429|timeout|502|503|504|ECONNRESET/i.test(msg)) {
+      return new Response("Retryable error", { status: 500 });
+    }
   }
 
   return new Response(null, { status: 200 });

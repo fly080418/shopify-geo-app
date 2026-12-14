@@ -35,26 +35,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const rawId = String(p.admin_graphql_api_id || "");
     if (!rawId) return new Response(null, { status: 200 });
 
-    const liveProduct = await fetchShopifyProductById(admin, rawId);
-    const variants = (p.variants as Array<{ price?: string }> | undefined) || [];
-    const image = p.image as { src?: string } | undefined;
-    const tagsStr = String(p.tags || "");
-
-    const product: ShopifyProductInput = liveProduct || {
-      id: rawId,
-      title: String(p.title || ""),
-      handle: String(p.handle || ""),
-      description: String(p.body_html || "").replace(/<[^>]+>/g, " ").trim(),
-      vendor: String(p.vendor || ""),
-      productType: String(p.product_type || ""),
-      tags: tagsStr
-        ? tagsStr.split(",").map((t) => t.trim()).filter(Boolean)
-        : [],
-      price: variants[0]?.price || "0.00",
-      currencyCode: "USD",
-      imageUrl: image?.src,
-      hasGeoMetafield: false,
-    };
+    const product = await fetchShopifyProductById(admin, rawId);
+    if (!product) {
+      return new Response(null, { status: 200 });
+    }
 
     const llmOutput = await generateGeoOptimization(product, {
       targetLanguage: settings.targetLanguage,
@@ -125,6 +109,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   } catch (err) {
     console.error("products/create auto-optimize error:", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/throttl|429|timeout|502|503|504|ECONNRESET/i.test(msg)) {
+      return new Response("Retryable error", { status: 500 });
+    }
   }
 
   return new Response(null, { status: 200 });
