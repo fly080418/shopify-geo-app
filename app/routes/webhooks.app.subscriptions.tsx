@@ -45,8 +45,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
+    const existingShop = await prisma.shopSettings.findUnique({
+      where: { shop },
+      select: { plan: true },
+    });
     const bestPlan = resolveHighestPlanFromSubs(
-      data.data.currentAppInstallation.activeSubscriptions
+      data.data.currentAppInstallation.activeSubscriptions,
+      existingShop?.plan || "FREE"
     );
 
     await prisma.shopSettings.upsert({

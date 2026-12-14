@@ -56,6 +56,15 @@ const shopify = shopifyApp({
         },
       ],
     },
+    [SCALE_PLAN]: {
+      lineItems: [
+        {
+          amount: 99,
+          currencyCode: "USD",
+          interval: BillingInterval.Every30Days,
+        },
+      ],
+    },
   },
   future: {
     expiringOfflineAccessTokens: true,
@@ -122,27 +131,65 @@ export function isWhitelistedStagingShop(shop: string): boolean {
 
 const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PRO: 2, SCALE: 3 };
 
+const EXACT_PLAN_MAP: Record<string, "STARTER" | "PRO" | "SCALE"> = {
+  [STARTER_PLAN.toLowerCase()]: "STARTER",
+  starter: "STARTER",
+  "starter plan": "STARTER",
+  [PRO_PLAN.toLowerCase()]: "PRO",
+  pro: "PRO",
+  "pro plan": "PRO",
+  "pro unlimited": "PRO",
+  [SCALE_PLAN.toLowerCase()]: "SCALE",
+  scale: "SCALE",
+  "scale plan": "SCALE",
+  "ai shelf scale": "SCALE",
+  agency: "SCALE",
+};
+
 /**
- * 统一从 Shopify activeSubscriptions 中取最高档有效套餐（SCALE > PRO > STARTER > FREE）
+ * 统一从 Shopify activeSubscriptions 中按精确映射取最高档有效套餐（SCALE > PRO > STARTER > FREE）。
+ * 若存在 ACTIVE 订阅但名称未命中映射表，打错误告警并保持商家当前档位（绝不静默降级为 FREE）。
  */
 export function resolveHighestPlanFromSubs(
-  subs: Array<{ name: string; status: string }>
+  subs: Array<{ name: string; status: string }>,
+  currentPlan: string = "FREE"
 ): "FREE" | "STARTER" | "PRO" | "SCALE" {
+  const safeCurrent = (
+    currentPlan === "SCALE" || currentPlan === "PRO" || currentPlan === "STARTER"
+      ? currentPlan
+      : "FREE"
+  ) as "FREE" | "STARTER" | "PRO" | "SCALE";
+
   let best: "FREE" | "STARTER" | "PRO" | "SCALE" = "FREE";
+  let hasActiveUnknown = false;
+
   for (const s of subs) {
     if (s.status !== "ACTIVE") continue;
-    const lower = s.name.toLowerCase();
-    const candidate: "FREE" | "STARTER" | "PRO" | "SCALE" =
-      lower.includes("scale") || s.name === SCALE_PLAN
+    const normalized = s.name.trim().toLowerCase();
+    const mapped =
+      EXACT_PLAN_MAP[normalized] ||
+      (normalized.startsWith("scale")
         ? "SCALE"
-        : lower.includes("pro") || s.name === PRO_PLAN
+        : normalized.startsWith("pro")
           ? "PRO"
-          : lower.includes("starter") || s.name === STARTER_PLAN
+          : normalized.startsWith("starter")
             ? "STARTER"
-            : "FREE";
-    if ((PLAN_RANK[candidate] ?? 0) > (PLAN_RANK[best] ?? 0)) {
-      best = candidate;
+            : null);
+
+    if (!mapped) {
+      hasActiveUnknown = true;
+      console.error(
+        `[Billing Alert] Unrecognized ACTIVE subscription name "${s.name}". Preserving current plan "${safeCurrent}" instead of downgrading.`
+      );
+      continue;
     }
+    if ((PLAN_RANK[mapped] ?? 0) > (PLAN_RANK[best] ?? 0)) {
+      best = mapped;
+    }
+  }
+
+  if (hasActiveUnknown && (PLAN_RANK[safeCurrent] ?? 0) > (PLAN_RANK[best] ?? 0)) {
+    return safeCurrent;
   }
   return best;
 }
