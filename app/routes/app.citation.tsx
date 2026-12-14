@@ -108,8 +108,27 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         createdAt: true,
       },
     });
-  } catch (alertErr) {
-    console.error("hallucinationAlert query skipped:", alertErr);
+  } catch {
+    try {
+      const legacy = await prisma.hallucinationAlert.findMany({
+        where: { shop },
+        orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
+        take: 12,
+        select: {
+          id: true,
+          productTitle: true,
+          engine: true,
+          errorType: true,
+          aiClaimedValue: true,
+          verifiedValue: true,
+          fixed: true,
+          createdAt: true,
+        },
+      });
+      recentAlerts = legacy.map((a) => ({ ...a, productId: "" }));
+    } catch (alertErr) {
+      console.error("hallucinationAlert query skipped:", alertErr);
+    }
   }
 
   // 轻量检测并解析 Shopify Spring '26 Agentic Storefronts UCP Manifest (/.well-known/ucp)
@@ -224,25 +243,38 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         });
         batchAudits.push(res);
         if (res.status === "PRICE_MISMATCH" || res.status === "CURRENCY_MISMATCH") {
+          const alertPayload = {
+            errorType:
+              res.status === "CURRENCY_MISMATCH"
+                ? "currency_mismatch"
+                : "price_discrepancy",
+            aiClaimedValue: res.aiClaimedPrice,
+            verifiedValue: res.actualPrice,
+            rawAnswer: res.rawAiAnswer.slice(0, 2000),
+            citationsJson: JSON.stringify(res.citations || []),
+            createdAt: new Date(),
+          };
           await prisma.hallucinationAlert
-            .create({
-              data: {
-                shop,
-                productId: target.id,
-                productTitle: res.productTitle,
-                engine,
-                errorType:
-                  res.status === "CURRENCY_MISMATCH"
-                    ? "currency_mismatch"
-                    : "price_discrepancy",
-                aiClaimedValue: res.aiClaimedPrice,
-                verifiedValue: res.actualPrice,
-                rawAnswer: res.rawAiAnswer.slice(0, 2000),
-                citationsJson: JSON.stringify(res.citations || []),
-                fixed: false,
-              },
+            .updateMany({
+              where: { shop, engine, productId: target.id, fixed: false },
+              data: alertPayload,
             })
-            .catch((e) => console.error("Batch alert create failed:", e));
+            .then((upd) => {
+              if (upd.count === 0) {
+                return prisma.hallucinationAlert.create({
+                  data: {
+                    shop,
+                    productId: target.id,
+                    productTitle: res.productTitle,
+                    engine,
+                    ...alertPayload,
+                    fixed: false,
+                  },
+                });
+              }
+              return null;
+            })
+            .catch((e) => console.error("Batch alert upsert failed:", e));
         } else if (res.status === "PASS" || res.status === "CURRENCY_AMBIGUOUS") {
           // 复查数值一致（PASS 或仅符号未带 ISO 码）时，关闭同引擎同商品的未解决价格告警
           await prisma.hallucinationAlert
@@ -313,25 +345,38 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         hallucinationAudit.status === "PRICE_MISMATCH" ||
         hallucinationAudit.status === "CURRENCY_MISMATCH"
       ) {
+        const alertPayload = {
+          errorType:
+            hallucinationAudit.status === "CURRENCY_MISMATCH"
+              ? "currency_mismatch"
+              : "price_discrepancy",
+          aiClaimedValue: hallucinationAudit.aiClaimedPrice,
+          verifiedValue: hallucinationAudit.actualPrice,
+          rawAnswer: hallucinationAudit.rawAiAnswer.slice(0, 2000),
+          citationsJson: JSON.stringify(hallucinationAudit.citations || []),
+          createdAt: new Date(),
+        };
         await prisma.hallucinationAlert
-          .create({
-            data: {
-              shop,
-              productId: target.id,
-              productTitle: hallucinationAudit.productTitle,
-              engine,
-              errorType:
-                hallucinationAudit.status === "CURRENCY_MISMATCH"
-                  ? "currency_mismatch"
-                  : "price_discrepancy",
-              aiClaimedValue: hallucinationAudit.aiClaimedPrice,
-              verifiedValue: hallucinationAudit.actualPrice,
-              rawAnswer: hallucinationAudit.rawAiAnswer.slice(0, 2000),
-              citationsJson: JSON.stringify(hallucinationAudit.citations || []),
-              fixed: false,
-            },
+          .updateMany({
+            where: { shop, engine, productId: target.id, fixed: false },
+            data: alertPayload,
           })
-          .catch((e) => console.error("Single alert create failed:", e));
+          .then((upd) => {
+            if (upd.count === 0) {
+              return prisma.hallucinationAlert.create({
+                data: {
+                  shop,
+                  productId: target.id,
+                  productTitle: hallucinationAudit.productTitle,
+                  engine,
+                  ...alertPayload,
+                  fixed: false,
+                },
+              });
+            }
+            return null;
+          })
+          .catch((e) => console.error("Single alert upsert failed:", e));
       } else if (
         hallucinationAudit.status === "PASS" ||
         hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
@@ -1515,30 +1560,36 @@ export default function CitationLabPage() {
                               ? "待修复复查"
                               : "Open · Needs Re-audit"}
                         </Badge>
-                        {!a.fixed && (
-                          <Button
-                            size="slim"
-                            variant="secondary"
-                            disabled={isSubmitting}
-                            loading={isSubmitting && activeIntent === "hallucination_audit"}
-                            onClick={() => {
-                              const matchedProd = data.storeProducts.find(
-                                (p) =>
-                                  (a.productId && p.productId === a.productId) ||
-                                  p.title === a.productTitle
-                              );
-                              const targetId = a.productId || matchedProd?.productId || "";
-                              if (!targetId) return;
-                              const fd = new FormData();
-                              fd.append("intent", "hallucination_audit");
-                              fd.append("engine", a.engine || engine);
-                              fd.append("productId", targetId);
-                              submit(fd, { method: "post" });
-                            }}
-                          >
-                            {isZh ? "↻ 立即复查" : "↻ Re-audit Now"}
-                          </Button>
-                        )}
+                        {!a.fixed && (() => {
+                          const matchedProd = data.storeProducts.find(
+                            (p) =>
+                              (a.productId && p.productId === a.productId) ||
+                              p.title === a.productTitle
+                          );
+                          const targetId = a.productId || matchedProd?.productId || "";
+                          if (!targetId) return null;
+                          const isThisAuditing =
+                            isSubmitting &&
+                            activeIntent === "hallucination_audit" &&
+                            String(navigation.formData?.get("productId") || "") === targetId;
+                          return (
+                            <Button
+                              size="slim"
+                              variant="secondary"
+                              disabled={isSubmitting}
+                              loading={isThisAuditing}
+                              onClick={() => {
+                                const fd = new FormData();
+                                fd.append("intent", "hallucination_audit");
+                                fd.append("engine", a.engine || engine);
+                                fd.append("productId", targetId);
+                                submit(fd, { method: "post" });
+                              }}
+                            >
+                              {isZh ? "↻ 立即复查 (1 次查询)" : "↻ Re-audit (1 Query)"}
+                            </Button>
+                          );
+                        })()}
                       </div>
                     </div>
                   ))}
