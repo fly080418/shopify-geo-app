@@ -102,6 +102,20 @@ export const IMAGE_PACK_CREDITS = 120;
 export const IMAGE_PACK_PRICE_USD = 19.0;
 
 /**
+ * 严格校验是否为白名单内的 Staging 自测店（防止非白名单店铺使用 Staging 快捷开关）
+ */
+export function isWhitelistedStagingShop(shop: string): boolean {
+  if (!(process.env.SHOPIFY_APP_URL || "").includes("staging")) return false;
+  const allowlist = (
+    process.env.STAGING_TEST_SHOPS || "geo-test-store-o6uhbqrb.myshopify.com"
+  )
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return allowlist.includes(shop);
+}
+
+/**
  * 获取店铺配置，并在跨月（>=30天）时自动重置月度用量计数器（保留永不过期的 extraImageCredits）
  */
 export async function getMonthlyShopSettings(shop: string) {

@@ -12,7 +12,7 @@ import {
   Page,
   Text,
 } from "@shopify/polaris";
-import { authenticate, getMonthlyShopSettings, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
+import { authenticate, getMonthlyShopSettings, isWhitelistedStagingShop, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
 import prisma from "../db.server";
 
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
@@ -27,17 +27,6 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
     }
   }
 `;
-
-function isWhitelistedStagingShop(shop: string): boolean {
-  if (!(process.env.SHOPIFY_APP_URL || "").includes("staging")) return false;
-  const allowlist = (
-    process.env.STAGING_TEST_SHOPS || "geo-test-store-o6uhbqrb.myshopify.com"
-  )
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return allowlist.includes(shop);
-}
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -61,7 +50,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const shopHandle = shop.replace(".myshopify.com", "");
-  const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
+  const isStaging = isWhitelistedStagingShop(shop);
   const managedPricingUrl = `https://admin.shopify.com/store/${shopHandle}/charges/ai-search-optimizer-geo/pricing_plans`;
 
   const existingSettings = await getMonthlyShopSettings(shop);

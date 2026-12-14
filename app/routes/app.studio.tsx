@@ -22,6 +22,7 @@ import {
   getMonthlyShopSettings,
   IMAGE_GEN_LIMITS,
   IMAGE_PACKS,
+  isWhitelistedStagingShop,
 } from "../shopify.server";
 import prisma from "../db.server";
 import {
@@ -165,17 +166,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "buy_image_pack") {
     const packKey = String(formData.get("pack") || "value") === "lite" ? "lite" : "value";
     const pack = IMAGE_PACKS[packKey];
-    const stagingAllowlist = (
-      process.env.STAGING_TEST_SHOPS || "geo-test-store-o6uhbqrb.myshopify.com"
-    )
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const isWhitelistedStaging =
-      (process.env.SHOPIFY_APP_URL || "").includes("staging") &&
-      stagingAllowlist.includes(shop);
     // 仅允许白名单内的 Staging 自测店模拟加购到账，防止外部店铺白嫖
-    if (isWhitelistedStaging) {
+    if (isWhitelistedStagingShop(shop)) {
       await prisma.shopSettings.upsert({
         where: { shop },
         update: { extraImageCredits: { increment: pack.credits } },
