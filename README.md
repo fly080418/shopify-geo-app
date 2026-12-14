@@ -47,7 +47,7 @@
   - Email waitlist gate unlocks a tailored fix checklist and captures leads in `WaitlistLead` (with GDPR consent & 12-month TTL cleanup).
   - Protected by Postgres-backed atomic per-IP hourly rate limits (daily-salted SHA-256 IP hashes, no plaintext IPs stored) and global daily budget caps (`PublicCheckDay`).
 - **Shareable Scorecard (`/report/:id`)** (`app/routes/report.$id.tsx`, `app/routes/og-image.tsx`):
-  - Persistent shareable scorecard with dynamic `1200×630` SVG OpenGraph cover (`/og-image`), 1-click sharing to **X / LinkedIn / Reddit / Copy Link**, `noindex, nofollow` protection, and 90-day TTL cleanup.
+  - Persistent shareable scorecard with static PNG OpenGraph cover (`/og-image`), 1-click sharing to **X / LinkedIn / Reddit / Copy Link**, `noindex, nofollow` protection, and 90-day TTL cleanup.
 
 ### 6. 🏢 Multi-Store Agency White-Label Portal (`/agency`)
 - **Built for Shopify Agencies (`$99 / $199 / $299` tiers)** (`app/routes/agency.tsx`):

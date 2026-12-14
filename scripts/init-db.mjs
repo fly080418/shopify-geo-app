@@ -89,7 +89,7 @@ async function main() {
       )`,
       `ALTER TABLE ${s}."AgencyAccount" ADD COLUMN IF NOT EXISTS "tier" TEXT NOT NULL DEFAULT 'STARTER'`,
       `ALTER TABLE ${s}."AgencyAccount" ADD COLUMN IF NOT EXISTS "maxStores" INTEGER NOT NULL DEFAULT 5`,
-      `UPDATE ${s}."AgencyAccount" SET "maxStores" = GREATEST("maxStores", json_array_length("shopsJson"::json)) WHERE "shopsJson" LIKE '[%'`,
+      `UPDATE ${s}."AgencyAccount" SET "maxStores" = json_array_length("shopsJson"::json) WHERE "shopsJson" LIKE '[%' AND "maxStores" < json_array_length("shopsJson"::json)`,
       `CREATE TABLE IF NOT EXISTS ${s}."PublicReport" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "storeDomain" TEXT NOT NULL,
@@ -112,11 +112,14 @@ async function main() {
     ];
 
     for (const sql of ddlStatements) {
-      if (sql.includes("WaitlistLead_email_storeDomain_key")) {
+      if (
+        sql.includes("WaitlistLead_email_storeDomain_key") ||
+        sql.includes(`UPDATE ${s}."AgencyAccount"`)
+      ) {
         try {
           await prisma.$executeRawUnsafe(sql);
-        } catch (uniqErr) {
-          console.warn("Unique index creation skipped (possible duplicate legacy rows):", uniqErr instanceof Error ? uniqErr.message : uniqErr);
+        } catch (softErr) {
+          console.warn("Non-fatal migration step skipped:", softErr instanceof Error ? softErr.message : softErr);
         }
       } else {
         await prisma.$executeRawUnsafe(sql);
