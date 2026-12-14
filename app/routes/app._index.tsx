@@ -329,6 +329,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
     }
 
+    if (fixed === 0 && failed === 0) {
+      return json(
+        {
+          success: false,
+          error: `Monthly optimization quota reached (${limit}). Upgrade to Starter, Pro, or Scale to continue.`,
+        },
+        { status: 403 }
+      );
+    }
+
     if (fixed === 0 && failed > 0) {
       return json(
         {
@@ -542,6 +552,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         lastError = err instanceof Error ? err.message : "AI engine error";
         console.error(`batch optimize failed for ${target.id}:`, err);
       }
+    }
+
+    if (count === 0 && failed === 0) {
+      return json(
+        {
+          success: false,
+          error: `Monthly optimization quota reached (${limit}). Upgrade to Starter, Pro, or Scale to continue.`,
+        },
+        { status: 403 }
+      );
     }
 
     if (count === 0 && failed > 0) {

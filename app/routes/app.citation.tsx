@@ -256,8 +256,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           };
           await prisma.hallucinationAlert
             .updateMany({
-              where: { shop, engine, productId: target.id, fixed: false },
-              data: alertPayload,
+              where: {
+                shop,
+                engine,
+                fixed: false,
+                OR: [
+                  { productId: target.id },
+                  { productId: "", productTitle: res.productTitle },
+                ],
+              },
+              data: { ...alertPayload, productId: target.id },
             })
             .then((upd) => {
               if (upd.count === 0) {
@@ -358,8 +366,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         };
         await prisma.hallucinationAlert
           .updateMany({
-            where: { shop, engine, productId: target.id, fixed: false },
-            data: alertPayload,
+            where: {
+              shop,
+              engine,
+              fixed: false,
+              OR: [
+                { productId: target.id },
+                { productId: "", productTitle: hallucinationAudit.productTitle },
+              ],
+            },
+            data: { ...alertPayload, productId: target.id },
           })
           .then((upd) => {
             if (upd.count === 0) {

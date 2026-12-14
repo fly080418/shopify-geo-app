@@ -48,7 +48,29 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const settings = await prisma.shopSettings.findUnique({ where: { shop } });
     const primaryDomain = settings?.primaryDomain || shop;
     if (existing.isOptimized) {
-      // 仅使用 Shopify 最新实时价格/库存/币种重建结构化 JSON-LD Offer，绝不对 aiSummary/faqJson 做全文字符串替换以免误伤其他语境
+      // 检测价格是否发生变更：不再全文正则改写 aiSummary/faqJson，而是往 issues 追加“价格已变更，建议重新运行 Auto-Fix”提示
+      let oldPrice = NaN;
+      if (existing.schemaJsonLd) {
+        try {
+          const parsed = JSON.parse(existing.schemaJsonLd) as {
+            "@graph"?: Array<{ offers?: { price?: string | number; lowPrice?: string | number } }>;
+          };
+          const offers = parsed["@graph"]?.[0]?.offers;
+          if (offers?.price !== undefined) oldPrice = parseFloat(String(offers.price));
+          else if (offers?.lowPrice !== undefined) oldPrice = parseFloat(String(offers.lowPrice));
+        } catch {
+          // ignore
+        }
+      }
+      const newPrice = parseFloat(updatedProduct.price);
+      if (Number.isFinite(oldPrice) && Number.isFinite(newPrice) && Math.abs(oldPrice - newPrice) >= 0.005) {
+        audit.issues.unshift(
+          `Price changed (${oldPrice.toFixed(2)} → ${newPrice.toFixed(2)} ${updatedProduct.currencyCode}) — re-run Auto-Fix to refresh AI summary & FAQs.`
+        );
+        audit.score = Math.max(10, audit.score - 10);
+      }
+
+      // 仅使用 Shopify 最新实时价格/库存/币种重建结构化 JSON-LD Offer
       let faqs: Array<{ question: string; answer: string }> = [];
       try {
         faqs = JSON.parse(syncedFaqJson) as Array<{
