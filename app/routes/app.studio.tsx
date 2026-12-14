@@ -256,8 +256,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const customNote = String(formData.get("customNote") || "");
     const autoSync = formData.get("autoSync") === "true";
 
-    const allProducts = await fetchShopifyProducts(admin, 50);
-    const targets = allProducts.filter((p) => productIds.includes(p.id));
+    const targets = (
+      await Promise.all(
+        productIds.map((id) => fetchShopifyProductById(admin, id).catch(() => null))
+      )
+    ).filter((p): p is NonNullable<typeof p> => Boolean(p));
     if (targets.length === 0) {
       return json({ ok: false, error: "Please select at least 1 product." }, { status: 400 });
     }
@@ -340,8 +343,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     const autoSync = formData.get("autoSync") === "true";
-    const allProducts = await fetchShopifyProducts(admin, 50);
-    const target = allProducts.find((p) => p.id === productId);
+    const target = productId ? await fetchShopifyProductById(admin, productId).catch(() => null) : null;
     if (!target) {
       await prisma.shopSettings
         .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
@@ -424,8 +426,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 403 }
       );
     }
-    const allProducts = await fetchShopifyProducts(admin, 50);
-    const target = allProducts.find((p) => p.id === productId);
+    const target = productId ? await fetchShopifyProductById(admin, productId).catch(() => null) : null;
     if (!target) {
       await prisma.shopSettings
         .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
@@ -512,8 +513,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const templateId = String(formData.get("templateId") || "studio_white");
   const customPrompt = String(formData.get("customPrompt") || "");
   const customNote = String(formData.get("customNote") || "");
-  const allProducts = await fetchShopifyProducts(admin, 50);
-  const target = allProducts.find((p) => p.id === productId);
+  const target = productId ? await fetchShopifyProductById(admin, productId).catch(() => null) : null;
   if (!target) {
     await prisma.shopSettings
       .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })

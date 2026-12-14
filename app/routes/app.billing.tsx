@@ -12,7 +12,7 @@ import {
   Page,
   Text,
 } from "@shopify/polaris";
-import { authenticate, getMonthlyShopSettings, isWhitelistedStagingShop, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
+import { authenticate, getMonthlyShopSettings, isWhitelistedStagingShop, resolveHighestPlanFromSubs } from "../shopify.server";
 import prisma from "../db.server";
 
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
@@ -55,7 +55,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const existingSettings = await getMonthlyShopSettings(shop);
 
-  let activePlan = isStaging ? existingSettings.plan || "PRO" : "FREE";
+  let activePlan = existingSettings.plan || "FREE";
   let billingError = "";
 
   if (!isStaging) {
@@ -65,32 +65,32 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         data?: {
           currentAppInstallation?: {
             activeSubscriptions?: Array<{ name: string; status: string }>;
-          };
+          } | null;
         };
+        errors?: Array<{ message: string }>;
       };
-      const subs = data.data?.currentAppInstallation?.activeSubscriptions || [];
-      const active = subs.find((s) => s.status === "ACTIVE");
-      if (active) {
-        const lower = active.name.toLowerCase();
-        if (lower.includes("pro") || active.name === PRO_PLAN) {
-          activePlan = "PRO";
-        } else if (lower.includes("starter") || active.name === STARTER_PLAN) {
-          activePlan = "STARTER";
-        } else {
-          activePlan = "FREE";
-        }
+      if (
+        (data.errors && data.errors.length > 0) ||
+        !data.data?.currentAppInstallation?.activeSubscriptions
+      ) {
+        throw new Error(
+          data.errors?.map((e) => e.message).join("; ") ||
+            "Unable to verify active subscriptions from Shopify"
+        );
       }
+      activePlan = resolveHighestPlanFromSubs(
+        data.data.currentAppInstallation.activeSubscriptions
+      );
+      await prisma.shopSettings.upsert({
+        where: { shop },
+        update: { plan: activePlan },
+        create: { shop, plan: activePlan },
+      });
     } catch (err) {
       if (err instanceof Response) throw err;
-      console.error("GetActiveSubscriptions error:", err);
+      console.error("GetActiveSubscriptions error (preserving existing plan):", err);
       billingError = err instanceof Error ? err.message : String(err);
     }
-
-    await prisma.shopSettings.upsert({
-      where: { shop },
-      update: { plan: activePlan },
-      create: { shop, plan: activePlan },
-    });
   }
 
   return json({ activePlan, billingError, managedPricingUrl, isStaging });

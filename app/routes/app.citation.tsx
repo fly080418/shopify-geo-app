@@ -349,28 +349,29 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    let target = productId
-      ? await fetchShopifyProductById(admin, productId)
-      : null;
-    if (!target && productTitle) {
-      const dbRec = await prisma.productGeoRecord.findFirst({
-        where: { shop, title: { equals: productTitle, mode: "insensitive" } },
-        select: { productId: true },
-      });
-      if (dbRec) {
-        target = await fetchShopifyProductById(admin, dbRec.productId);
+    try {
+      let target = productId
+        ? await fetchShopifyProductById(admin, productId)
+        : null;
+      if (!target && productTitle) {
+        const dbRec = await prisma.productGeoRecord.findFirst({
+          where: { shop, title: { equals: productTitle, mode: "insensitive" } },
+          select: { productId: true },
+        });
+        if (dbRec) {
+          target = await fetchShopifyProductById(admin, dbRec.productId);
+        }
       }
-    }
 
-    if (!target) {
-      await prisma.shopSettings
-        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
-        .catch(() => {});
-      return json(
-        { error: "Target product could not be resolved; no metafield was modified." },
-        { status: 404 }
-      );
-    }
+      if (!target) {
+        await prisma.shopSettings
+          .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+          .catch(() => {});
+        return json(
+          { error: "Target product could not be resolved; no metafield was modified." },
+          { status: 404 }
+        );
+      }
 
     const existingRec = await prisma.productGeoRecord.findUnique({
       where: { shop_productId: { shop, productId: target.id } },
@@ -464,11 +465,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       })),
     });
 
-    return json({
-      query,
-      result: updatedSim,
-      fixMessage: `Applied targeted AI GEO fix to "${target.title}" and re-verified citation readiness!`,
-    });
+      return json({
+        query,
+        result: updatedSim,
+        fixMessage: `Applied targeted AI GEO fix to "${target.title}" and re-verified citation readiness!`,
+      });
+    } catch (fixErr) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+        .catch(() => {});
+      return json(
+        {
+          error:
+            fixErr instanceof Error
+              ? `Auto-Fix failed (credit refunded): ${fixErr.message}`
+              : "Auto-Fix failed (credit refunded).",
+        },
+        { status: 500 }
+      );
+    }
   }
 
   if (!query) {

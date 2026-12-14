@@ -398,9 +398,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  const allProducts = await fetchShopifyProducts(admin, 50);
-
   if (intent === "batch" || intent === "batch_reoptimize") {
+    const allProducts = await fetchShopifyProducts(admin, 50);
     const isReopt = intent === "batch_reoptimize";
     const candidates = isReopt
       ? allProducts.filter((p) => p.hasGeoMetafield).slice(0, Math.min(5, remaining))

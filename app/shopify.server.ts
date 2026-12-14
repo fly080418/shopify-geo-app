@@ -115,6 +115,31 @@ export function isWhitelistedStagingShop(shop: string): boolean {
   return allowlist.includes(shop);
 }
 
+const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PRO: 2 };
+
+/**
+ * 统一从 Shopify activeSubscriptions 中取最高档有效套餐（PRO > STARTER > FREE）
+ */
+export function resolveHighestPlanFromSubs(
+  subs: Array<{ name: string; status: string }>
+): "FREE" | "STARTER" | "PRO" {
+  let best: "FREE" | "STARTER" | "PRO" = "FREE";
+  for (const s of subs) {
+    if (s.status !== "ACTIVE") continue;
+    const lower = s.name.toLowerCase();
+    const candidate: "FREE" | "STARTER" | "PRO" =
+      lower.includes("pro") || s.name === PRO_PLAN
+        ? "PRO"
+        : lower.includes("starter") || s.name === STARTER_PLAN
+          ? "STARTER"
+          : "FREE";
+    if ((PLAN_RANK[candidate] ?? 0) > (PLAN_RANK[best] ?? 0)) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
 /**
  * 获取店铺配置，并在跨月（>=30天）时自动重置月度用量计数器（保留永不过期的 extraImageCredits）
  */
