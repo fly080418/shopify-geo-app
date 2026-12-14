@@ -83,6 +83,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   let recentAlerts: Array<{
     id: string;
+    productId: string;
     productTitle: string;
     engine: string;
     errorType: string;
@@ -98,6 +99,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       take: 12,
       select: {
         id: true,
+        productId: true,
         productTitle: true,
         engine: true,
         errorType: true,
@@ -1504,15 +1506,41 @@ export default function CitationLabPage() {
                         · Shopify: <strong>{a.verifiedValue}</strong> vs AI:{" "}
                         <strong>{a.aiClaimedValue}</strong>
                       </div>
-                      <Badge tone={a.fixed ? "success" : "critical"}>
-                        {a.fixed
-                          ? isZh
-                            ? "✓ 已复查关闭"
-                            : "✓ Verified Closed"
-                          : isZh
-                            ? "待修复复查"
-                            : "Open · Needs Re-audit"}
-                      </Badge>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <Badge tone={a.fixed ? "success" : "critical"}>
+                          {a.fixed
+                            ? isZh
+                              ? "✓ 已复查关闭"
+                              : "✓ Verified Closed"
+                            : isZh
+                              ? "待修复复查"
+                              : "Open · Needs Re-audit"}
+                        </Badge>
+                        {!a.fixed && (
+                          <Button
+                            size="slim"
+                            variant="secondary"
+                            disabled={isSubmitting}
+                            loading={isSubmitting && activeIntent === "hallucination_audit"}
+                            onClick={() => {
+                              const matchedProd = data.storeProducts.find(
+                                (p) =>
+                                  (a.productId && p.productId === a.productId) ||
+                                  p.title === a.productTitle
+                              );
+                              const targetId = a.productId || matchedProd?.productId || "";
+                              if (!targetId) return;
+                              const fd = new FormData();
+                              fd.append("intent", "hallucination_audit");
+                              fd.append("engine", a.engine || engine);
+                              fd.append("productId", targetId);
+                              submit(fd, { method: "post" });
+                            }}
+                          >
+                            {isZh ? "↻ 立即复查" : "↻ Re-audit Now"}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
