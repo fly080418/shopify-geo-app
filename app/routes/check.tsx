@@ -306,6 +306,37 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         engine: "perplexity",
       });
 
+      const top3 = result.topResults.slice(0, 3).map((b) => ({
+        rank: b.rank,
+        brand: b.brand,
+        reason: b.reason,
+      }));
+      const gapPreview =
+        result.competitorGaps[0] ||
+        "Model-inferred gap: ensure Product JSON-LD and verified Offer price signals are clearly exposed.";
+
+      // 持久化为可分享公开评分卡 (/report/:id)，支持用户主动分享裂变获客
+      let reportId = "";
+      try {
+        const saved = await prisma.publicReport.create({
+          data: {
+            storeDomain,
+            keyword,
+            rank: result.yourRank,
+            engineLabel: result.engineLabel,
+            summary: result.summary,
+            rawAnswer: result.rawAnswer,
+            top3Json: JSON.stringify(top3),
+            citationsJson: JSON.stringify(result.citations || []),
+            gapPreview,
+          },
+          select: { id: true },
+        });
+        reportId = saved.id;
+      } catch (saveErr) {
+        console.error("[/check] PublicReport save skipped:", saveErr);
+      }
+
       // 未留邮箱前仅下发 Top 3 预览 + 1 条缺口摘要，完整优化清单留待留邮箱后解锁
       return json({
         ok: true,
@@ -313,18 +344,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         storeDomain,
         keyword,
         checkedAt: new Date().toISOString(),
+        reportId,
         report: {
           rank: result.yourRank,
           totalListed: result.topResults.length,
           summary: result.summary,
           rawAnswer: result.rawAnswer,
           citations: result.citations,
-          top3: result.topResults.slice(0, 3).map((b) => ({
-            rank: b.rank,
-            brand: b.brand,
-            reason: b.reason,
-          })),
-          gapPreview: result.competitorGaps[0] || "Model-inferred gap: ensure Product JSON-LD and verified Offer price signals are clearly exposed.",
+          top3,
+          gapPreview,
           engineLabel: result.engineLabel,
         },
       });
@@ -363,6 +391,7 @@ export default function PublicAiVisibilityCheck() {
     storeDomain: string;
     keyword: string;
     checkedAt: string;
+    reportId?: string;
     report: {
       rank: number | null;
       totalListed: number;
@@ -385,6 +414,7 @@ export default function PublicAiVisibilityCheck() {
         storeDomain: actionData.storeDomain,
         keyword: actionData.keyword,
         checkedAt: actionData.checkedAt,
+        reportId: actionData.reportId,
         report: actionData.report,
       });
       setUnlockedChecklist(null);
@@ -581,6 +611,28 @@ export default function PublicAiVisibilityCheck() {
                 <h2 style={{ margin: "4px 0 0", fontSize: 20 }}>
                   {lastChecked.storeDomain} for &ldquo;{lastChecked.keyword}&rdquo;
                 </h2>
+                {lastChecked.reportId && (
+                  <div style={{ marginTop: 8 }}>
+                    <a
+                      href={`/report/${lastChecked.reportId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: "inline-block",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: "#7dd3fc",
+                        background: "rgba(14, 165, 233, 0.15)",
+                        border: "1px solid rgba(14, 165, 233, 0.4)",
+                        padding: "4px 10px",
+                        borderRadius: 8,
+                        textDecoration: "none",
+                      }}
+                    >
+                      🔗 Open Shareable Scorecard (/report/{lastChecked.reportId.slice(0, 8)}…) ↗
+                    </a>
+                  </div>
+                )}
               </div>
               <div
                 style={{

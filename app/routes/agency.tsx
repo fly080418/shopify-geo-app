@@ -38,6 +38,8 @@ async function resolveAgencyAuth(request: Request) {
         id: "super-admin",
         name: "RankPulse Agency HQ",
         brandLogoUrl: "",
+        tier: "UNLIMITED",
+        maxStores: 999,
         shops: [] as string[],
       },
     };
@@ -59,7 +61,9 @@ async function resolveAgencyAuth(request: Request) {
         id: acc.id,
         name: acc.name,
         brandLogoUrl: acc.brandLogoUrl,
-        shops,
+        tier: acc.tier || "STARTER",
+        maxStores: acc.maxStores || 5,
+        shops: shops.slice(0, acc.maxStores || 5),
       },
     };
   }
@@ -893,7 +897,7 @@ export default function AgencyPortal() {
         >
           <div>
             <div style={{ fontSize: 14, fontWeight: 800 }}>
-              💼 Agency White-Label Tiers · Current Seats: {stores.length} Store(s)
+              💼 Agency Tier: {agency.tier} · Active Seats: {stores.length} / {agency.maxStores >= 999 ? "Unlimited" : agency.maxStores} Store(s)
             </div>
             <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
               Starter ($99/mo · up to 5 stores) · Growth ($199/mo · up to 15 stores) · Unlimited ($299/mo · unlimited stores &amp; custom domain)

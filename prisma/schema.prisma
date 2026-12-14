@@ -144,7 +144,25 @@ model AgencyAccount {
   name         String   @default("RankPulse Partner Agency")
   brandLogoUrl String   @default("")
   apiKey       String   @unique
+  tier         String   @default("STARTER") // STARTER (5) | GROWTH (15) | UNLIMITED (999)
+  maxStores    Int      @default(5)
   shopsJson    String   @default("[]")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model PublicReport {
+  id            String   @id @default(cuid())
+  storeDomain   String
+  keyword       String
+  rank          Int?
+  engineLabel   String   @default("Perplexity Sonar")
+  summary       String   @default("")
+  rawAnswer     String   @default("")
+  top3Json      String   @default("[]")
+  citationsJson String   @default("[]")
+  gapPreview    String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
 }

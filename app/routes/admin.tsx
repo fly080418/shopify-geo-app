@@ -137,6 +137,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   if (intent === "create_agency") {
     const name = String(fd.get("agencyName") || "").trim().slice(0, 80) || "Partner Agency";
+    const tierRaw = String(fd.get("agencyTier") || "STARTER").toUpperCase();
+    const tier = tierRaw === "UNLIMITED" ? "UNLIMITED" : tierRaw === "GROWTH" ? "GROWTH" : "STARTER";
+    const maxStores = tier === "UNLIMITED" ? 999 : tier === "GROWTH" ? 15 : 5;
     const shopsRaw = String(fd.get("agencyShops") || "");
     const rawItems = shopsRaw
       .split(/[\n,]+/)
@@ -156,12 +159,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         droppedItems.push(item);
       }
     }
+    if (shopsList.length > maxStores) {
+      return json(
+        {
+          ok: false,
+          message: `当前选择 ${tier} 档位最多允许绑定 ${maxStores} 家店铺（您提交了 ${shopsList.length} 家），请选择更高档位或精简列表`,
+        },
+        { status: 400 }
+      );
+    }
     const rawKey = `rpa_${randomBytes(16).toString("hex")}`;
     const keyHash = createHash("sha256").update(`rp-agency-key:${rawKey}`).digest("hex");
     await prisma.agencyAccount.create({
       data: {
         name,
         apiKey: keyHash,
+        tier,
+        maxStores,
         shopsJson: JSON.stringify(shopsList),
       },
     });
@@ -169,7 +183,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       droppedItems.length > 0 ? `；以下无效域名已忽略：${droppedItems.join(", ")}` : "";
     return json({
       ok: true,
-      message: `已创建 Agency 账号「${name}」（仅存 SHA-256 哈希），请立即复制一次性 Agency Key（关闭后无法找回）：${rawKey}（成功绑定 ${shopsList.length} 家店铺${dropNote}）`,
+      message: `已创建 ${tier} 档 Agency 账号「${name}」（限 ${maxStores} 店），请立即复制一次性 Agency Key：${rawKey}（成功绑定 ${shopsList.length} 家店铺${dropNote}）`,
     });
   }
 
@@ -426,6 +440,15 @@ export default function AdminDashboard() {
               required
               style={{ flex: "2 1 320px", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
             />
+            <select
+              name="agencyTier"
+              defaultValue="STARTER"
+              style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+            >
+              <option value="STARTER">Starter ($99/mo · 5 店)</option>
+              <option value="GROWTH">Growth ($199/mo · 15 店)</option>
+              <option value="UNLIMITED">Unlimited ($299/mo · 不限)</option>
+            </select>
             <button
               type="submit"
               style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#0f172a", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
