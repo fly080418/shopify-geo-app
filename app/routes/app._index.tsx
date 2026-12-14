@@ -14,7 +14,7 @@ import {
   UI_TRANSLATIONS,
   type UiLocale,
 } from "../utils/i18n";
-import { authenticate, PLAN_LIMITS } from "../shopify.server";
+import { authenticate, getMonthlyShopSettings, PLAN_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
   auditProductGeo,
@@ -45,11 +45,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
 
-  const settings = await prisma.shopSettings.upsert({
-    where: { shop },
-    update: {},
-    create: { shop },
-  });
+  const settings = await getMonthlyShopSettings(shop);
 
   let shopifyProducts: Awaited<ReturnType<typeof fetchShopifyProducts>> = [];
   try {
@@ -199,11 +195,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "single");
 
-  const settings = await prisma.shopSettings.upsert({
-    where: { shop },
-    update: {},
-    create: { shop },
-  });
+  const settings = await getMonthlyShopSettings(shop);
 
   if (intent === "settings") {
     const targetLanguage = String(formData.get("targetLanguage") || "English");
@@ -222,6 +214,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "batch_fix_image") {
+    const limit = PLAN_LIMITS[settings.plan] ?? 5;
+    const remaining = Math.max(0, limit - settings.optimizedCount);
+    if (remaining <= 0) {
+      return json(
+        {
+          error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter or Pro.`,
+          success: false,
+        },
+        { status: 403 }
+      );
+    }
     const allProducts = await fetchShopifyProducts(admin, 50);
     const existingRecords = await prisma.productGeoRecord.findMany({
       where: { shop },
@@ -229,7 +232,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const recordMap = new Map(existingRecords.map((r) => [r.productId, r]));
     const missingAlt = allProducts
       .filter((p) => !p.imageAltText && !recordMap.get(p.id)?.imageAltText)
-      .slice(0, 5);
+      .slice(0, Math.min(5, remaining));
 
     if (missingAlt.length === 0) {
       return json({
@@ -287,6 +290,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       fixed += 1;
     }
 
+    if (fixed > 0) {
+      await prisma.shopSettings.update({
+        where: { shop },
+        data: { optimizedCount: { increment: fixed } },
+      });
+    }
+
     return json({
       success: true,
       message: `Batch fixed Visual Search Image Alt-Text & ImageObject for ${fixed} products!`,
@@ -294,6 +304,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "fix_image") {
+    const limit = PLAN_LIMITS[settings.plan] ?? 5;
+    if (settings.optimizedCount >= limit) {
+      return json(
+        {
+          error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter or Pro.`,
+          success: false,
+        },
+        { status: 403 }
+      );
+    }
     const productId = String(formData.get("productId") || "");
     const allProducts = await fetchShopifyProducts(admin, 50);
     const target = allProducts.find((p) => p.id === productId);
@@ -345,6 +365,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         imageAltText: llmOutput.imageAltText,
         isOptimized: target.hasGeoMetafield,
       },
+    });
+    await prisma.shopSettings.update({
+      where: { shop },
+      data: { optimizedCount: { increment: 1 } },
     });
     return json({
       success: true,
@@ -1540,9 +1564,24 @@ export default function GeoDashboard() {
                   <Text as="h3" variant="headingSm">
                     Injected JSON-LD Schema
                   </Text>
-                  <span className="rp-pill rp-pill-green">
-                    ✓ Valid Schema.org JSON-LD (0 Errors)
-                  </span>
+                  {(() => {
+                    let schemaErrors = 0;
+                    try {
+                      const p = JSON.parse(previewItem.schemaJsonLd || "{}");
+                      if (!p["@context"]) schemaErrors += 1;
+                      if (!Array.isArray(p["@graph"]) || p["@graph"].length === 0) schemaErrors += 1;
+                      if (!p["@graph"]?.[0]?.offers?.price) schemaErrors += 1;
+                    } catch {
+                      schemaErrors = 1;
+                    }
+                    return (
+                      <span className={`rp-pill ${schemaErrors === 0 ? "rp-pill-green" : "rp-pill-red"}`}>
+                        {schemaErrors === 0
+                          ? "✓ Valid Schema.org JSON-LD (0 Errors)"
+                          : `⚠ Invalid Schema (${schemaErrors} Error${schemaErrors > 1 ? "s" : ""})`}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <pre
                   style={{

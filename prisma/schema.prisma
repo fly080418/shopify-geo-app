@@ -35,6 +35,7 @@ model ShopSettings {
   imageGenCount       Int      @default(0)
   aiQueryCount        Int      @default(0)
   extraImageCredits   Int      @default(0)
+  quotaResetAt        DateTime @default(now())
   weeklyReportEmail   String   @default("")
   weeklyReportEnabled Boolean  @default(false)
   targetLanguage      String   @default("English")

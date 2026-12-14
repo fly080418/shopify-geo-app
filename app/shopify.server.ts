@@ -96,3 +96,27 @@ export const AI_QUERY_LIMITS: Record<string, number> = {
 // 加购图片包（一次性购买，永不过期）
 export const IMAGE_PACK_CREDITS = 100;
 export const IMAGE_PACK_PRICE_USD = 19.0;
+
+/**
+ * 获取店铺配置，并在跨月（>=30天）时自动重置月度用量计数器（保留永不过期的 extraImageCredits）
+ */
+export async function getMonthlyShopSettings(shop: string) {
+  let settings = await prisma.shopSettings.upsert({
+    where: { shop },
+    update: {},
+    create: { shop },
+  });
+  const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+  if (Date.now() - settings.quotaResetAt.getTime() >= thirtyDaysMs) {
+    settings = await prisma.shopSettings.update({
+      where: { shop },
+      data: {
+        optimizedCount: 0,
+        imageGenCount: 0,
+        aiQueryCount: 0,
+        quotaResetAt: new Date(),
+      },
+    });
+  }
+  return settings;
+}

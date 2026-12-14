@@ -571,6 +571,7 @@ export interface HallucinationAuditResult {
   productTitle: string;
   actualPrice: string;
   aiClaimedPrice: string;
+  rawAiAnswer: string;
   accuracyScore: number;
   status: "PASS" | "HALLUCINATION_DETECTED";
   engineLabel: string;
@@ -579,9 +580,9 @@ export interface HallucinationAuditResult {
 }
 
 /**
- * AI 货架合规与防幻觉检测（AI Hallucination Guard）
- * 检查 ChatGPT / Perplexity 对该商品的认知（价格、规格、功能）是否与 Shopify 真实商品记录一致，
- * 自动抓出 AI 答错价格、编造参数或遗漏核心信息的幻觉风险。
+ * 严格两步真联网盲测（AI Shelf Discrepancy Audit）
+ * 第 1 步：完全不向 AI 透露 Shopify 真实价格，仅用商品标题与店铺域名向真实联网引擎（Perplexity Sonar / ChatGPT Search）盲测提问；
+ * 第 2 步：由后端纯代码解析真实联网回答原文，与 Shopify 真实价格做确定性比对，并将 rawAiAnswer 原文返回给商家核验。
  */
 export async function auditAiHallucination(params: {
   shopDomain: string;
@@ -598,114 +599,134 @@ export async function auditAiHallucination(params: {
 }): Promise<HallucinationAuditResult> {
   const engine: CitationEngine = params.engine || "perplexity";
   const openrouterKey = process.env.OPENROUTER_API_KEY;
-  const fallbackKey = process.env.LLM_API_KEY;
+  const perplexityKey = process.env.PERPLEXITY_API_KEY;
+  const openaiKey = process.env.OPENAI_API_KEY;
 
-  const apiKey = openrouterKey || fallbackKey;
-  const baseUrl = openrouterKey
-    ? "https://openrouter.ai/api/v1"
-    : (process.env.LLM_API_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  const model = openrouterKey
-    ? engine === "perplexity"
-      ? process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar"
-      : "openai/gpt-4o-mini-search-preview"
-    : process.env.LLM_MODEL || "gpt-4o-mini";
-  const engineLabel = openrouterKey
-    ? engine === "perplexity"
-      ? `Live Perplexity Audit (${model})`
-      : `Live ChatGPT Search Audit (${model})`
-    : `Simulated Compliance Audit (${model})`;
+  let apiKey = "";
+  let baseUrl = "";
+  let model = "";
+  let engineLabel = "";
+
+  if (engine === "perplexity") {
+    if (perplexityKey) {
+      apiKey = perplexityKey;
+      baseUrl = "https://api.perplexity.ai";
+      model = process.env.PERPLEXITY_MODEL || "sonar";
+      engineLabel = `Live Perplexity Web Search (${model})`;
+    } else if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar";
+      engineLabel = `Live Perplexity Web Search (${model})`;
+    }
+  } else {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = "openai/gpt-4o-mini-search-preview";
+      engineLabel = `Live ChatGPT Web Search (${model})`;
+    } else if (openaiKey) {
+      apiKey = openaiKey;
+      baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+      model = "gpt-4o-mini-search-preview";
+      engineLabel = `Live ChatGPT Web Search (${model})`;
+    }
+  }
 
   const actualPrice = `${params.product.price} ${params.product.currencyCode}`;
   if (!apiKey) {
-    return {
-      productTitle: params.product.title,
-      actualPrice,
-      aiClaimedPrice: "Unknown (Not Indexed)",
-      accuracyScore: params.product.hasGeoMetafield ? 85 : 50,
-      status: params.product.hasGeoMetafield ? "PASS" : "HALLUCINATION_DETECTED",
-      engineLabel,
-      discrepancies: params.product.hasGeoMetafield
-        ? []
-        : ["Missing structured JSON-LD Offer price & spec grounding — high risk of AI hallucinating price or specs."],
-      correctionSummary:
-        "Inject verified Product + FAQPage JSON-LD with exact price and grounded specs to prevent AI hallucinations.",
-    };
+    throw new Error(
+      "Live web discrepancy audit requires OPENROUTER_API_KEY (or PERPLEXITY_API_KEY / OPENAI_API_KEY) — no simulated fallback is allowed for compliance checks."
+    );
   }
 
-  const prompt = `You are an AI Shelf Compliance Auditor.
-First, check what public AI search engines know about the product "${params.product.title}" from store "${params.shopDomain}" (price, specs, features).
-Then compare that against the VERIFIED Shopify source of truth below:
-- Verified Title: ${params.product.title}
-- Verified Price: ${actualPrice}
-- Verified Brand/Vendor: ${params.product.vendor || "N/A"}
-- Verified Category: ${params.product.productType || "N/A"}
-- Verified Description: ${(params.product.description || "Empty").slice(0, 800)}
-- JSON-LD Active on Storefront: ${params.product.hasGeoMetafield ? "Yes" : "No"}
+  // 第 1 步：严格盲测（绝不透露 Shopify 真实价格或描述）
+  const blindPrompt = `Search the live web for the product "${params.product.title}" sold by "${params.shopDomain}" (or the closest public listing with this exact product name).
+In 2-3 factual sentences, state:
+1. What price (with currency) is publicly shown right now (or say "Price not publicly indexed" if unavailable).
+2. The key specs/features publicly mentioned.
+3. The domain/source URL where you found this info.`;
 
-Return ONLY valid JSON (no markdown fences):
-{
-  "aiClaimedPrice": "Price AI currently associates with this item, or 'Not Indexed / Unknown'",
-  "accuracyScore": integer 0-100 (100 = fully accurate & grounded; lower if price/specs are unknown, outdated, or hallucinated),
-  "status": "PASS" or "HALLUCINATION_DETECTED",
-  "discrepancies": ["List 1-3 specific price, spec, or feature mismatches / hallucination risks found"],
-  "correctionSummary": "1 concise sentence explaining what structured data fix will eliminate these hallucinations"
-}`;
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        {
+          role: "system",
+          content: "You are a factual web search assistant. Answer concisely based only on live web search results.",
+        },
+        { role: "user", content: blindPrompt },
+      ],
+    }),
+  });
 
-  try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: "Return strict JSON only. No markdown fences." },
-          { role: "user", content: prompt },
-        ],
-      }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const raw = (data.choices?.[0]?.message?.content || "{}")
-      .replace(/^```json\s*/i, "")
-      .replace(/^```\s*/i, "")
-      .replace(/\s*```$/, "")
-      .trim();
-    const parsed = JSON.parse(raw) as Partial<HallucinationAuditResult>;
-    const score = Math.max(0, Math.min(100, Number(parsed.accuracyScore ?? 60)));
-    return {
-      productTitle: params.product.title,
-      actualPrice,
-      aiClaimedPrice: String(parsed.aiClaimedPrice || "Not Indexed / Unknown"),
-      accuracyScore: score,
-      status:
-        parsed.status === "PASS" && score >= 80
-          ? "PASS"
-          : "HALLUCINATION_DETECTED",
-      engineLabel,
-      discrepancies: Array.isArray(parsed.discrepancies)
-        ? parsed.discrepancies.map(String)
-        : [],
-      correctionSummary: String(
-        parsed.correctionSummary ||
-          "Apply Auto-Fix to ground exact price and specifications in JSON-LD."
-      ),
-    };
-  } catch (err) {
-    console.error("auditAiHallucination failed:", err);
-    return {
-      productTitle: params.product.title,
-      actualPrice,
-      aiClaimedPrice: "Check Failed",
-      accuracyScore: 55,
-      status: "HALLUCINATION_DETECTED",
-      engineLabel,
-      discrepancies: ["Could not verify live AI shelf listing; ensure JSON-LD and llms.txt are active."],
-      correctionSummary: "Run Auto-Fix to publish grounded Product + FAQPage JSON-LD.",
-    };
+  if (!res.ok) {
+    throw new Error(`Live audit engine error (HTTP ${res.status})`);
   }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const rawAiAnswer = String(data.choices?.[0]?.message?.content || "").trim();
+
+  // 第 2 步：纯代码确定性比对（绝不让 AI 自编自演）
+  const priceMatches = rawAiAnswer.match(/(?:\$|USD|EUR|GBP|CAD|AUD|€|£)\s*\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*(?:USD|EUR|GBP|CAD|AUD)/gi) || [];
+  const verifiedNum = parseFloat(params.product.price || "0");
+  const normalizedTarget = verifiedNum.toFixed(2);
+  const aiClaimedPrice =
+    priceMatches.length > 0 ? (priceMatches[0] || "").trim() : "Not publicly indexed";
+
+  const exactPriceFound = priceMatches.some((m) => {
+    const num = parseFloat(m.replace(/[^0-9.]/g, ""));
+    return !Number.isNaN(num) && Math.abs(num - verifiedNum) < 0.01;
+  });
+  const domainMentioned = rawAiAnswer
+    .toLowerCase()
+    .includes(params.shopDomain.toLowerCase().replace(".myshopify.com", ""));
+
+  const discrepancies: string[] = [];
+  if (priceMatches.length === 0) {
+    discrepancies.push(
+      `Public AI search did not return a verified price for "${params.product.title}" (Shopify verified price: ${actualPrice}).`
+    );
+  } else if (!exactPriceFound) {
+    discrepancies.push(
+      `Potential price discrepancy: live AI search returned "${aiClaimedPrice}", while Shopify records ${normalizedTarget} ${params.product.currencyCode}.`
+    );
+  }
+  if (!domainMentioned) {
+    discrepancies.push(
+      `Your store (${params.shopDomain}) was not directly cited in the live web answer, increasing risk of third-party listing confusion.`
+    );
+  }
+  if (!params.product.hasGeoMetafield) {
+    discrepancies.push("Product JSON-LD Offer markup is not active on this SKU yet.");
+  }
+
+  let accuracyScore = 100;
+  if (priceMatches.length === 0) accuracyScore -= 35;
+  else if (!exactPriceFound) accuracyScore -= 45;
+  if (!domainMentioned) accuracyScore -= 25;
+  if (!params.product.hasGeoMetafield) accuracyScore -= 15;
+  accuracyScore = Math.max(10, accuracyScore);
+
+  return {
+    productTitle: params.product.title,
+    actualPrice,
+    aiClaimedPrice,
+    rawAiAnswer,
+    accuracyScore,
+    status: discrepancies.length === 0 ? "PASS" : "HALLUCINATION_DETECTED",
+    engineLabel,
+    discrepancies,
+    correctionSummary:
+      discrepancies.length === 0
+        ? "Live AI web search matches your verified Shopify price and store record."
+        : `Publish grounded Product + Offer JSON-LD with verified price (${actualPrice}) and clear FAQ facts to reduce price/spec ambiguity.`,
+  };
 }

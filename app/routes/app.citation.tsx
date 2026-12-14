@@ -1163,10 +1163,27 @@ export default function CitationLabPage() {
                 <div style={{ fontSize: 12, color: "#334155" }}>
                   <strong>{isZh ? "Shopify 真实价格：" : "Verified Shopify Price: "}</strong>
                   {hallucinationAudit.actualPrice} ·{" "}
-                  <strong>{isZh ? "AI 当前认知价格：" : "AI Claimed Price: "}</strong>
+                  <strong>{isZh ? "AI 盲测返回价格：" : "Live AI Answer Price: "}</strong>
                   {hallucinationAudit.aiClaimedPrice} ·{" "}
                   <span style={{ color: "#64748b" }}>{hallucinationAudit.engineLabel}</span>
                 </div>
+                {hallucinationAudit.rawAiAnswer && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "#334155",
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 8,
+                      padding: "8px 10px",
+                    }}
+                  >
+                    <strong style={{ display: "block", marginBottom: 4, color: "#0f172a" }}>
+                      {isZh ? "📄 AI 盲测原始回答（可复现证据）：" : "📄 Raw Live AI Web Answer (Verifiable Evidence):"}
+                    </strong>
+                    {hallucinationAudit.rawAiAnswer}
+                  </div>
+                )}
                 {hallucinationAudit.discrepancies.length > 0 && (
                   <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#991b1b" }}>
                     {hallucinationAudit.discrepancies.map((d, i) => (

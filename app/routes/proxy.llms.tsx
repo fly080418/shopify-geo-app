@@ -11,7 +11,8 @@ import { buildLlmsTxt } from "../services/geo-analyzer.server";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.public.appProxy(request);
   const url = new URL(request.url);
-  const shop = session?.shop || url.searchParams.get("shop") || "";
+  // 安全加固：仅信任通过 Shopify App Proxy HMAC 验签后的 session.shop，拒绝外部伪造 ?shop= 参数
+  const shop = session?.shop || "";
 
   if (!shop) {
     return new Response("# Store not found\n", {

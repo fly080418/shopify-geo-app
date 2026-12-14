@@ -9,7 +9,9 @@ import {
 } from "../shopify.server";
 
 function checkAdminAuth(request: Request): boolean {
-  const secret = process.env.ADMIN_SECRET || "rankpulse-admin-2026";
+  const secret = process.env.ADMIN_SECRET;
+  // 安全红线：未配置 ADMIN_SECRET 环境变量时默认拒绝一切访问，绝不留硬编码后门
+  if (!secret || secret.trim().length < 8) return false;
   const url = new URL(request.url);
   const key = url.searchParams.get("key") || "";
   return key === secret;
