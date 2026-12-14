@@ -5,7 +5,6 @@ import {
   auditProductGeo,
   buildLlmsTxt,
   buildProductJsonLd,
-  type ShopifyProductInput,
 } from "../services/geo-analyzer.server";
 import {
   fetchShopifyProductById,
@@ -95,10 +94,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   } catch (err) {
     console.error("products/update sync error:", err);
-    const msg = err instanceof Error ? err.message : String(err);
-    if (/throttl|429|timeout|502|503|504|ECONNRESET/i.test(msg)) {
-      return new Response("Retryable error", { status: 500 });
-    }
+    return new Response("Retryable webhook error", { status: 500 });
   }
 
   return new Response(null, { status: 200 });
