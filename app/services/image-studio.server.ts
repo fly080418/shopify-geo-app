@@ -89,6 +89,7 @@ export interface DynamicVisualConcept {
 
 export interface CategoryVisualPlan {
   benchmarkInsight: string;
+  isFallback?: boolean;
   concepts: DynamicVisualConcept[];
 }
 
@@ -113,7 +114,8 @@ export async function suggestCategoryVisualConcepts(params: {
     : process.env.LLM_MODEL || "gpt-4o-mini";
 
   const fallbackPlan: CategoryVisualPlan = {
-    benchmarkInsight: `Top-ranking stores selling "${params.productType || params.productTitle}" pair crisp studio hero shots with authentic real-world action scenes that highlight texture, scale, and use environment.`,
+    isFallback: true,
+    benchmarkInsight: `Live visual analysis engine is currently unavailable. Showing 3 general high-conversion e-commerce shoot templates for "${params.productType || params.productTitle}".`,
     concepts: [
       {
         id: "cat_hero",
@@ -155,7 +157,7 @@ Return ONLY valid JSON (no markdown fences) with:
     {
       "id": "concept_1",
       "title": "Short catchy concept name (3-5 words)",
-      "benchmarkRef": "Inspired by [2-3 top real brands in this niche]",
+      "benchmarkRef": "Visual style tag (e.g. 'Minimalist DTC Studio', 'Outdoor Action Editorial' — do NOT invent real brand names)",
       "whyItConverts": "1 concise sentence on why this style improves visual search & conversion",
       "prompt": "Detailed English commercial photography prompt for Seedream image editing. MUST start with: Keep the exact original product completely unchanged in shape, color, logo, and proportions. Describe the exact category-authentic background, props, lighting, angle, and mood. No text overlays, no watermarks."
     }
@@ -190,6 +192,7 @@ Provide exactly 3 distinct, non-generic concepts tailored specifically to this p
     const parsed = JSON.parse(raw) as Partial<CategoryVisualPlan>;
     if (Array.isArray(parsed.concepts) && parsed.concepts.length > 0) {
       return {
+        isFallback: false,
         benchmarkInsight: String(parsed.benchmarkInsight || fallbackPlan.benchmarkInsight),
         concepts: parsed.concepts.slice(0, 3).map((c, idx) => ({
           id: String(c.id || `concept_${idx + 1}`),

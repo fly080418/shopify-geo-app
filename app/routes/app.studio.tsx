@@ -1092,7 +1092,15 @@ export default function AiImageStudioPage() {
               {activePlan && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ fontSize: 12, color: "#0f172a", background: "#ffffffcc", padding: "8px 10px", borderRadius: 8 }}>
-                    <strong>{isZh ? "头部视觉洞察：" : "Category Insight: "}</strong>
+                    <strong>
+                      {activePlan.isFallback
+                        ? isZh
+                          ? "⚠ 未连接分析引擎（通用基础方案）："
+                          : "⚠ Fallback General Templates: "
+                        : isZh
+                          ? "品类视觉建议："
+                          : "Category Visual Direction: "}
+                    </strong>
                     {activePlan.benchmarkInsight}
                   </div>
                   {activePlan.concepts.map((c, idx) => {
@@ -1150,31 +1158,6 @@ export default function AiImageStudioPage() {
                           </div>
                           <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>
                             {c.whyItConverts}
-                          </div>
-                          <div style={{ marginTop: 6 }}>
-                            <a
-                              href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(
-                                `"${c.benchmarkRef
-                                  .replace(/^Inspired by\s*/i, "")
-                                  .split(/[,/&]/)[0]
-                                  .trim()}" "${
-                                  selectedProduct?.productType ||
-                                  selectedProduct?.title ||
-                                  ""
-                                }" official studio product photo`
-                              )}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              style={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                color: "#0284c7",
-                                textDecoration: "none",
-                              }}
-                            >
-                              {isZh ? "🔍 更多头部实拍 ↗" : "🔍 More Leader Photos ↗"}
-                            </a>
                           </div>
                         </div>
                       </button>

@@ -225,33 +225,9 @@ export async function simulateAiCitation(params: {
     .join("\n");
 
   if (!apiKey || apiKey === "sk-your-api-key-here") {
-    const top = params.products[0];
-    return {
-      matchScore: top?.isOptimized ? 82 : 45,
-      wouldRecommend: Boolean(top?.isOptimized),
-      recommendedProduct: top?.title || "None",
-      aiAnswerPreview: top
-        ? `Based on available product data from ${params.shopDomain}, ${top.title} is a relevant match for "${params.query}".`
-        : `No optimized products found for "${params.query}".`,
-      missingSignals: [
-        "Add detailed sizing, materials, and comparison specs",
-        "Ensure Product + FAQPage JSON-LD is active on all top SKUs",
-      ],
-      actionTips: [
-        "Run Optimize on top-selling products matching this buyer query",
-        "Publish your llms.txt directory with clear shipping and return policies",
-      ],
-      categoryBenchmark: {
-        benchmarkTitle: `Top-Rated ${params.query} — Spec-Rich Title with Target Audience & Key Material`,
-        benchmarkSummary:
-          "Leading stores in this category state exact dimensions, core materials, ideal user level, and clear price-to-value positioning in the first two sentences.",
-        jsonLdHighlights: [
-          "Product.description includes exact use-case, sizing, and material facts",
-          "FAQPage answers top 4 buyer questions (sizing, durability, shipping, returns)",
-          "Offer includes explicit priceCurrency, availability, and itemCondition",
-        ],
-      },
-    };
+    throw new Error(
+      "AI Citation simulation requires an active LLM API key (OPENROUTER_API_KEY / OPENAI_API_KEY / LLM_API_KEY)."
+    );
   }
 
   const prompt = `You are simulating how ChatGPT Shopping and Perplexity evaluate a Shopify store (${params.shopDomain}) for a buyer query.
@@ -359,23 +335,11 @@ Return ONLY valid JSON with:
     };
   } catch (err) {
     console.error("simulateAiCitation failed:", err);
-    return {
-      matchScore: 55,
-      wouldRecommend: false,
-      recommendedProduct: params.products[0]?.title || "None",
-      aiAnswerPreview: `Unable to reach live AI simulator; estimated readiness based on current catalog metadata.`,
-      missingSignals: ["Ensure product descriptions include specs and FAQs"],
-      actionTips: ["Optimize more products on the GEO Dashboard"],
-      categoryBenchmark: {
-        benchmarkTitle: `Top-Performing Example for "${params.query}"`,
-        benchmarkSummary:
-          "Top sellers clearly state exact product specs, target buyer, and key benefits in structured JSON-LD.",
-        jsonLdHighlights: [
-          "Include material, sizing, and use-case specs in Product.description",
-          "Add 4 buyer-intent Q&As in FAQPage schema",
-        ],
-      },
-    };
+    throw new Error(
+      err instanceof Error
+        ? `AI citation engine unavailable: ${err.message}`
+        : "AI citation engine unavailable."
+    );
   }
 }
 

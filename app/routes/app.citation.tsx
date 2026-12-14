@@ -441,19 +441,28 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     take: 25,
   });
 
-  const result = await simulateAiCitation({
-    query,
-    shopDomain: shop,
-    engine,
-    products: products.map((p) => ({
-      title: p.title,
-      geoScore: p.geoScore,
-      isOptimized: p.isOptimized,
-      aiSummary: p.aiSummary,
-    })),
-  });
-
-  return json({ query, result });
+  try {
+    const result = await simulateAiCitation({
+      query,
+      shopDomain: shop,
+      engine,
+      products: products.map((p) => ({
+        title: p.title,
+        geoScore: p.geoScore,
+        isOptimized: p.isOptimized,
+        aiSummary: p.aiSummary,
+      })),
+    });
+    return json({ query, result });
+  } catch (err) {
+    await prisma.shopSettings
+      .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+      .catch(() => {});
+    return json(
+      { error: err instanceof Error ? err.message : "AI simulation failed (credit refunded)." },
+      { status: 500 }
+    );
+  }
 };
 
 export default function CitationLabPage() {
