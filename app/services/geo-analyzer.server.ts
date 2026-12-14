@@ -150,7 +150,6 @@ export function buildProductJsonLd(params: {
             lowPrice: product.price || "0.00",
             highPrice: product.maxPrice,
             offerCount: product.variantCount || 2,
-            availability,
           };
         }
         return {

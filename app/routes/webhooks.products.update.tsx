@@ -8,6 +8,7 @@ import {
 } from "../services/geo-analyzer.server";
 import {
   fetchShopifyProductById,
+  fetchShopPrimaryDomain,
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
@@ -43,13 +44,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const audit = auditProductGeo(updatedProduct);
     let schemaJsonLd = existing.schemaJsonLd;
 
+    const primaryDomain = await fetchShopPrimaryDomain(admin, shop);
     if (existing.isOptimized) {
-      const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
-        question: string;
-        answer: string;
-      }>;
+      let faqs: Array<{ question: string; answer: string }> = [];
+      try {
+        faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+          question: string;
+          answer: string;
+        }>;
+      } catch {
+        faqs = [];
+      }
       schemaJsonLd = buildProductJsonLd({
-        shopDomain: shop,
+        shopDomain: primaryDomain,
         product: updatedProduct,
         aiSummary: existing.aiSummary,
         faqs,

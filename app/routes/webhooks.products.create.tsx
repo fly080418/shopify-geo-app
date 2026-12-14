@@ -9,6 +9,7 @@ import {
 import { generateGeoOptimization } from "../services/llm-optimizer.server";
 import {
   fetchShopifyProductById,
+  fetchShopPrimaryDomain,
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
@@ -39,12 +40,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return new Response(null, { status: 200 });
     }
 
+    const primaryDomain = await fetchShopPrimaryDomain(admin, shop);
     const llmOutput = await generateGeoOptimization(product, {
       targetLanguage: settings.targetLanguage,
       brandVoice: settings.brandVoice,
     });
     const schemaJsonLd = buildProductJsonLd({
-      shopDomain: shop,
+      shopDomain: primaryDomain,
       product,
       aiSummary: llmOutput.aiSummary,
       faqs: llmOutput.faqs,
