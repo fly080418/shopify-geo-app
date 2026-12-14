@@ -71,6 +71,15 @@ async function main() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE INDEX IF NOT EXISTS "WaitlistLead_createdAt_idx" ON ${s}."WaitlistLead"("createdAt")`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "WaitlistLead_email_storeDomain_key" ON ${s}."WaitlistLead"("email", "storeDomain")`,
+      `CREATE TABLE IF NOT EXISTS ${s}."PublicCheckLog" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "ip" TEXT NOT NULL,
+        "day" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS "PublicCheckLog_day_idx" ON ${s}."PublicCheckLog"("day")`,
+      `CREATE INDEX IF NOT EXISTS "PublicCheckLog_ip_createdAt_idx" ON ${s}."PublicCheckLog"("ip", "createdAt")`,
       `CREATE INDEX IF NOT EXISTS "ProductGeoRecord_shop_isOptimized_updatedAt_idx" ON ${s}."ProductGeoRecord"("shop", "isOptimized", "updatedAt")`,
     ];
 

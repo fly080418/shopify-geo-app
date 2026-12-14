@@ -36,22 +36,34 @@ export default function PrivacyPolicyPage() {
           or process any shopper/customer personally identifiable information (PII),
           orders, or payment details.
         </li>
+        <li>
+          <strong>Public Free AI Visibility Checker (/check) &amp; Waitlist:</strong>{" "}
+          When visitors use our public checker or join the waitlist, we collect the
+          submitted store domain, search query, optional email address, and IP address
+          (strictly for rate-limiting and abuse prevention).
+        </li>
       </ul>
 
-      <h2>2. How We Use Information</h2>
+      <h2>2. How We Use Information &amp; Third-Party Processors</h2>
       <p>
-        Public product catalog text is processed solely to generate AI-readable
-        summaries, FAQs, JSON-LD structured data, and store llms.txt files at the
-        merchant&apos;s request. We never sell or share merchant data with third-party
-        advertisers.
+        Public product catalog text and /check queries are processed solely to generate
+        AI-readable summaries, FAQs, JSON-LD structured data, llms.txt files, and live
+        AI visibility observations. To deliver live search observations and AI content
+        generation, submitted store domains, queries, and public catalog fields may be
+        transmitted to third-party AI processors including <strong>OpenRouter</strong>,{" "}
+        <strong>Perplexity AI</strong>, and <strong>OpenAI</strong>. We never sell or
+        share merchant or visitor data with third-party advertisers.
       </p>
 
-      <h2>3. Data Retention &amp; Deletion</h2>
+      <h2>3. Data Retention, Unsubscribe &amp; Deletion</h2>
       <p>
         When you uninstall the App, all active store sessions are immediately deleted.
         Upon receiving Shopify&apos;s mandatory shop redaction webhook (or upon direct
         email request), all remaining store configuration and product audit records are
-        permanently erased.
+        permanently erased. Waitlist emails collected via <code>/check</code> are
+        retained for up to 12 months (or until you request removal); IP rate-limit logs
+        are automatically purged within 7 days. You may unsubscribe or request full data
+        deletion at any time by emailing <strong>fly070418@gmail.com</strong>.
       </p>
 
       <h2>4. Contact Us</h2>

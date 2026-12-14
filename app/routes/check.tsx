@@ -14,14 +14,9 @@ export const meta: MetaFunction = () => [
   },
 ];
 
-// 内存速率限制（自动清理过期条目 + 容量上限，防内存泄漏）
-const ipCheckHits = new Map<string, number[]>();
+// Waitlist 轻量内存限流（主限流与日预算均持久化在 Postgres PublicCheckLog，多实例共享）
 const ipWaitlistHits = new Map<string, number[]>();
 const MAX_TRACKED_IPS = 5000;
-
-// 全局日预算计数（防分布式轮换 IP 刷爆 API 费用）
-let dailyCheckDate = new Date().toISOString().slice(0, 10);
-let dailyCheckCount = 0;
 
 function getTrustedClientIp(request: Request): string {
   // Cloud Run 在 x-forwarded-for 末尾附加真实客户端 IP；取最右端而非最左端，防止客户端伪造头绕过
@@ -40,14 +35,13 @@ function getTrustedClientIp(request: Request): string {
   );
 }
 
-function checkRateLimit(
+function checkMemoryRateLimit(
   store: Map<string, number[]>,
   ip: string,
   maxPerWindow: number,
   windowMs: number
 ): boolean {
   const now = Date.now();
-  // 定期清理过期条目，防止 Map 无限增长
   if (store.size > MAX_TRACKED_IPS) {
     for (const [key, list] of store.entries()) {
       const fresh = list.filter((t) => now - t < windowMs);
@@ -60,18 +54,6 @@ function checkRateLimit(
   if (recent.length >= maxPerWindow) return false;
   recent.push(now);
   store.set(ip, recent);
-  return true;
-}
-
-function consumeGlobalDailyBudget(): boolean {
-  const today = new Date().toISOString().slice(0, 10);
-  if (today !== dailyCheckDate) {
-    dailyCheckDate = today;
-    dailyCheckCount = 0;
-  }
-  const maxDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT || 100);
-  if (dailyCheckCount >= maxDaily) return false;
-  dailyCheckCount += 1;
   return true;
 }
 
@@ -117,17 +99,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const ip = getTrustedClientIp(request);
 
   if (intent === "join_waitlist") {
-    if (!checkRateLimit(ipWaitlistHits, ip, 5, 60 * 60 * 1000)) {
-      return json(
-        {
-          ok: false,
-          step: "waitlist_error" as const,
-          error: "Too many submissions from this IP. Please try again later.",
-        },
-        { status: 429 }
-      );
-    }
-
     const email = sanitizeInput(String(fd.get("email") || ""), 120).toLowerCase();
     const storeDomain = sanitizeInput(String(fd.get("storeDomain") || ""), 100).toLowerCase();
     const keyword = sanitizeInput(String(fd.get("keyword") || ""), 80);
@@ -163,21 +134,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    // 去重：同一邮箱 + 店铺不重复写入
-    const existing = await prisma.waitlistLead.findFirst({
-      where: { email, storeDomain },
-      select: { id: true },
-    });
-    if (!existing) {
-      await prisma.waitlistLead.create({
-        data: {
-          email,
-          storeDomain,
-          keyword,
-          lastRank,
+    if (!checkMemoryRateLimit(ipWaitlistHits, ip, 5, 60 * 60 * 1000)) {
+      return json(
+        {
+          ok: false,
+          step: "waitlist_error" as const,
+          error: "Too many submissions from this IP. Please try again later.",
         },
-      });
+        { status: 429 }
+      );
     }
+
+    // 利用 @@unique([email, storeDomain]) 原子 upsert，彻底消除并发重复写入竞态
+    await prisma.waitlistLead.upsert({
+      where: { email_storeDomain: { email, storeDomain } },
+      update: { keyword, lastRank },
+      create: { email, storeDomain, keyword, lastRank },
+    });
 
     return json({
       ok: true,
@@ -226,7 +199,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    if (!checkRateLimit(ipCheckHits, ip, 5, 60 * 60 * 1000)) {
+    // 持久化限流与全局日预算（Postgres 共享，多实例不摊薄、重启不归零）
+    const today = new Date().toISOString().slice(0, 10);
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const maxDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT || 100);
+
+    const [ipRecentCount, dailyCount] = await Promise.all([
+      prisma.publicCheckLog.count({
+        where: { ip, createdAt: { gte: oneHourAgo } },
+      }),
+      prisma.publicCheckLog.count({
+        where: { day: today },
+      }),
+    ]);
+
+    if (ipRecentCount >= 5) {
       return json(
         {
           ok: false,
@@ -237,7 +224,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    if (!consumeGlobalDailyBudget()) {
+    if (dailyCount >= maxDaily) {
       return json(
         {
           ok: false,
@@ -246,6 +233,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         },
         { status: 429 }
       );
+    }
+
+    const logEntry = await prisma.publicCheckLog.create({
+      data: { ip, day: today },
+      select: { id: true },
+    });
+
+    // 2% 抽样清理 7 天前旧 IP 限流日志，符合隐私政策保留期限
+    if (Math.random() < 0.02) {
+      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      prisma.publicCheckLog.deleteMany({ where: { createdAt: { lt: cutoff } } }).catch(() => {});
     }
 
     try {
@@ -271,12 +269,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             reason: b.reason,
           })),
           gapPreview: result.competitorGaps[0] || "Missing structured Product JSON-LD and verified Offer price signals.",
-          hiddenGapCount: Math.max(0, result.competitorGaps.length - 1),
           engineLabel: result.engineLabel,
         },
       });
     } catch (err) {
-      // 脱敏处理：不向公开访客暴露内部报错细节或环境变量名
+      // 上游失败时退还本次限流与日预算计数
+      await prisma.publicCheckLog.delete({ where: { id: logEntry.id } }).catch(() => {});
       console.error("[/check] live AI check failed:", err);
       return json(
         {
@@ -307,7 +305,6 @@ export default function PublicAiVisibilityCheck() {
       totalListed: number;
       top3: Array<{ rank: number; brand: string; reason: string }>;
       gapPreview: string;
-      hiddenGapCount: number;
       engineLabel: string;
     };
   } | null>(null);

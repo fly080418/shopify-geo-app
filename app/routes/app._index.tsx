@@ -482,12 +482,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           faqs: llmOutput.faqs,
         });
         await saveGeoSchemaMetafield(admin, target.id, schemaJsonLd, llmOutput.faqs);
-        await updateProductImageAltText(
-          admin,
-          target.id,
-          target.imageId,
-          llmOutput.imageAltText
-        );
+        try {
+          await updateProductImageAltText(
+            admin,
+            target.id,
+            target.imageId,
+            llmOutput.imageAltText
+          );
+        } catch (altErr) {
+          console.warn(`batch updateProductImageAltText skipped for ${target.id}:`, altErr);
+        }
         const newAudit = auditProductGeo({ ...target, hasGeoMetafield: true });
 
         await prisma.productGeoRecord.upsert({

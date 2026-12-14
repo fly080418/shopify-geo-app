@@ -126,5 +126,16 @@ model WaitlistLead {
   lastRank    Int?
   createdAt   DateTime @default(now())
 
+  @@unique([email, storeDomain])
   @@index([createdAt])
+}
+
+model PublicCheckLog {
+  id        String   @id @default(cuid())
+  ip        String
+  day       String
+  createdAt DateTime @default(now())
+
+  @@index([day])
+  @@index([ip, createdAt])
 }
