@@ -43,7 +43,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   try {
     const parsed = JSON.parse(row.top3Json || "[]");
     if (Array.isArray(parsed)) {
-      top3 = parsed.slice(0, 3).map((b: Record<string, unknown>, idx: number) => ({
+      top3 = parsed.slice(0, 5).map((b: Record<string, unknown>, idx: number) => ({
         rank: Number(b?.rank || idx + 1),
         brand: String(b?.brand || "Unknown"),
         reason: String(b?.reason || ""),
@@ -206,7 +206,7 @@ export default function PublicShareableReport() {
           {/* Top 3 Competitors */}
           <div style={{ marginBottom: 20 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: "#cbd5e1", marginBottom: 10 }}>
-              Top 3 Brands Currently Recommended:
+              Top 5 Brands Currently Recommended:
             </div>
             <div style={{ display: "grid", gap: 10 }}>
               {report.top3.map((b) => (

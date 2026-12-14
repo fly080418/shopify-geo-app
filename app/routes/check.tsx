@@ -306,7 +306,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         engine: "perplexity",
       });
 
-      const top3 = result.topResults.slice(0, 3).map((b) => ({
+      const top3 = result.topResults.slice(0, 5).map((b) => ({
         rank: b.rank,
         brand: b.brand,
         reason: b.reason,
@@ -659,7 +659,7 @@ export default function PublicAiVisibilityCheck() {
             {/* Top 3 Competitors */}
             <div style={{ marginBottom: 20 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#cbd5e1", marginBottom: 10 }}>
-                Top 3 Brands Currently Winning This AI Prompt:
+                Top 5 Brands Currently Winning This AI Prompt:
               </div>
               <div style={{ display: "grid", gap: 10 }}>
                 {lastChecked.report.top3.map((b) => (
