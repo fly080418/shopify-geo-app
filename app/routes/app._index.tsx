@@ -192,7 +192,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         if (!parsedIssues.some((i) => typeof i === "string" && i.startsWith("Price changed"))) {
           parsedIssues = [staleMsg, ...parsedIssues];
         }
-        displayScore = Math.max(10, displayScore - 10);
+        displayScore = Math.max(0, displayScore - 10);
       }
       let parsedFaqs: Array<{ question: string; answer: string }> = [];
       try {

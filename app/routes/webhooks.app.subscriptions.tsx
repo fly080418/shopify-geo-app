@@ -22,8 +22,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   try {
     if (!admin) {
-      console.warn(`app_subscriptions/update missing offline admin client for ${shop}`);
-      return new Response(null, { status: 200 });
+      console.warn(`app_subscriptions/update missing offline admin client for ${shop}, returning 500 for retry`);
+      return new Response("Missing offline admin client, retry later", { status: 500 });
     }
 
     const res = await admin.graphql(ACTIVE_SUBS_QUERY);

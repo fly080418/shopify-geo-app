@@ -29,9 +29,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const src = String(url.searchParams.get("src") || "").toLowerCase();
     const path = String(url.searchParams.get("path") || "/").slice(0, 200);
     if (!isBot && ["chatgpt", "perplexity", "claude", "gemini"].includes(src)) {
-      await prisma.aiTrafficEvent
-        .create({ data: { shop, source: src, path } })
-        .catch(() => {});
+      const hourBucket = new Date().toISOString().slice(0, 13);
+      const trackKey = `track:${shop}:${hourBucket}`;
+      try {
+        await prisma.publicCheckDay.createMany({
+          data: [{ day: trackKey, count: 0 }],
+          skipDuplicates: true,
+        });
+        const claimed = await prisma.publicCheckDay.updateMany({
+          where: { day: trackKey, count: { lt: 200 } },
+          data: { count: { increment: 1 } },
+        });
+        if (claimed.count > 0) {
+          await prisma.aiTrafficEvent.create({ data: { shop, source: src, path } });
+        }
+      } catch {
+        // ignore
+      }
       if (Math.random() < 0.01) {
         const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
         prisma.aiTrafficEvent

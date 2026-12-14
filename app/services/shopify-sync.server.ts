@@ -336,7 +336,7 @@ export async function saveGeoSchemaMetafield(
   const metafields = [
     {
       ownerId: productId,
-      namespace: "geo_optimizer",
+      namespace: "$app:geo",
       key: "schema_json_ld",
       type: "json",
       value: schemaJsonLd,
@@ -346,7 +346,7 @@ export async function saveGeoSchemaMetafield(
   if (faqs && faqs.length > 0) {
     metafields.push({
       ownerId: productId,
-      namespace: "geo_optimizer",
+      namespace: "$app:geo",
       key: "faqs_json",
       type: "json",
       value: JSON.stringify(faqs),

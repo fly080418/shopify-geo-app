@@ -32,10 +32,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           prisma.aiTrafficEvent.deleteMany({ where: { shop } }),
           prisma.hallucinationAlert.deleteMany({ where: { shop } }),
           prisma.processedCharge.deleteMany({ where: { shop } }),
+          prisma.waitlistLead.deleteMany({ where: { storeDomain: shop.toLowerCase() } }),
           prisma.shopSettings.deleteMany({ where: { shop } }),
           prisma.session.deleteMany({ where: { shop } }),
         ]);
-        console.log(`GDPR SHOP_REDACT purged all 7 tables for ${shop}.`);
+        console.log(`GDPR SHOP_REDACT purged all 8 tables for ${shop}.`);
       } catch (err) {
         console.error(`GDPR SHOP_REDACT failed for ${shop}:`, err);
         return new Response("Redaction failed, please retry", { status: 500 });

@@ -160,8 +160,8 @@ export async function getMonthlyShopSettings(shop: string) {
   });
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
   if (Date.now() - settings.quotaResetAt.getTime() >= thirtyDaysMs) {
-    settings = await prisma.shopSettings.update({
-      where: { shop },
+    const resetRes = await prisma.shopSettings.updateMany({
+      where: { shop, quotaResetAt: settings.quotaResetAt },
       data: {
         optimizedCount: 0,
         imageGenCount: 0,
@@ -169,6 +169,9 @@ export async function getMonthlyShopSettings(shop: string) {
         quotaResetAt: new Date(),
       },
     });
+    if (resetRes.count > 0) {
+      settings = await prisma.shopSettings.findUniqueOrThrow({ where: { shop } });
+    }
   }
   return settings;
 }

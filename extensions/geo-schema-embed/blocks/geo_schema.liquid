@@ -1,15 +1,16 @@
 {% comment %}
   App Embed Block: 自动将 GEO 优化后的 Product + FAQPage JSON-LD 注入商品页 <head>
 {% endcomment %}
-{% if block.settings.enabled and request.page_type == 'product' and product.metafields.geo_optimizer.schema_json_ld != blank %}
-  {% assign schema_json = product.metafields.geo_optimizer.schema_json_ld.value | json %}
+{% assign rp_schema = product.metafields["$app:geo"].schema_json_ld | default: product.metafields.geo_optimizer.schema_json_ld %}
+{% if block.settings.enabled and request.page_type == 'product' and rp_schema != blank %}
+  {% assign schema_json = rp_schema.value | json %}
   <script type="application/ld+json">
     {{ schema_json | replace: '</', '<\/' }}
   </script>
 {% endif %}
 {% if block.settings.enabled %}
   <script>
-    (function(){try{var r=(document.referrer||"").toLowerCase(),s="";if(r.indexOf("chatgpt.com")>-1||r.indexOf("openai.com")>-1)s="chatgpt";else if(r.indexOf("perplexity.ai")>-1)s="perplexity";else if(r.indexOf("claude.ai")>-1)s="claude";else if(r.indexOf("gemini.google.com")>-1)s="gemini";if(s){fetch("/apps/geo?track=1&src="+s+"&path="+encodeURIComponent(location.pathname),{keepalive:true});}}catch(e){}})();
+    (function(){try{if(!document.referrer)return;var h=new URL(document.referrer).hostname.toLowerCase(),s="";if(h==="chatgpt.com"||h.endsWith(".chatgpt.com")||h==="openai.com"||h.endsWith(".openai.com"))s="chatgpt";else if(h==="perplexity.ai"||h.endsWith(".perplexity.ai"))s="perplexity";else if(h==="claude.ai"||h.endsWith(".claude.ai"))s="claude";else if(h==="gemini.google.com")s="gemini";if(s){fetch("/apps/geo?track=1&src="+s+"&path="+encodeURIComponent(location.pathname),{keepalive:true});}}catch(e){}})();
   </script>
 {% endif %}
 

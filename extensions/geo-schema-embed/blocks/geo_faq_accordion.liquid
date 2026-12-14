@@ -1,7 +1,8 @@
 {% comment %}
   App Block: 商品页可见 AI FAQ 折叠手风琴组件（直接读取 geo_optimizer.faqs_json Metafield）
 {% endcomment %}
-{% assign faqs = product.metafields.geo_optimizer.faqs_json.value %}
+{% assign rp_faqs = product.metafields["$app:geo"].faqs_json | default: product.metafields.geo_optimizer.faqs_json %}
+{% assign faqs = rp_faqs.value %}
 {% if faqs != blank and faqs.size > 0 %}
   <section class="rp-faq-block" style="margin: 28px 0; font-family: inherit;">
     <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 14px 0; color: {{ block.settings.heading_color }};">

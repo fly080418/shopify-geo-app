@@ -76,7 +76,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         audit.issues.unshift(
           `Price changed in Shopify (${updatedProduct.price} ${updatedProduct.currencyCode}) — re-run Auto-Fix to refresh AI summary & FAQs.`
         );
-        audit.score = Math.max(10, audit.score - 10);
+        audit.score = Math.max(0, audit.score - 10);
       }
 
       // 仅使用 Shopify 最新实时价格/库存/币种重建结构化 JSON-LD Offer
