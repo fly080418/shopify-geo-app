@@ -66,17 +66,17 @@ export const IMAGE_TEMPLATES: ImageTemplate[] = [
   },
 ];
 
-async function fetchImageAsDataUrl(url: string): Promise<string | null> {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const contentType = res.headers.get("content-type") || "image/jpeg";
-    const buf = Buffer.from(await res.arrayBuffer());
-    return `data:${contentType};base64,${buf.toString("base64")}`;
-  } catch (err) {
-    console.error("Failed to fetch source image as base64:", err);
-    return null;
+async function fetchImageAsDataUrl(url: string): Promise<string> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) {
+    throw new Error(`Failed to download source product image (HTTP ${res.status})`);
   }
+  const contentType = res.headers.get("content-type") || "image/jpeg";
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength > 8 * 1024 * 1024) {
+    throw new Error("Source product image exceeds 8MB limit for AI editing.");
+  }
+  return `data:${contentType};base64,${buf.toString("base64")}`;
 }
 
 export interface DynamicVisualConcept {
@@ -232,11 +232,11 @@ export async function generateTemplateProductImage(params: {
     IMAGE_TEMPLATES.find((t) => t.id === params.templateId) || IMAGE_TEMPLATES[0];
 
   const extra = params.customNote?.trim()
-    ? ` Additional merchant preference: ${params.customNote.trim()}.`
+    ? ` Additional merchant preference: ${params.customNote.trim().slice(0, 300)}.`
     : "";
 
   const basePrompt = params.customPrompt?.trim()
-    ? params.customPrompt.trim()
+    ? params.customPrompt.trim().slice(0, 1200)
     : template.promptTemplate;
 
   const prompt = `${ANTI_HALLUCINATION_GUARDRAIL} ${basePrompt} Product: "${params.productTitle}"${
@@ -258,18 +258,16 @@ export async function generateTemplateProductImage(params: {
     body.background = "transparent";
   }
 
-  // 先由 Cloud Run 拉取 Shopify 商品原图转 Base64，避免国内 API 跨境拉取 Shopify CDN 超时
+  // 先由 Cloud Run 拉取 Shopify 商品原图转 Base64；拉取失败直接报错，绝不静默降级为纯文生图
   if (params.sourceImageUrl) {
-    const dataUrl = await fetchImageAsDataUrl(params.sourceImageUrl);
-    if (dataUrl) {
-      body.image = dataUrl;
-    }
+    body.image = await fetchImageAsDataUrl(params.sourceImageUrl);
   }
 
   const res = await fetch(
     "https://ark.cn-beijing.volces.com/api/v3/images/generations",
     {
       method: "POST",
+      signal: AbortSignal.timeout(60000),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,

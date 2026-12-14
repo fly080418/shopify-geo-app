@@ -20,7 +20,7 @@ import {
   Text,
   TextField,
 } from "@shopify/polaris";
-import { AI_QUERY_LIMITS, authenticate, getMonthlyShopSettings, RANK_HISTORY_LIMITS } from "../shopify.server";
+import { AI_QUERY_LIMITS, authenticate, getMonthlyShopSettings, PLAN_LIMITS, RANK_HISTORY_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
   auditAiHallucination,
@@ -37,6 +37,7 @@ import {
   buildProductJsonLd,
 } from "../services/geo-analyzer.server";
 import {
+  fetchShopifyProductById,
   fetchShopifyProducts,
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
@@ -220,11 +221,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "hallucination_audit") {
     const productId = String(formData.get("productId") || "");
-    const allProducts = await fetchShopifyProducts(admin, 50);
-    const target =
-      allProducts.find((p) => p.id === productId) || allProducts[0];
+    const target = productId
+      ? await fetchShopifyProductById(admin, productId)
+      : null;
     if (!target) {
-      return json({ error: "No product found to audit." }, { status: 404 });
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+        .catch(() => {});
+      return json({ error: "Selected product not found (credit refunded)." }, { status: 404 });
     }
     try {
       const hallucinationAudit = await auditAiHallucination({
@@ -327,23 +331,46 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "apply_fix") {
+    const productId = String(formData.get("productId") || "").trim();
     const productTitle = String(formData.get("productTitle") || "").trim();
     const missingSignals = String(formData.get("missingSignals") || "");
 
-    const settings = await prisma.shopSettings.upsert({
-      where: { shop },
-      update: {},
-      create: { shop },
+    const settings = await getMonthlyShopSettings(shop);
+    const maxOpt = PLAN_LIMITS[settings.plan] ?? 5;
+    const claimedOpt = await prisma.shopSettings.updateMany({
+      where: { shop, optimizedCount: { lte: maxOpt - 1 } },
+      data: { optimizedCount: { increment: 1 } },
     });
+    if (claimedOpt.count === 0) {
+      return json(
+        {
+          error: `You have reached your ${settings.plan} plan monthly optimization limit (${settings.optimizedCount}/${maxOpt}). Upgrade to continue.`,
+        },
+        { status: 403 }
+      );
+    }
 
-    const allProducts = await fetchShopifyProducts(admin, 50);
-    const target =
-      allProducts.find(
-        (p) => p.title.toLowerCase() === productTitle.toLowerCase()
-      ) || allProducts[0];
+    let target = productId
+      ? await fetchShopifyProductById(admin, productId)
+      : null;
+    if (!target && productTitle) {
+      const dbRec = await prisma.productGeoRecord.findFirst({
+        where: { shop, title: { equals: productTitle, mode: "insensitive" } },
+        select: { productId: true },
+      });
+      if (dbRec) {
+        target = await fetchShopifyProductById(admin, dbRec.productId);
+      }
+    }
 
     if (!target) {
-      return json({ error: "No product found in store to optimize." }, { status: 404 });
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+        .catch(() => {});
+      return json(
+        { error: "Target product could not be resolved; no metafield was modified." },
+        { status: 404 }
+      );
     }
 
     const existingRec = await prisma.productGeoRecord.findUnique({
@@ -425,10 +452,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         geoScore: p.geoScore,
         isOptimized: p.isOptimized,
         aiSummary: p.aiSummary,
-        faqs: JSON.parse(p.faqJson || "[]") as Array<{
-          question: string;
-          answer: string;
-        }>,
+        faqs: (() => {
+          try {
+            return JSON.parse(p.faqJson || "[]") as Array<{
+              question: string;
+              answer: string;
+            }>;
+          } catch {
+            return [];
+          }
+        })(),
       })),
     });
 
