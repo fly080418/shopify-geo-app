@@ -54,7 +54,10 @@ const FETCH_PRODUCTS_QUERY = `#graphql
               currencyCode
             }
           }
-          metafield(namespace: "geo_optimizer", key: "schema_json_ld") {
+          metafield(namespace: "$app:geo", key: "schema_json_ld") {
+            value
+          }
+          legacySchema: metafield(namespace: "geo_optimizer", key: "schema_json_ld") {
             value
           }
         }
@@ -123,6 +126,7 @@ export async function fetchShopifyProductsPage(
               maxVariantPrice?: { amount: string; currencyCode: string };
             };
             metafield?: { value: string } | null;
+        legacySchema?: { value: string } | null;
           };
         }>;
       };
@@ -165,7 +169,7 @@ export async function fetchShopifyProductsPage(
       imageUrl: node.featuredImage?.url,
       imageId: node.featuredMedia?.id || node.featuredImage?.id,
       imageAltText: node.featuredImage?.altText || "",
-      hasGeoMetafield: Boolean(node.metafield?.value),
+      hasGeoMetafield: Boolean(node.metafield?.value || node.legacySchema?.value),
     };
   });
 
@@ -230,7 +234,10 @@ export async function fetchShopifyProductById(
               currencyCode
             }
           }
-          metafield(namespace: "geo_optimizer", key: "schema_json_ld") {
+          metafield(namespace: "$app:geo", key: "schema_json_ld") {
+            value
+          }
+          legacySchema: metafield(namespace: "geo_optimizer", key: "schema_json_ld") {
             value
           }
         }
@@ -261,6 +268,7 @@ export async function fetchShopifyProductById(
           maxVariantPrice?: { amount: string; currencyCode: string };
         };
         metafield?: { value: string } | null;
+        legacySchema?: { value: string } | null;
       } | null;
     };
     errors?: Array<{ message: string }>;

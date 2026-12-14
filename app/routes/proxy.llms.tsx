@@ -48,8 +48,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       }
       if (Math.random() < 0.01) {
         const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+        const cutoff7dIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
         prisma.aiTrafficEvent
           .deleteMany({ where: { shop, createdAt: { lt: cutoff } } })
+          .catch(() => {});
+        // 清理 7 天前的旧计数桶（daily:YYYY-MM-DD / track:.../YYYY-MM-DDTHH / ip:.../YYYY-MM-DDTHH），防止 PublicCheckDay 无限膨胀
+        prisma.publicCheckDay
+          .deleteMany({
+            where: {
+              OR: [
+                { day: { startsWith: "daily:", lt: `daily:${cutoff7dIso}` } },
+                { day: { startsWith: "track:", lt: `track:${shop}:${cutoff7dIso}` } },
+              ],
+            },
+          })
           .catch(() => {});
       }
     }

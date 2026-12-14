@@ -53,3 +53,11 @@ embedded = false
 
 [network_access]
 allowed_sources = []
+
+[product.metafields.geo.schema_json_ld]
+name = "GEO JSON-LD"
+type = "json"
+
+[product.metafields.geo.faqs_json]
+name = "GEO FAQs"
+type = "json"

@@ -26,13 +26,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     case "SHOP_REDACT":
       try {
+        const settingsRow = await prisma.shopSettings.findUnique({
+          where: { shop },
+          select: { primaryDomain: true },
+        });
+        const domainsToPurge = Array.from(
+          new Set(
+            [shop.toLowerCase(), (settingsRow?.primaryDomain || "").toLowerCase()].filter(Boolean)
+          )
+        );
         await Promise.all([
           prisma.productGeoRecord.deleteMany({ where: { shop } }),
           prisma.rankHistory.deleteMany({ where: { shop } }),
           prisma.aiTrafficEvent.deleteMany({ where: { shop } }),
           prisma.hallucinationAlert.deleteMany({ where: { shop } }),
           prisma.processedCharge.deleteMany({ where: { shop } }),
-          prisma.waitlistLead.deleteMany({ where: { storeDomain: shop.toLowerCase() } }),
+          prisma.waitlistLead.deleteMany({ where: { storeDomain: { in: domainsToPurge } } }),
           prisma.shopSettings.deleteMany({ where: { shop } }),
           prisma.session.deleteMany({ where: { shop } }),
         ]);
