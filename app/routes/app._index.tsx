@@ -22,6 +22,7 @@ import {
 } from "../services/geo-analyzer.server";
 import {
   fetchShopifyProducts,
+  fetchShopifyProductsPage,
   fetchShopPrimaryDomain,
   saveGeoSchemaMetafield,
   updateProductImageAltText,
@@ -57,9 +58,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
   const primaryDomain = settings.primaryDomain || shop;
 
+  const url = new URL(request.url);
+  const afterCursor = url.searchParams.get("after");
   let shopifyProducts: Awaited<ReturnType<typeof fetchShopifyProducts>> = [];
+  let hasNextPage = false;
+  let endCursor: string | null = null;
   try {
-    shopifyProducts = await fetchShopifyProducts(admin, 50);
+    const page = await fetchShopifyProductsPage(admin, 50, afterCursor);
+    shopifyProducts = page.products;
+    hasNextPage = page.hasNextPage;
+    endCursor = page.endCursor;
   } catch (err) {
     console.error("Failed to fetch Shopify products:", err);
   }
@@ -145,6 +153,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     avgScore,
     optimizedTotal,
     totalProducts: records.length,
+    hasNextPage,
+    endCursor,
+    isPaginated: Boolean(afterCursor),
     products: records.map((r) => {
       const liveProd = shopifyProducts.find((sp) => sp.id === r.productId);
       let fallbackAlt = "";
@@ -1458,6 +1469,40 @@ export default function GeoDashboard() {
             </tbody>
           </table>
         </div>
+        {(data.hasNextPage || data.isPaginated) && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "12px 16px",
+              borderTop: "1px solid #e2e8f0",
+              background: "#f8fafc",
+            }}
+          >
+            <div style={{ fontSize: 12, color: "#64748b" }}>
+              {uiLocale === "zh"
+                ? `当前页展示 ${data.products.length} 个商品`
+                : `Showing ${data.products.length} products on this page`}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {data.isPaginated && (
+                <Link to="/app" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
+                  {uiLocale === "zh" ? "← 返回第 1 页" : "← First Page"}
+                </Link>
+              )}
+              {data.hasNextPage && data.endCursor && (
+                <Link
+                  to={`/app?after=${encodeURIComponent(data.endCursor)}`}
+                  className="rp-btn-primary rp-btn-sm"
+                  style={{ textDecoration: "none" }}
+                >
+                  {uiLocale === "zh" ? "下一页 (50 个商品) →" : "Next 50 Products →"}
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* AI 优化结果预览弹窗 */}

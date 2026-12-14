@@ -8,8 +8,12 @@ type AdminGraphqlClient = {
 };
 
 const FETCH_PRODUCTS_QUERY = `#graphql
-  query FetchProductsForGeo($first: Int!) {
-    products(first: $first) {
+  query FetchProductsForGeo($first: Int!, $after: String) {
+    products(first: $first, after: $after) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       edges {
         node {
           id
@@ -75,16 +79,22 @@ const SET_METAFIELD_MUTATION = `#graphql
   }
 `;
 
-export async function fetchShopifyProducts(
+export async function fetchShopifyProductsPage(
   admin: AdminGraphqlClient,
-  limit = 50
-): Promise<ShopifyProductInput[]> {
+  limit = 50,
+  after?: string | null
+): Promise<{
+  products: ShopifyProductInput[];
+  hasNextPage: boolean;
+  endCursor: string | null;
+}> {
   const response = await admin.graphql(FETCH_PRODUCTS_QUERY, {
-    variables: { first: limit },
+    variables: { first: limit, after: after || null },
   });
   const json = (await response.json()) as {
     data?: {
       products?: {
+        pageInfo?: { hasNextPage: boolean; endCursor: string | null };
         edges?: Array<{
           node: {
             id: string;
@@ -127,7 +137,8 @@ export async function fetchShopifyProducts(
   }
 
   const edges = json.data?.products?.edges || [];
-  return edges.map(({ node }) => {
+  const pageInfo = json.data?.products?.pageInfo;
+  const products = edges.map(({ node }) => {
     const variantNodes = (node.variants?.edges || []).map((e) => e.node);
     const firstSku = variantNodes.find((v) => v.sku)?.sku || undefined;
     const allowsBackorder = variantNodes.some((v) => v.inventoryPolicy === "CONTINUE");
@@ -157,6 +168,20 @@ export async function fetchShopifyProducts(
       hasGeoMetafield: Boolean(node.metafield?.value),
     };
   });
+
+  return {
+    products,
+    hasNextPage: Boolean(pageInfo?.hasNextPage),
+    endCursor: pageInfo?.endCursor || null,
+  };
+}
+
+export async function fetchShopifyProducts(
+  admin: AdminGraphqlClient,
+  limit = 50
+): Promise<ShopifyProductInput[]> {
+  const { products } = await fetchShopifyProductsPage(admin, limit, null);
+  return products;
 }
 
 export async function fetchShopifyProductById(
