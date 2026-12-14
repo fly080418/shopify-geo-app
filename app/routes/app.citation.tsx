@@ -267,10 +267,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           })
           .catch(() => {});
       } else if (hallucinationAudit.status === "PASS") {
-        // 只有经过真实联网盲测复查确认 PASS 时，才将该商品历史未解决告警标为已验证解决
+        // 只有经过同一引擎的真实联网盲测复查确认 PASS 时，才关闭该引擎下该商品的历史未解决告警
         await prisma.hallucinationAlert
           .updateMany({
-            where: { shop, productTitle: hallucinationAudit.productTitle, fixed: false },
+            where: { shop, productTitle: hallucinationAudit.productTitle, engine, fixed: false },
             data: { fixed: true },
           })
           .catch(() => {});

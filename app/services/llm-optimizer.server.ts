@@ -338,6 +338,7 @@ export interface LiveAiRankResult {
   engineLabel: string;
   isLiveWebSearch: boolean;
   summary: string;
+  rawAnswer: string;
   citations: string[];
   topResults: LiveRankItem[];
   competitorGaps: string[];
@@ -507,6 +508,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     engineLabel,
     isLiveWebSearch,
     summary: String(parsed.summary || ""),
+    rawAnswer: raw.slice(0, 1500),
     citations,
     topResults,
     competitorGaps: Array.isArray(parsed.competitorGaps)
@@ -525,7 +527,13 @@ export interface HallucinationAuditResult {
   rawAiAnswer: string;
   citations: string[];
   accuracyScore: number;
-  status: "PASS" | "PRICE_MISMATCH" | "CURRENCY_MISMATCH" | "PRICE_NOT_FOUND" | "HALLUCINATION_DETECTED";
+  status:
+    | "PASS"
+    | "PRICE_MISMATCH"
+    | "CURRENCY_MISMATCH"
+    | "CURRENCY_AMBIGUOUS"
+    | "PRICE_NOT_FOUND"
+    | "HALLUCINATION_DETECTED";
   engineLabel: string;
   discrepancies: string[];
   correctionSummary: string;
@@ -640,32 +648,42 @@ In 2-3 factual sentences, state:
   const normalizedTarget = verifiedNum.toFixed(2);
   const expectedCur = (params.product.currencyCode || "USD").toUpperCase();
 
-  const matchesExpectedCurrency = (token: string): boolean => {
+  const classifyCurrencyMatch = (token: string): "exact" | "ambiguous" | "mismatch" => {
     const up = token.toUpperCase();
     const codeMatch = up.match(/\b(USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)\b/);
     if (codeMatch) {
       const code = codeMatch[1] === "RMB" ? "CNY" : codeMatch[1];
-      return code === expectedCur;
+      return code === expectedCur ? "exact" : "mismatch";
     }
-    if (token.includes("€")) return expectedCur === "EUR";
-    if (token.includes("£")) return expectedCur === "GBP";
-    if (token.includes("¥") || token.includes("￥")) return expectedCur === "JPY" || expectedCur === "CNY";
-    if (token.includes("$")) return ["USD", "CAD", "AUD", "NZD", "SGD", "HKD"].includes(expectedCur);
-    return true;
+    if (token.includes("€")) return expectedCur === "EUR" ? "exact" : "mismatch";
+    if (token.includes("£")) return expectedCur === "GBP" ? "exact" : "mismatch";
+    if (token.includes("¥") || token.includes("￥")) {
+      return expectedCur === "JPY" || expectedCur === "CNY" ? "ambiguous" : "mismatch";
+    }
+    if (token.includes("$")) {
+      return ["USD", "CAD", "AUD", "NZD", "SGD", "HKD"].includes(expectedCur)
+        ? "ambiguous"
+        : "mismatch";
+    }
+    return "ambiguous";
   };
 
   const numMatchedTokens = priceMatches.filter((m) => {
     const num = parseFloat(m.replace(/[^0-9.]/g, ""));
     return !Number.isNaN(num) && Math.abs(num - verifiedNum) < 0.01;
   });
-  const exactPriceAndCurrencyToken = numMatchedTokens.find((m) => matchesExpectedCurrency(m));
-  const currencyMismatchToken = numMatchedTokens.length > 0 && !exactPriceAndCurrencyToken ? numMatchedTokens[0] : "";
+  const exactPriceAndCurrencyToken = numMatchedTokens.find((m) => classifyCurrencyMatch(m) === "exact");
+  const ambiguousCurrencyToken = numMatchedTokens.find((m) => classifyCurrencyMatch(m) === "ambiguous");
+  const currencyMismatchToken = numMatchedTokens.find((m) => classifyCurrencyMatch(m) === "mismatch");
 
   let status: HallucinationAuditResult["status"] = "PASS";
   let aiClaimedPrice = "Not publicly indexed";
   if (exactPriceAndCurrencyToken) {
     status = "PASS";
     aiClaimedPrice = exactPriceAndCurrencyToken.trim();
+  } else if (ambiguousCurrencyToken) {
+    status = "CURRENCY_AMBIGUOUS";
+    aiClaimedPrice = ambiguousCurrencyToken.trim();
   } else if (currencyMismatchToken) {
     status = "CURRENCY_MISMATCH";
     aiClaimedPrice = currencyMismatchToken.trim();
@@ -686,6 +704,10 @@ In 2-3 factual sentences, state:
     discrepancies.push(
       `Currency mismatch: live AI search returned "${aiClaimedPrice}" (same number, wrong currency vs Shopify ${normalizedTarget} ${expectedCur}).`
     );
+  } else if (status === "CURRENCY_AMBIGUOUS") {
+    discrepancies.push(
+      `Currency ambiguous: live AI search returned "${aiClaimedPrice}" without an explicit ISO currency code (Shopify records ${normalizedTarget} ${expectedCur}).`
+    );
   } else if (status === "PRICE_NOT_FOUND") {
     discrepancies.push(
       `Price not found: public AI search did not return an indexed price for "${params.product.title}" yet (Shopify price: ${actualPrice}).`
@@ -699,6 +721,7 @@ In 2-3 factual sentences, state:
   if (status === "PRICE_MISMATCH") accuracyScore -= 50;
   else if (status === "CURRENCY_MISMATCH") accuracyScore -= 35;
   else if (status === "PRICE_NOT_FOUND") accuracyScore -= 25;
+  else if (status === "CURRENCY_AMBIGUOUS") accuracyScore -= 10;
   if (!params.product.hasGeoMetafield) accuracyScore -= 15;
   accuracyScore = Math.max(10, accuracyScore);
 
@@ -715,8 +738,10 @@ In 2-3 factual sentences, state:
     correctionSummary:
       status === "PRICE_MISMATCH" || status === "CURRENCY_MISMATCH"
         ? `Publish grounded Product + Offer JSON-LD with verified price and currency (${actualPrice}) to resolve this discrepancy.`
-        : status === "PRICE_NOT_FOUND"
-          ? `Publish Product + Offer JSON-LD (${actualPrice}) so AI engines can index your verified price.`
-          : "No price or currency discrepancy detected against live AI web search.",
+        : status === "CURRENCY_AMBIGUOUS"
+          ? `Publish explicit ISO priceCurrency (${expectedCur}) in Product Offer JSON-LD so AI engines do not rely on ambiguous currency symbols.`
+          : status === "PRICE_NOT_FOUND"
+            ? `Publish Product + Offer JSON-LD (${actualPrice}) so AI engines can index your verified price.`
+            : "No price or currency discrepancy detected against live AI web search.",
   };
 }

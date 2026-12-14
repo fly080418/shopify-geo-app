@@ -309,6 +309,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           rank: result.yourRank,
           totalListed: result.topResults.length,
           summary: result.summary,
+          rawAnswer: result.rawAnswer,
           citations: result.citations,
           top3: result.topResults.slice(0, 3).map((b) => ({
             rank: b.rank,
@@ -358,6 +359,7 @@ export default function PublicAiVisibilityCheck() {
       rank: number | null;
       totalListed: number;
       summary: string;
+      rawAnswer: string;
       citations: string[];
       top3: Array<{ rank: number; brand: string; reason: string }>;
       gapPreview: string;
@@ -641,7 +643,7 @@ export default function PublicAiVisibilityCheck() {
                   </div>
                 )}
                 {lastChecked.report.citations.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: lastChecked.report.rawAnswer ? 10 : 0 }}>
                     {lastChecked.report.citations.map((url, idx) => (
                       <a
                         key={idx}
@@ -662,6 +664,29 @@ export default function PublicAiVisibilityCheck() {
                       </a>
                     ))}
                   </div>
+                )}
+                {lastChecked.report.rawAnswer && (
+                  <details style={{ marginTop: 6 }}>
+                    <summary style={{ fontSize: 12, color: "#94a3b8", cursor: "pointer", fontWeight: 600 }}>
+                      View Raw Perplexity Response Payload
+                    </summary>
+                    <pre
+                      style={{
+                        marginTop: 8,
+                        padding: 10,
+                        borderRadius: 8,
+                        background: "#0f172a",
+                        color: "#cbd5e1",
+                        fontSize: 11,
+                        whiteSpace: "pre-wrap",
+                        wordBreak: "break-word",
+                        maxHeight: 220,
+                        overflowY: "auto",
+                      }}
+                    >
+                      {lastChecked.report.rawAnswer}
+                    </pre>
+                  </details>
                 )}
               </div>
             )}
