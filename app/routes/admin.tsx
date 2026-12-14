@@ -246,7 +246,7 @@ export default function AdminDashboard() {
                 <tr key={s.shop} style={{ borderTop: "1px solid #e2e8f0" }}>
                   <td style={{ padding: "12px 14px", fontWeight: 600 }}>{s.shop}</td>
                   <td style={{ padding: "12px 14px" }}>
-                    <span style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: s.plan === "PRO" ? "#ede9fe" : s.plan === "STARTER" ? "#d1fae5" : "#f1f5f9", color: s.plan === "PRO" ? "#5b21b6" : s.plan === "STARTER" ? "#065f46" : "#475569" }}>
+                    <span style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: s.plan === "SCALE" ? "#fef3c7" : s.plan === "PRO" ? "#ede9fe" : s.plan === "STARTER" ? "#d1fae5" : "#f1f5f9", color: s.plan === "SCALE" ? "#92400e" : s.plan === "PRO" ? "#5b21b6" : s.plan === "STARTER" ? "#065f46" : "#475569" }}>
                       {s.plan}
                     </span>
                   </td>

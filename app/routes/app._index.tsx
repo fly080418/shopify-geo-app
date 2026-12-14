@@ -235,7 +235,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 403 }
       );
     }
-    const allProducts = await fetchShopifyProducts(admin, 50);
+    const afterCursor = String(formData.get("after") || "") || null;
+    const { products: allProducts } = await fetchShopifyProductsPage(admin, 50, afterCursor);
     const existingRecords = await prisma.productGeoRecord.findMany({
       where: { shop },
     });
@@ -399,7 +400,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "batch" || intent === "batch_reoptimize") {
-    const allProducts = await fetchShopifyProducts(admin, 50);
+    const afterCursor = String(formData.get("after") || "") || null;
+    const { products: allProducts } = await fetchShopifyProductsPage(admin, 50, afterCursor);
     const isReopt = intent === "batch_reoptimize";
     const candidates = isReopt
       ? allProducts.filter((p) => p.hasGeoMetafield).slice(0, Math.min(5, remaining))
@@ -635,10 +637,16 @@ export default function GeoDashboard() {
     submit(fd, { method: "post" });
   };
 
+  const currentAfter =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("after") || ""
+      : "";
+
   const handleBatchOptimize = () => {
     setPendingAction({ intent: "batch" });
     const fd = new FormData();
     fd.append("intent", "batch");
+    if (currentAfter) fd.append("after", currentAfter);
     submit(fd, { method: "post" });
   };
 
@@ -646,6 +654,7 @@ export default function GeoDashboard() {
     setPendingAction({ intent: "batch_fix_image" });
     const fd = new FormData();
     fd.append("intent", "batch_fix_image");
+    if (currentAfter) fd.append("after", currentAfter);
     submit(fd, { method: "post" });
   };
 
@@ -653,6 +662,7 @@ export default function GeoDashboard() {
     setPendingAction({ intent: "batch_reoptimize" });
     const fd = new FormData();
     fd.append("intent", "batch_reoptimize");
+    if (currentAfter) fd.append("after", currentAfter);
     submit(fd, { method: "post" });
   };
 
@@ -704,37 +714,52 @@ export default function GeoDashboard() {
                   fontSize: 12,
                   fontWeight: 700,
                   letterSpacing: "0.01em",
-                  ...(data.plan === "PRO"
+                  ...(data.plan === "SCALE"
                     ? {
-                        background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
-                        color: "#ffffff",
-                        border: "1px solid #6366f1",
-                        boxShadow: "0 2px 8px rgba(79,70,229,0.25)",
+                        background: "linear-gradient(135deg, #0f172a 0%, #b45309 100%)",
+                        color: "#fef3c7",
+                        border: "1px solid #f59e0b",
+                        boxShadow: "0 2px 8px rgba(245,158,11,0.28)",
                       }
-                    : data.plan === "STARTER"
+                    : data.plan === "PRO"
                       ? {
-                          background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+                          background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
                           color: "#ffffff",
-                          border: "1px solid #10b981",
-                          boxShadow: "0 2px 8px rgba(16,185,129,0.22)",
+                          border: "1px solid #6366f1",
+                          boxShadow: "0 2px 8px rgba(79,70,229,0.25)",
                         }
-                      : {
-                          background: "#f1f5f9",
-                          color: "#334155",
-                          border: "1px solid #cbd5e1",
-                        }),
+                      : data.plan === "STARTER"
+                        ? {
+                            background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+                            color: "#ffffff",
+                            border: "1px solid #10b981",
+                            boxShadow: "0 2px 8px rgba(16,185,129,0.22)",
+                          }
+                        : {
+                            background: "#f1f5f9",
+                            color: "#334155",
+                            border: "1px solid #cbd5e1",
+                          }),
                 }}
               >
                 <span>
-                  {data.plan === "PRO" ? "👑" : data.plan === "STARTER" ? "✦" : "●"}
+                  {data.plan === "SCALE"
+                    ? "💎"
+                    : data.plan === "PRO"
+                      ? "👑"
+                      : data.plan === "STARTER"
+                        ? "✦"
+                        : "●"}
                 </span>
                 <span>
                   {uiLocale === "zh" ? "当前套餐：" : "Current Plan: "}
-                  {data.plan === "PRO"
-                    ? "Pro"
-                    : data.plan === "STARTER"
-                      ? "Starter"
-                      : "Free"}
+                  {data.plan === "SCALE"
+                    ? "Scale"
+                    : data.plan === "PRO"
+                      ? "Pro"
+                      : data.plan === "STARTER"
+                        ? "Starter"
+                        : "Free"}
                 </span>
                 <span
                   style={{
@@ -748,7 +773,7 @@ export default function GeoDashboard() {
                         : "1px solid rgba(255,255,255,0.35)",
                   }}
                 >
-                  {data.plan === "PRO"
+                  {data.plan === "SCALE" || data.plan === "PRO"
                     ? uiLocale === "zh"
                       ? "管理 ↗"
                       : "Manage ↗"
