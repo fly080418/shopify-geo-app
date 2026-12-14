@@ -21,6 +21,7 @@ import {
   buildProductJsonLd,
 } from "../services/geo-analyzer.server";
 import {
+  fetchShopifyProductById,
   fetchShopifyProducts,
   fetchShopifyProductsPage,
   fetchShopPrimaryDomain,
@@ -324,8 +325,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
     const productId = String(formData.get("productId") || "");
-    const allProducts = await fetchShopifyProducts(admin, 50);
-    const target = allProducts.find((p) => p.id === productId);
+    const target = productId ? await fetchShopifyProductById(admin, productId) : null;
     if (!target) {
       return json({ error: "Product not found", success: false }, { status: 404 });
     }
@@ -483,7 +483,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ error: "Missing productId", success: false }, { status: 400 });
   }
 
-  const target = allProducts.find((p) => p.id === productId);
+  const target = await fetchShopifyProductById(admin, productId);
   if (!target) {
     return json(
       { error: "Product not found in store", success: false },

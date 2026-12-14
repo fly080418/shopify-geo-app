@@ -27,6 +27,7 @@ import {
 import prisma from "../db.server";
 import {
   addProductMediaFromUrl,
+  fetchShopifyProductById,
   fetchShopifyProducts,
 } from "../services/shopify-sync.server";
 import {
@@ -125,6 +126,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const baseLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 4;
   const imageGenLimit = baseLimit + settings.extraImageCredits;
   const products = await fetchShopifyProducts(admin, 50);
+  // 若通过深链 ?productId=... 传入第 2 页以后的商品，精准单查并置顶，绝不回退写错 1 号商品
+  const deepLinkId = url.searchParams.get("productId");
+  if (deepLinkId && !products.some((p) => p.id === deepLinkId)) {
+    const extra = await fetchShopifyProductById(admin, deepLinkId).catch(() => null);
+    if (extra) products.unshift(extra);
+  }
 
   return json({
     shop,
@@ -637,8 +644,7 @@ export default function AiImageStudioPage() {
     setIsZh(saved === "zh");
   }, []);
 
-  const selectedProduct =
-    data.products.find((p) => p.id === selectedProductId) || data.products[0];
+  const selectedProduct = data.products.find((p) => p.id === selectedProductId);
   const isBusy = navigation.state !== "idle";
   const activeIntent = navigation.formData?.get("intent");
 
@@ -655,7 +661,9 @@ export default function AiImageStudioPage() {
     "";
 
   const activePlan =
-    cachedPlan?.productId === selectedProduct?.id ? cachedPlan.plan : null;
+    cachedPlan && selectedProduct && cachedPlan.productId === selectedProduct.id
+      ? cachedPlan.plan
+      : null;
 
   const handleBatchStudioOptimize = () => {
     if (batchSelectedIds.length === 0) return;

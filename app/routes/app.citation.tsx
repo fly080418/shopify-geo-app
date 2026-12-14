@@ -221,16 +221,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "hallucination_audit") {
     const productId = String(formData.get("productId") || "");
-    const target = productId
-      ? await fetchShopifyProductById(admin, productId)
-      : null;
-    if (!target) {
-      await prisma.shopSettings
-        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
-        .catch(() => {});
-      return json({ error: "Selected product not found (credit refunded)." }, { status: 404 });
-    }
     try {
+      const target = productId
+        ? await fetchShopifyProductById(admin, productId)
+        : null;
+      if (!target) {
+        await prisma.shopSettings
+          .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+          .catch(() => {});
+        return json({ error: "Selected product not found (credit refunded)." }, { status: 404 });
+      }
       const hallucinationAudit = await auditAiHallucination({
         shopDomain: primaryDomain,
         engine,
@@ -261,7 +261,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
       return json({ hallucinationAudit });
     } catch (err) {
-      // 单条失败自动退还 1 次额度
       await prisma.shopSettings
         .update({
           where: { shop },
@@ -580,6 +579,7 @@ export default function CitationLabPage() {
     fd.append("intent", "apply_fix");
     fd.append("query", liveRank.query);
     fd.append("engine", engine);
+    fd.append("productId", auditProductId);
     fd.append("productTitle", "");
     fd.append(
       "missingSignals",
