@@ -267,7 +267,11 @@ export default function BillingPage() {
               url={managedPricingUrl}
               target="_top"
             >
-              {activePlan === "STARTER" ? "Active Plan" : "Upgrade to Starter"}
+              {activePlan === "STARTER"
+                ? "Active Plan"
+                : activePlan === "PRO"
+                  ? "Downgrade to Starter"
+                  : "Upgrade to Starter"}
             </Button>
           </div>
 
