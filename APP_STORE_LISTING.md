@@ -56,7 +56,7 @@ Shoppers are no longer just searching Google — they are asking **ChatGPT Shopp
 2. **Live AI Rank & Competitor Gap Execution**
    Check your real-time Top 5 AI web rankings, uncover exact product gaps vs. top competitors, and apply incremental JSON-LD & FAQ fixes in 1 click.
 3. **GEO-Synced 2K AI Product Visuals**
-   Generate anti-hallucination 1K/2K studio & lifestyle product photos and automatically update both your Shopify gallery and `Product` `ImageObject` JSON-LD.
+   Generate anti-hallucination 1K/2K studio & lifestyle product photos, sync them directly to your Shopify gallery, and update `Product` `ImageObject` metadata.
 
 ---
 

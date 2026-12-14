@@ -19,18 +19,10 @@ import {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, admin, payload } = await authenticate.webhook(request);
 
+  let quotaClaimed = false;
   try {
     const settings = await getMonthlyShopSettings(shop);
     if (!settings || !settings.autoOptimize || !admin) {
-      return new Response(null, { status: 200 });
-    }
-
-    const limit = PLAN_LIMITS[settings.plan] ?? 5;
-    const claimed = await prisma.shopSettings.updateMany({
-      where: { shop, optimizedCount: { lte: limit - 1 } },
-      data: { optimizedCount: { increment: 1 } },
-    });
-    if (claimed.count === 0) {
       return new Response(null, { status: 200 });
     }
 
@@ -42,6 +34,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!product) {
       return new Response(null, { status: 200 });
     }
+
+    const limit = PLAN_LIMITS[settings.plan] ?? 5;
+    const claimed = await prisma.shopSettings.updateMany({
+      where: { shop, optimizedCount: { lte: limit - 1 } },
+      data: { optimizedCount: { increment: 1 } },
+    });
+    if (claimed.count === 0) {
+      return new Response(null, { status: 200 });
+    }
+    quotaClaimed = true;
 
     const primaryDomain = settings.primaryDomain || shop;
     const llmOutput = await generateGeoOptimization(product, {
@@ -122,6 +124,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   } catch (err) {
     console.error("products/create auto-optimize error:", err);
+    if (quotaClaimed) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+        .catch(() => {});
+    }
     return new Response("Retryable webhook error", { status: 500 });
   }
 

@@ -617,7 +617,7 @@ export default function CitationLabPage() {
   return (
     <Page
       title={isZh ? "AI 推荐与全网排名实验室" : "AI Citation Lab"}
-      titleMetadata={<Badge tone="info">{isZh ? "Pro 专属功能" : "Pro Feature"}</Badge>}
+      titleMetadata={<Badge tone="info">{isZh ? "Pro / Scale 功能" : "Pro & Scale"}</Badge>}
       subtitle={
         isZh
           ? "实时查询 ChatGPT 与 Perplexity 联网搜索真实排名，并一键执行 Auto-Fix 针对性优化"

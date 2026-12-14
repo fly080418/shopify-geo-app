@@ -42,13 +42,36 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     const audit = auditProductGeo(updatedProduct);
     let schemaJsonLd = existing.schemaJsonLd;
+    let syncedSummary = existing.aiSummary;
+    let syncedFaqJson = existing.faqJson || "[]";
+
+    // 若商品价格变更，同步替换 aiSummary 与 faqJson 中的旧价格，防止 Offer 新价与正文旧价自相矛盾
+    let oldPrice = "";
+    if (existing.schemaJsonLd) {
+      try {
+        const parsed = JSON.parse(existing.schemaJsonLd) as {
+          "@graph"?: Array<{ offers?: { price?: string | number; lowPrice?: string | number } }>;
+        };
+        const offers = parsed["@graph"]?.[0]?.offers;
+        if (offers?.price !== undefined) oldPrice = String(offers.price);
+        else if (offers?.lowPrice !== undefined) oldPrice = String(offers.lowPrice);
+      } catch {
+        // ignore
+      }
+    }
+    if (oldPrice && oldPrice !== updatedProduct.price) {
+      const escapedOld = oldPrice.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const priceRegex = new RegExp(escapedOld, "g");
+      syncedSummary = syncedSummary.replace(priceRegex, updatedProduct.price);
+      syncedFaqJson = syncedFaqJson.replace(priceRegex, updatedProduct.price);
+    }
 
     const settings = await prisma.shopSettings.findUnique({ where: { shop } });
     const primaryDomain = settings?.primaryDomain || shop;
     if (existing.isOptimized) {
       let faqs: Array<{ question: string; answer: string }> = [];
       try {
-        faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+        faqs = JSON.parse(syncedFaqJson) as Array<{
           question: string;
           answer: string;
         }>;
@@ -58,10 +81,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       schemaJsonLd = buildProductJsonLd({
         shopDomain: primaryDomain,
         product: updatedProduct,
-        aiSummary: existing.aiSummary,
+        aiSummary: syncedSummary,
+        imageAltText: existing.imageAltText || updatedProduct.imageAltText,
         faqs,
       });
-      await saveGeoSchemaMetafield(admin, productId, schemaJsonLd);
+      await saveGeoSchemaMetafield(admin, productId, schemaJsonLd, faqs);
     }
 
     await prisma.productGeoRecord.update({
@@ -71,6 +95,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         handle: updatedProduct.handle,
         geoScore: audit.score,
         issuesJson: JSON.stringify(audit.issues),
+        aiSummary: syncedSummary,
+        faqJson: syncedFaqJson,
         schemaJsonLd,
       },
     });
