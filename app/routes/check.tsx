@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
-import { isIP } from "node:net";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Form, useActionData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
+import { getTrustedClientIp, hashIpForDay } from "../services/check.server";
 import { checkLiveAiRank } from "../services/llm-optimizer.server";
 
 export const meta: MetaFunction = () => [
@@ -19,25 +18,6 @@ export const meta: MetaFunction = () => [
 // Waitlist 轻量内存限流（主限流与日预算均通过按日加盐哈希持久化在 Postgres PublicCheckDay，多实例共享）
 const ipWaitlistHits = new Map<string, number[]>();
 const MAX_TRACKED_IPS = 5000;
-
-function getTrustedClientIp(request: Request): string {
-  // Cloud Run 直连 (*.run.app) 会将真实客户端 IP 追加到 X-Forwarded-For 最右端
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    const parts = xff
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const candidate = parts[parts.length - 1];
-    if (candidate && isIP(candidate) !== 0) return candidate;
-  }
-  return "unknown";
-}
-
-function hashIpForDay(ip: string, today: string): string {
-  const salt = process.env.SHOPIFY_API_SECRET || "rankpulse-check-salt";
-  return createHash("sha256").update(`${today}:${ip}:${salt}`).digest("hex").slice(0, 24);
-}
 
 function checkMemoryRateLimit(
   store: Map<string, number[]>,
@@ -249,10 +229,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    const budgetClaimed = await prisma.publicCheckDay.updateMany({
-      where: { day: dailyKey, count: { lt: maxDaily } },
-      data: { count: { increment: 1 } },
-    });
+    let budgetClaimed: { count: number };
+    try {
+      budgetClaimed = await prisma.publicCheckDay.updateMany({
+        where: { day: dailyKey, count: { lt: maxDaily } },
+        data: { count: { increment: 1 } },
+      });
+    } catch (dbErr) {
+      await prisma.publicCheckDay
+        .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+        .catch(() => {});
+      console.error("[/check] daily budget DB error:", dbErr);
+      return json(
+        {
+          ok: false,
+          step: "error" as const,
+          error: "Service temporarily unavailable. Please try again in a moment.",
+        },
+        { status: 503 }
+      );
+    }
     if (budgetClaimed.count === 0) {
       // 退还刚扣的单 IP 计数
       await prisma.publicCheckDay
