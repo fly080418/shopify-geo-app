@@ -2,8 +2,9 @@
   App Embed Block: 自动将 GEO 优化后的 Product + FAQPage JSON-LD 注入商品页 <head>
 {% endcomment %}
 {% if block.settings.enabled and request.page_type == 'product' and product.metafields.geo_optimizer.schema_json_ld != blank %}
+  {% assign schema_json = product.metafields.geo_optimizer.schema_json_ld.value | json %}
   <script type="application/ld+json">
-    {{ product.metafields.geo_optimizer.schema_json_ld.value | replace: '</', '<\/' }}
+    {{ schema_json | replace: '</', '<\/' }}
   </script>
 {% endif %}
 {% if block.settings.enabled %}

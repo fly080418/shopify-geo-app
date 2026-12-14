@@ -11,11 +11,11 @@
       {% for faq in faqs %}
         <details style="border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; background: {{ block.settings.bg_color }};">
           <summary style="font-weight: 600; cursor: pointer; font-size: 15px; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-            <span>{{ faq.question }}</span>
+            <span>{{ faq.question | escape }}</span>
             <span style="font-size: 18px; opacity: 0.6;">+</span>
           </summary>
           <p style="margin: 10px 0 0 0; font-size: 14px; line-height: 1.6; opacity: 0.85;">
-            {{ faq.answer }}
+            {{ faq.answer | escape }}
           </p>
         </details>
       {% endfor %}

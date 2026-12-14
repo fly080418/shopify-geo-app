@@ -151,10 +151,12 @@ export function resolveHighestPlanFromSubs(
  * 获取店铺配置，并在跨月（>=30天）时自动重置月度用量计数器（保留永不过期的 extraImageCredits）
  */
 export async function getMonthlyShopSettings(shop: string) {
-  let settings = await prisma.shopSettings.upsert({
+  await prisma.shopSettings.createMany({
+    data: [{ shop }],
+    skipDuplicates: true,
+  });
+  let settings = await prisma.shopSettings.findUniqueOrThrow({
     where: { shop },
-    update: {},
-    create: { shop },
   });
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
   if (Date.now() - settings.quotaResetAt.getTime() >= thirtyDaysMs) {

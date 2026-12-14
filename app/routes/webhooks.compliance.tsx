@@ -25,16 +25,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       break;
 
     case "SHOP_REDACT":
-      await Promise.all([
-        prisma.productGeoRecord.deleteMany({ where: { shop } }).catch(() => {}),
-        prisma.rankHistory.deleteMany({ where: { shop } }).catch(() => {}),
-        prisma.aiTrafficEvent.deleteMany({ where: { shop } }).catch(() => {}),
-        prisma.hallucinationAlert.deleteMany({ where: { shop } }).catch(() => {}),
-        prisma.processedCharge.deleteMany({ where: { shop } }).catch(() => {}),
-        prisma.shopSettings.deleteMany({ where: { shop } }).catch(() => {}),
-        prisma.session.deleteMany({ where: { shop } }).catch(() => {}),
-      ]);
-      console.log(`GDPR SHOP_REDACT purged all 6 tables for ${shop}.`);
+      try {
+        await Promise.all([
+          prisma.productGeoRecord.deleteMany({ where: { shop } }),
+          prisma.rankHistory.deleteMany({ where: { shop } }),
+          prisma.aiTrafficEvent.deleteMany({ where: { shop } }),
+          prisma.hallucinationAlert.deleteMany({ where: { shop } }),
+          prisma.processedCharge.deleteMany({ where: { shop } }),
+          prisma.shopSettings.deleteMany({ where: { shop } }),
+          prisma.session.deleteMany({ where: { shop } }),
+        ]);
+        console.log(`GDPR SHOP_REDACT purged all 7 tables for ${shop}.`);
+      } catch (err) {
+        console.error(`GDPR SHOP_REDACT failed for ${shop}:`, err);
+        return new Response("Redaction failed, please retry", { status: 500 });
+      }
       break;
 
     default:
