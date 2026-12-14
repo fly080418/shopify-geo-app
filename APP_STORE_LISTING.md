@@ -25,7 +25,7 @@
 2. `GEO`
 3. `ChatGPT shopping`
 4. `AI product photography`
-5. `llms.txt`
+5. `JSON-LD schema`
 
 ---
 
@@ -51,12 +51,12 @@ Shoppers are no longer just searching Google — they are asking **ChatGPT Shopp
 
 ## 5. Key Benefits（3 条核心卖点）
 
-1. **Live ChatGPT & Perplexity Rank Tracker**
-   Check your real-time Top 5 AI web rankings, uncover exact gaps vs. top competitors, and track rank history trends.
-2. **1-Click GEO Auto-Fix & AI Traffic Attribution**
-   Batch-optimize JSON-LD, Image Alt-Text, FAQs, and `llms.txt` in 6 languages — and measure real AI referral visits.
-3. **AI Image Studio (2K Product Photos)**
-   Benchmark top category brands and 1-click generate 2K watermark-free studio & lifestyle photos synced directly to Shopify.
+1. **AI Price & Fact Discrepancy Audit**
+   Detect when live ChatGPT & Perplexity answers misquote your product prices or specs — with verifiable raw AI answer evidence and 1-click grounded JSON-LD fixes.
+2. **Live AI Rank & Competitor Gap Execution**
+   Check your real-time Top 5 AI web rankings, uncover exact product gaps vs. top competitors, and apply incremental JSON-LD & FAQ fixes in 1 click.
+3. **GEO-Synced 2K AI Product Visuals**
+   Generate anti-hallucination 1K/2K studio & lifestyle product photos and automatically update both your Shopify gallery and `Product` `ImageObject` JSON-LD.
 
 ---
 
@@ -76,10 +76,13 @@ Shoppers are no longer just searching Google — they are asking **ChatGPT Shopp
   - Hosted `llms.txt` + `llms-full.txt` & real-time `products/update` auto-sync
 * **Pro** — `$49 / month` *(FULL POWER)*
   - Unlimited AI product optimizations + Auto-Pilot for new products
-  - 200 AI Image Credits / month + Top-Ranking Category Visual Director
+  - 200 AI Image Credits / month + Category Visual Director
   - Full Live AI Rank History (200 checks + Trend Chart)
   - Competitor Gap Analysis + 1-Click Auto-Fix loop
   - Priority support & schema updates
+* *(V4 Roadmap Tier)* **Scale (AI Shelf Win-Rate)** — `$99 / month`
+  - Dedicated SKU-level AI referral order & AOV attribution (requires `read_orders` scope in V4)
+  - High-volume AI discrepancy monitoring & 500 AI Image Credits / month
 
 ---
 
