@@ -122,30 +122,40 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const totalProducts = storeAgg._count._all;
   const planLimit = PLAN_LIMITS[settings.plan] ?? 5;
 
-  // 统计最近 30 天真实 AI 引擎引流访客（表未迁移完时优雅降级为 0，绝不导致整页 500）
-  let trafficEvents: Array<{ source: string }> = [];
+  // 统计最近 30 天 AI 引擎引流页面事件与爬虫抓取（数据库层 groupBy 聚合，绝不把 30 天明细拉进内存）
+  const trafficMap = new Map<string, number>();
   try {
     const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    trafficEvents = await prisma.aiTrafficEvent.findMany({
+    const grouped = await prisma.aiTrafficEvent.groupBy({
+      by: ["source"],
       where: { shop, createdAt: { gte: since30d } },
-      select: { source: true },
+      _count: { _all: true },
     });
+    for (const row of grouped) {
+      trafficMap.set(row.source, row._count._all);
+    }
   } catch (trafficErr) {
     console.error("aiTrafficEvent query skipped:", trafficErr);
   }
-  const humanEvents = trafficEvents.filter((e) => !e.source.startsWith("bot_"));
-  const botEvents = trafficEvents.filter((e) => e.source.startsWith("bot_"));
+  const chatgptCount = trafficMap.get("chatgpt") ?? 0;
+  const perplexityCount = trafficMap.get("perplexity") ?? 0;
+  const claudeCount = trafficMap.get("claude") ?? 0;
+  const geminiCount = trafficMap.get("gemini") ?? 0;
+  const botOpenai = trafficMap.get("bot_openai") ?? 0;
+  const botPerplexity = trafficMap.get("bot_perplexity") ?? 0;
+  const botClaude = trafficMap.get("bot_claude") ?? 0;
+  const botGoogle = trafficMap.get("bot_google") ?? 0;
   const aiTraffic = {
-    total: humanEvents.length,
-    chatgpt: humanEvents.filter((e) => e.source === "chatgpt").length,
-    perplexity: humanEvents.filter((e) => e.source === "perplexity").length,
-    claude: humanEvents.filter((e) => e.source === "claude").length,
-    gemini: humanEvents.filter((e) => e.source === "gemini").length,
-    botTotal: botEvents.length,
-    botOpenai: botEvents.filter((e) => e.source === "bot_openai").length,
-    botPerplexity: botEvents.filter((e) => e.source === "bot_perplexity").length,
-    botClaude: botEvents.filter((e) => e.source === "bot_claude").length,
-    botGoogle: botEvents.filter((e) => e.source === "bot_google").length,
+    total: chatgptCount + perplexityCount + claudeCount + geminiCount,
+    chatgpt: chatgptCount,
+    perplexity: perplexityCount,
+    claude: claudeCount,
+    gemini: geminiCount,
+    botTotal: botOpenai + botPerplexity + botClaude + botGoogle,
+    botOpenai,
+    botPerplexity,
+    botClaude,
+    botGoogle,
   };
 
   let openPriceAlertsCount = 0;
@@ -1146,7 +1156,7 @@ export default function GeoDashboard() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span className="rp-pill rp-pill-green">
-            🚀 {uiLocale === "zh" ? "真人 AI 访客 (30天)" : "Verified Human AI Visits (30d)"}:{" "}
+            🚀 {uiLocale === "zh" ? "AI 引流页面事件 (30天)" : "AI-Referred Page Events (30d)"}:{" "}
             {data.aiTraffic.total}
           </span>
           <span className="rp-pill rp-pill-blue">

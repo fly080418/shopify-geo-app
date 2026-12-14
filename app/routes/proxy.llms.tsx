@@ -80,9 +80,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     botSource = "bot_google";
   }
   if (botSource) {
-    prisma.aiTrafficEvent
-      .create({ data: { shop, source: botSource, path: "/apps/geo" } })
-      .catch(() => {});
+    const hourBucket = new Date().toISOString().slice(0, 13);
+    const botKey = `bot:${shop}:${hourBucket}`;
+    try {
+      await prisma.publicCheckDay.createMany({
+        data: [{ day: botKey, count: 0 }],
+        skipDuplicates: true,
+      });
+      const claimed = await prisma.publicCheckDay.updateMany({
+        where: { day: botKey, count: { lt: 200 } },
+        data: { count: { increment: 1 } },
+      });
+      if (claimed.count > 0) {
+        await prisma.aiTrafficEvent.create({ data: { shop, source: botSource, path: "/apps/geo" } });
+      }
+    } catch {
+      // ignore
+    }
     // 1% 抽样按 shop 清理 90 天前的旧流量日志（命中 (shop, createdAt) 复合索引）
     if (Math.random() < 0.01) {
       const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
