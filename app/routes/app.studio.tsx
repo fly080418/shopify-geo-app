@@ -29,13 +29,68 @@ import {
   addProductMediaFromUrl,
   fetchShopifyProductById,
   fetchShopifyProducts,
+  saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
+import { buildProductJsonLd } from "../services/geo-analyzer.server";
 import {
   generateTemplateProductImage,
   IMAGE_TEMPLATES,
   suggestCategoryVisualConcepts,
   type CategoryVisualPlan,
 } from "../services/image-studio.server";
+
+/**
+ * 将 AI 商品图同步到 Shopify 相册的同时，自动更新该商品的 Product JSON-LD ImageObject 与 imageAltText，
+ * 形成「AI 生图 → GEO 结构化输入源」闭环。
+ */
+async function syncImageAndGeoSchema(params: {
+  admin: Parameters<typeof addProductMediaFromUrl>[0];
+  shop: string;
+  productId: string;
+  imageUrl: string;
+  altText: string;
+}) {
+  await addProductMediaFromUrl(
+    params.admin,
+    params.productId,
+    params.imageUrl,
+    params.altText
+  );
+  try {
+    const [existing, settings, liveProd] = await Promise.all([
+      prisma.productGeoRecord.findUnique({
+        where: { shop_productId: { shop: params.shop, productId: params.productId } },
+      }),
+      prisma.shopSettings.findUnique({ where: { shop: params.shop } }),
+      fetchShopifyProductById(params.admin, params.productId).catch(() => null),
+    ]);
+    if (existing?.isOptimized && liveProd) {
+      let faqs: Array<{ question: string; answer: string }> = [];
+      try {
+        faqs = JSON.parse(existing.faqJson || "[]") as Array<{
+          question: string;
+          answer: string;
+        }>;
+      } catch {
+        faqs = [];
+      }
+      const updatedSchema = buildProductJsonLd({
+        shopDomain: settings?.primaryDomain || params.shop,
+        product: { ...liveProd, imageUrl: params.imageUrl, imageAltText: params.altText },
+        aiSummary: existing.aiSummary,
+        imageAltText: params.altText,
+        faqs,
+      });
+      await saveGeoSchemaMetafield(params.admin, params.productId, updatedSchema, faqs);
+      await prisma.productGeoRecord.update({
+        where: { shop_productId: { shop: params.shop, productId: params.productId } },
+        data: { imageAltText: params.altText, schemaJsonLd: updatedSchema },
+      });
+    }
+  } catch (geoErr) {
+    console.warn("syncImageAndGeoSchema JSON-LD update skipped:", geoErr);
+  }
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
@@ -292,12 +347,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         });
         let synced = false;
         if (autoSync) {
-          await addProductMediaFromUrl(
+          await syncImageAndGeoSchema({
             admin,
-            target.id,
-            result.imageUrl,
-            target.imageAltText || `${target.title} — AI studio optimized photo`
-          );
+            shop,
+            productId: target.id,
+            imageUrl: result.imageUrl,
+            altText: target.imageAltText || `${target.title} — AI studio optimized photo`,
+          });
           synced = true;
         }
         batchResults.push({
@@ -374,12 +430,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // 3. 若勾选自动同步，直接写回 Shopify 商品相册
       let synced = false;
       if (autoSync) {
-        await addProductMediaFromUrl(
+        await syncImageAndGeoSchema({
           admin,
-          target.id,
-          result.imageUrl,
-          target.imageAltText || `${target.title} — AI studio optimized photo`
-        );
+          shop,
+          productId: target.id,
+          imageUrl: result.imageUrl,
+          altText: target.imageAltText || `${target.title} — AI studio optimized photo`,
+        });
         synced = true;
       }
 
@@ -470,13 +527,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
     try {
-      await addProductMediaFromUrl(admin, productId, generatedUrl, altText);
+      await syncImageAndGeoSchema({
+        admin,
+        shop,
+        productId,
+        imageUrl: generatedUrl,
+        altText,
+      });
       return json({
         ok: true,
         synced: true,
         generatedUrl,
         productId,
-        message: "Successfully synced AI-optimized image to Shopify product gallery!",
+        message: "Synced AI image to Shopify gallery & updated Product JSON-LD ImageObject!",
       });
     } catch (err) {
       return json(

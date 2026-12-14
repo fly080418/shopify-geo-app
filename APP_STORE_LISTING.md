@@ -9,7 +9,7 @@
 * **App name** (<= 30 chars):
   `RankPulse: AI SEO & GEO`
 * **App card subtitle** (<= 62 chars):
-  `Live ChatGPT/Perplexity Rank Tracker, GEO Schema & AI Photos`
+  `Catch AI Price Errors, Fix Store GEO Schema & 2K Visuals`
 * **App URL**:
   `https://rankpulse-geo-585472031705.europe-west1.run.app`
 * **Privacy policy URL**:
@@ -31,7 +31,7 @@
 
 ## 3. App Introduction（一句话简介，<= 100 chars）
 
-`Track live ChatGPT & Perplexity rankings, auto-fix JSON-LD & FAQs, and upgrade product photos in 1 click.`
+`Detect AI price/spec errors with live evidence, fix JSON-LD & FAQs in 1 click, and upgrade visuals.`
 
 ---
 
@@ -45,7 +45,7 @@ Shoppers are no longer just searching Google — they are asking **ChatGPT Shopp
 * **Competitor Gap Analysis + 1-Click Auto-Fix:** Automatically compares your products against the Top 3 ranked leaders and applies targeted fixes to your AI summaries, FAQs, and `Product + FAQPage + ImageObject` JSON-LD metafields.
 * **AI Image Studio (Powered by Seedream 5.5):** Analyze how top-ranking brands in your exact niche shoot their hero images, then generate 2K watermark-free studio & lifestyle product photos in 1 click (or batch) and sync directly to your Shopify product gallery.
 * **Real AI Referral Traffic Attribution:** Track real visitors clicking into your store from `chatgpt.com`, `perplexity.ai`, `claude.ai`, and `gemini.google.com` over the last 30 days.
-* **Zero-Code Theme Extensions & Hosted `llms.txt`:** Auto-inject JSON-LD, visible FAQ Accordions, and a live `/apps/geo` (`llms.txt` + `llms-full.txt`) crawler directory with zero theme code edits.
+* **Zero-Code Storefront Execution & Clean Asset Policy:** Auto-inject verified `Product + Offer + ImageObject + FAQPage` JSON-LD and visible FAQ Accordions directly into your own store assets — no third-party link spam, no AI poisoning, 100% verifiable results. Also includes standard `llms.txt` directory hygiene.
 
 ---
 
