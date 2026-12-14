@@ -10,62 +10,54 @@ export interface ImageTemplate {
   promptTemplate: string;
 }
 
+const ANTI_HALLUCINATION_GUARDRAIL =
+  "STRICTLY preserve the exact original product geometry, proportions, textures, colors, branding, and logos from the reference image. DO NOT warp the product, DO NOT invent extra parts, DO NOT add human hands, and DO NOT add any text, badges, or watermarks. ONLY upgrade the background environment, commercial lighting, and realistic contact shadows. Shot on 85mm commercial product lens, ultra-crisp focus.";
+
 export const IMAGE_TEMPLATES: ImageTemplate[] = [
   {
     id: "studio_white",
     name: "Studio Pure White",
     nameZh: "纯白棚拍主图",
-    badge: "Google Shopping Best",
-    description: "Clean pure white background with soft commercial studio lighting and natural contact shadow.",
-    descriptionZh: "符合 Google Shopping 与 AI 购物卡片偏好的纯白棚拍主图，柔和阴影更显高级。",
+    badge: "Google & AI Best",
+    description: "Seamless #FFFFFF studio background with soft commercial lighting and crisp natural contact shadow.",
+    descriptionZh: "符合 Google Shopping 与 ChatGPT 购物卡片标准的纯白主图，柔和自然底影，零变形。",
     accent: "#64748b",
     promptTemplate:
-      "Commercial e-commerce product photography. Keep the exact original product unchanged in shape, color, texture, and branding. Place it centered on a seamless pure white studio background (#FFFFFF) with soft diffused studio lighting and a subtle, realistic contact shadow underneath. Ultra-sharp, high-conversion Shopify main product image.",
+      "Seamless pure white (#FFFFFF) commercial studio e-commerce main photo. Product centered with balanced breathing room, soft diffused overhead softbox lighting, subtle grounded contact shadow directly underneath.",
   },
   {
-    id: "minimalist_marble",
-    name: "Minimalist Marble",
-    nameZh: "极简大理石台面",
+    id: "editorial_pedestal",
+    name: "Luxury Editorial Pedestal",
+    nameZh: "高奢极简展台",
     badge: "High Conversion",
-    description: "Luxury warm beige/white marble surface with soft architectural morning sunlight.",
-    descriptionZh: "轻奢米白大理石台面搭配柔和自然光影，适合美妆、家居、数码、配饰等品类。",
+    description: "Matte travertine stone plinth with architectural morning daylight and clean negative space.",
+    descriptionZh: "哑光洞石/暖灰极简展台配柔和晨光光影，质感高级不抢商品风头。",
     accent: "#0ea5e9",
     promptTemplate:
-      "High-end editorial e-commerce product photography. Keep the exact original product completely unchanged in design, logo, and proportions. Place it gracefully on a polished light cream marble pedestal with soft warm morning window light casting gentle organic shadows, clean minimalist luxury aesthetic, shallow depth of field.",
+      "Flagship DTC editorial e-commerce hero photo. Product placed naturally on a clean matte light travertine stone plinth, soft architectural morning window light, gentle natural shadow, uncluttered neutral backdrop, subtle shallow depth of field.",
   },
   {
     id: "warm_lifestyle",
-    name: "Warm Lifestyle",
-    nameZh: "自然光生活场景",
-    badge: "AI Visual Pick",
-    description: "Natural daylight lifestyle setting that helps shoppers visualize real-world use.",
-    descriptionZh: "真实自然光生活化场景，大幅提升独立站详情页与社媒点击率。",
+    name: "Authentic Daylight Scene",
+    nameZh: "自然光实景氛围",
+    badge: "Lifestyle CTR",
+    description: "Category-matched natural daylight environment with subtle bokeh and zero fake props.",
+    descriptionZh: "按商品品类自动匹配自然光实景，柔和景深，严禁杂乱道具与畸形人手。",
     accent: "#10b981",
     promptTemplate:
-      "Authentic lifestyle e-commerce product photography. Keep the exact original product unchanged. Place it naturally in a bright, inviting modern sunlit environment matching its category, with warm natural daylight, clean curated background slightly blurred, magazine-quality composition.",
-  },
-  {
-    id: "dark_luxury",
-    name: "Dark Luxury Spotlight",
-    nameZh: "暗黑质感聚光",
-    badge: "Premium Look",
-    description: "Dramatic obsidian slate surface with crisp rim lighting for high-ticket items.",
-    descriptionZh: "深邃黑曜石台面搭配轮廓光，适合高客单价数码、运动、轻奢单品。",
-    accent: "#6366f1",
-    promptTemplate:
-      "Dramatic luxury commercial product photography. Keep the exact original product completely unchanged. Place it on a matte dark charcoal slate surface with precision studio rim lighting, subtle reflective glow, moody obsidian background, flagship brand campaign quality.",
+      "Authentic natural-light lifestyle commercial photography. Product resting naturally in a clean, realistic environment matching its category, crisp daylight, believable surface reflections and shadows, softly blurred uncluttered background, no people or hands.",
   },
   {
     id: "transparent_cutout",
     name: "Transparent Cutout PNG",
     nameZh: "透明底高清抠图",
     badge: "Transparent PNG",
-    description: "Clean isolated product on a transparent background ready for ads & banners.",
-    descriptionZh: "输出原生透明背景高清 PNG，方便直接用于广告图、海报与多平台复用。",
+    description: "Razor-sharp isolated product on a transparent background ready for ads & banners.",
+    descriptionZh: "输出原生透明背景 2K PNG，边缘干净锐利，方便直接做广告与海报复用。",
     accent: "#f59e0b",
     transparent: true,
     promptTemplate:
-      "Isolated e-commerce product cutout on a completely transparent background. Keep the exact original product unchanged with crisp clean edges, balanced studio lighting, no background objects, commercial catalog quality.",
+      "Clean isolated commercial product cutout on a 100% transparent background. Razor-sharp edges, balanced neutral studio lighting, zero background artifacts.",
   },
 ];
 
@@ -238,9 +230,9 @@ export async function generateTemplateProductImage(params: {
     ? params.customPrompt.trim()
     : template.promptTemplate;
 
-  const prompt = `${basePrompt} Product: "${params.productTitle}"${
+  const prompt = `${ANTI_HALLUCINATION_GUARDRAIL} ${basePrompt} Product: "${params.productTitle}"${
     params.productType ? ` (${params.productType})` : ""
-  }.${extra} No text overlays, no watermarks.`;
+  }.${extra}`;
 
   const body: Record<string, unknown> = {
     model,

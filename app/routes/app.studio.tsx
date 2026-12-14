@@ -459,6 +459,7 @@ export default function AiImageStudioPage() {
   const [selectedGeneratedUrl, setSelectedGeneratedUrl] = useState("");
   const [customNote, setCustomNote] = useState("");
   const [autoSync, setAutoSync] = useState(true);
+  const [studioMode, setStudioMode] = useState<"quick" | "custom">("quick");
   const [batchSelectedIds, setBatchSelectedIds] = useState<string[]>(
     data.products.slice(0, 3).map((p) => p.id)
   );
@@ -673,11 +674,60 @@ export default function AiImageStudioPage() {
             alignItems: "start",
           }}
         >
-          {/* 左侧：商品 + 模板选择 */}
+          {/* 左侧：极简双模式操作区 */}
           <div className="rp-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+            {/* 模式切换 Tab */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 6,
+                padding: 4,
+                background: "#f1f5f9",
+                borderRadius: 10,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setStudioMode("quick")}
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "none",
+                  cursor: "pointer",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  background: studioMode === "quick" ? "#ffffff" : "transparent",
+                  color: studioMode === "quick" ? "#0f172a" : "#64748b",
+                  boxShadow:
+                    studioMode === "quick" ? "0 1px 4px rgba(15,23,42,0.08)" : "none",
+                }}
+              >
+                {isZh ? "⚡ 一键智能优化" : "⚡ 1-Click Smart"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode("custom")}
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "none",
+                  cursor: "pointer",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  background: studioMode === "custom" ? "#ffffff" : "transparent",
+                  color: studioMode === "custom" ? "#0f172a" : "#64748b",
+                  boxShadow:
+                    studioMode === "custom" ? "0 1px 4px rgba(15,23,42,0.08)" : "none",
+                }}
+              >
+                {isZh ? "🎨 精调模板与头部拍法" : "🎨 Templates & Director"}
+              </button>
+            </div>
+
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
-                {isZh ? "1. 选择要优化的商品" : "1. Select Product"}
+                {isZh ? "选择商品（锁死原商品形状与 Logo 不变形）" : "Select Product (Strict Anti-Hallucination Lock)"}
               </div>
               <select
                 value={selectedProduct?.id || ""}
@@ -700,7 +750,8 @@ export default function AiImageStudioPage() {
               </select>
             </div>
 
-            {/* 一键智能优化主图（全自动：分析头部拍法 + Seedream 5.5 出图 + 可选自动同步 Shopify） */}
+            {studioMode === "quick" ? (
+            /* 一键智能优化主图（全自动：分析头部拍法 + Seedream 5.5 出图 + 可选自动同步 Shopify） */
             <div
               style={{
                 padding: 14,
@@ -821,7 +872,8 @@ export default function AiImageStudioPage() {
                 </button>
               </div>
             </div>
-
+            ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {/* 同类目头部店铺视觉分析（动态定制 3 套拍摄方案） */}
             <div
               style={{
@@ -993,9 +1045,11 @@ export default function AiImageStudioPage() {
                   ? "✦ Seedream 5.5 正在生成 2K 高清图（约 15 秒）..."
                   : "✦ Generating 2K Image with Seedream 5.5 (~15s)..."
                 : isZh
-                  ? "✦ 一键按模板生成 2K 优化图"
+                  ? "✦ 按所选模板生成 2K 优化图"
                   : "✦ Generate 2K Optimized Product Image"}
             </button>
+            </div>
+            )}
           </div>
 
           {/* 右侧：原图 vs AI 优化图对比 */}
