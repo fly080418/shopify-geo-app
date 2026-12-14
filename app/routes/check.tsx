@@ -148,6 +148,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
     }
 
+    // 5% 抽样清理超过 12 个月（365 天）的历史 Waitlist 线索，兑现隐私政策保留期承诺
+    if (Math.random() < 0.05) {
+      const cutoff365d = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+      prisma.waitlistLead
+        .deleteMany({ where: { createdAt: { lt: cutoff365d } } })
+        .catch(() => {});
+    }
+
     const topBrandsRaw = sanitizeInput(String(fd.get("topBrands") || ""), 200);
     const topBrandsList = topBrandsRaw
       ? topBrandsRaw.split("|").map((s) => s.trim()).filter(Boolean).slice(0, 3)

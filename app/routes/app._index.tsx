@@ -342,14 +342,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       success: true,
       message:
         failed > 0
-          ? `Batch fixed Alt-Text for ${fixed} products (${failed} failed, quota only charged for ${fixed}).`
-          : `Batch fixed Visual Search Image Alt-Text & ImageObject for ${fixed} products!`,
+          ? `Batch fixed Alt-Text on current page for ${fixed} products (${failed} failed, quota only charged for ${fixed}).`
+          : `Batch fixed Visual Search Image Alt-Text & ImageObject on current page for ${fixed} products!`,
     });
   }
 
   if (intent === "fix_image") {
     const limit = PLAN_LIMITS[settings.plan] ?? 5;
-    if (settings.optimizedCount >= limit) {
+    const claimed = await prisma.shopSettings.updateMany({
+      where: { shop, optimizedCount: { lt: limit } },
+      data: { optimizedCount: { increment: 1 } },
+    });
+    if (claimed.count === 0) {
       return json(
         {
           error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter or Pro.`,
@@ -361,6 +365,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const productId = String(formData.get("productId") || "");
     const target = productId ? await fetchShopifyProductById(admin, productId) : null;
     if (!target) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+        .catch(() => {});
       return json({ error: "Product not found", success: false }, { status: 404 });
     }
     try {
@@ -415,20 +422,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           isOptimized: target.hasGeoMetafield,
         },
       });
-      await prisma.shopSettings.update({
-        where: { shop },
-        data: { optimizedCount: { increment: 1 } },
-      });
       return json({
         success: true,
         message: `Optimized visual search Alt-Text & ImageObject for "${target.title}"!`,
       });
     } catch (err) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+        .catch(() => {});
       console.error(`fix_image failed for ${target.id}:`, err);
       return json(
         {
           success: false,
-          error: `AI Alt-Text generation failed (no quota deducted): ${err instanceof Error ? err.message : "Unknown error"}`,
+          error: `AI Alt-Text generation failed (quota refunded): ${err instanceof Error ? err.message : "Unknown error"}`,
         },
         { status: 502 }
       );
@@ -550,8 +556,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       success: true,
       message:
         failed > 0
-          ? `Batch optimized ${count} products (${failed} failed, quota only charged for ${count}).`
-          : `Batch optimized ${count} products and injected JSON-LD Schema!`,
+          ? `Batch optimized ${count} products on current page (${failed} failed, quota only charged for ${count}).`
+          : `Batch optimized ${count} products on current page and injected JSON-LD Schema!`,
     });
   }
 
@@ -560,8 +566,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ error: "Missing productId", success: false }, { status: 400 });
   }
 
+  const singleClaimed = await prisma.shopSettings.updateMany({
+    where: { shop, optimizedCount: { lt: limit } },
+    data: { optimizedCount: { increment: 1 } },
+  });
+  if (singleClaimed.count === 0) {
+    return json(
+      {
+        error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter, Pro, or Scale.`,
+        success: false,
+      },
+      { status: 403 }
+    );
+  }
+
   const target = await fetchShopifyProductById(admin, productId);
   if (!target) {
+    await prisma.shopSettings
+      .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+      .catch(() => {});
     return json(
       { error: "Product not found in store", success: false },
       { status: 404 }
@@ -618,21 +641,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     });
 
-    await prisma.shopSettings.update({
-      where: { shop },
-      data: { optimizedCount: { increment: 1 } },
-    });
-
     return json({
       success: true,
       message: `Optimized "${target.title}" and injected JSON-LD Schema!`,
     });
   } catch (err) {
+    await prisma.shopSettings
+      .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+      .catch(() => {});
     console.error(`single optimize failed for ${target.id}:`, err);
     return json(
       {
         success: false,
-        error: `AI optimization failed (no quota deducted): ${err instanceof Error ? err.message : "Unknown error"}`,
+        error: `AI optimization failed (quota refunded): ${err instanceof Error ? err.message : "Unknown error"}`,
       },
       { status: 502 }
     );

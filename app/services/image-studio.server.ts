@@ -141,7 +141,9 @@ export async function suggestCategoryVisualConcepts(params: {
     ],
   };
 
-  if (!apiKey) return fallbackPlan;
+  if (!apiKey) {
+    throw new Error("AI visual strategy engine is not configured (missing OPENROUTER_API_KEY / LLM_API_KEY).");
+  }
 
   const prompt = `You are a top e-commerce Creative Director & Visual Search SEO strategist.
 Analyze how top-ranking Shopify / DTC brands in this exact product category shoot their highest-converting product photos:
@@ -168,6 +170,7 @@ Provide exactly 3 distinct, non-generic concepts tailored specifically to this p
   try {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
+      signal: AbortSignal.timeout(25000),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
@@ -180,7 +183,9 @@ Provide exactly 3 distinct, non-generic concepts tailored specifically to this p
         ],
       }),
     });
-    if (!res.ok) return fallbackPlan;
+    if (!res.ok) {
+      throw new Error(`Visual strategy API returned HTTP ${res.status}`);
+    }
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
@@ -193,7 +198,7 @@ Provide exactly 3 distinct, non-generic concepts tailored specifically to this p
     if (Array.isArray(parsed.concepts) && parsed.concepts.length > 0) {
       return {
         isFallback: false,
-        benchmarkInsight: String(parsed.benchmarkInsight || fallbackPlan.benchmarkInsight),
+        benchmarkInsight: String(parsed.benchmarkInsight || ""),
         concepts: parsed.concepts.slice(0, 3).map((c, idx) => ({
           id: String(c.id || `concept_${idx + 1}`),
           title: String(c.title || `Custom Concept ${idx + 1}`),
@@ -203,10 +208,10 @@ Provide exactly 3 distinct, non-generic concepts tailored specifically to this p
         })),
       };
     }
-    return fallbackPlan;
+    throw new Error("Visual strategy engine returned empty concepts.");
   } catch (err) {
     console.error("suggestCategoryVisualConcepts failed:", err);
-    return fallbackPlan;
+    throw err instanceof Error ? err : new Error("Visual strategy analysis failed");
   }
 }
 

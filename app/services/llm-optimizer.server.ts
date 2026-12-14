@@ -484,19 +484,28 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
       reason: String(item.reason || ""),
     }));
 
-  // 自动匹配商家品牌名或域名，计算真实名次
+  // 自动匹配商家品牌名或域名，计算本次回答位置（按词边界或精确域名匹配，避免短词误命中）
   const target = params.brandOrDomain
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/^www\./, "")
     .replace(/\.myshopify\.com$/, "")
+    .replace(/\/.*$/, "")
     .trim();
 
   let yourRank: number | null = null;
   if (target) {
+    const escTarget = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const targetWordRe = new RegExp(`(?:^|[^a-z0-9])${escTarget}(?:$|[^a-z0-9])`, "i");
     const hit = topResults.find((item) => {
-      const hay = `${item.brand} ${item.product} ${item.domain}`.toLowerCase();
-      return hay.includes(target);
+      const dom = item.domain
+        .toLowerCase()
+        .replace(/^https?:\/\//, "")
+        .replace(/^www\./, "")
+        .replace(/\/.*$/, "")
+        .trim();
+      if (dom && (dom === target || dom.endsWith(`.${target}`))) return true;
+      return targetWordRe.test(item.brand) || targetWordRe.test(item.product);
     });
     if (hit) yourRank = hit.rank;
   }

@@ -39,6 +39,7 @@ import {
 import {
   fetchShopifyProductById,
   fetchShopifyProducts,
+  fetchShopifyProductsPage,
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
@@ -186,7 +187,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "batch_hallucination_audit") {
-    const allProducts = await fetchShopifyProducts(admin, 30);
+    // 最多拉取 2 页（100 个商品）按客单价降序挑选最贵 Top 3 SKU 扫描
+    const page1 = await fetchShopifyProductsPage(admin, 50, null);
+    let allProducts = [...page1.products];
+    if (page1.hasNextPage && page1.endCursor) {
+      const page2 = await fetchShopifyProductsPage(admin, 50, page1.endCursor);
+      allProducts = [...allProducts, ...page2.products];
+    }
     // 按商品客单价（错误代价）降序优先扫描最贵、潜在损失最大的 Top 3 SKU
     const targets = [...allProducts]
       .sort((a, b) => parseFloat(b.price || "0") - parseFloat(a.price || "0"))
