@@ -89,3 +89,17 @@ model AiTrafficEvent {
 
   @@index([shop, createdAt])
 }
+
+model HallucinationAlert {
+  id             String   @id @default(cuid())
+  shop           String
+  productTitle   String
+  engine         String
+  errorType      String   @default("price_or_spec_discrepancy")
+  aiClaimedValue String   @default("")
+  verifiedValue  String   @default("")
+  fixed          Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([shop, createdAt])
+}

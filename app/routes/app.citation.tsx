@@ -83,6 +83,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     select: { productId: true, title: true },
   });
 
+  // 轻量检测 Shopify Spring '26 Agentic Storefronts UCP Manifest (/.well-known/ucp)
+  let ucpReady = false;
+  try {
+    const ucpRes = await fetch(`https://${shop}/.well-known/ucp`, {
+      method: "GET",
+      signal: AbortSignal.timeout(2500),
+    });
+    ucpReady = ucpRes.ok;
+  } catch {
+    ucpReady = false;
+  }
+
   return json({
     shop,
     plan: settings.plan,
@@ -93,6 +105,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     optimizedCount,
     initialQuery,
     storeProducts,
+    ucpReady,
     hasOpenAi: Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
     hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY),
     rankHistory: rankHistory.map((h) => ({
@@ -118,8 +131,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     : "chatgpt") as CitationEngine;
 
   if (intent === "batch_hallucination_audit") {
-    const allProducts = await fetchShopifyProducts(admin, 20);
-    const targets = allProducts.slice(0, 3);
+    const allProducts = await fetchShopifyProducts(admin, 30);
+    // 按商品客单价（错误代价）降序优先扫描最贵、潜在损失最大的 Top 3 SKU
+    const targets = [...allProducts]
+      .sort((a, b) => parseFloat(b.price || "0") - parseFloat(a.price || "0"))
+      .slice(0, 3);
     if (targets.length === 0) {
       return json({ error: "No products found in store." }, { status: 404 });
     }
@@ -139,6 +155,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         },
       });
       batchAudits.push(res);
+      if (res.status !== "PASS") {
+        await prisma.hallucinationAlert
+          .create({
+            data: {
+              shop,
+              productTitle: res.productTitle,
+              engine,
+              errorType: "price_or_spec_discrepancy",
+              aiClaimedValue: res.aiClaimedPrice,
+              verifiedValue: res.actualPrice,
+              fixed: false,
+            },
+          })
+          .catch(() => {});
+      }
     }
     return json({ batchAudits });
   }
@@ -164,6 +195,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         hasGeoMetafield: target.hasGeoMetafield,
       },
     });
+    if (hallucinationAudit.status !== "PASS") {
+      await prisma.hallucinationAlert
+        .create({
+          data: {
+            shop,
+            productTitle: hallucinationAudit.productTitle,
+            engine,
+            errorType: "price_or_spec_discrepancy",
+            aiClaimedValue: hallucinationAudit.aiClaimedPrice,
+            verifiedValue: hallucinationAudit.actualPrice,
+            fixed: false,
+          },
+        })
+        .catch(() => {});
+    }
     return json({ hallucinationAudit });
   }
 
@@ -285,6 +331,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         lastOptimizedAt: new Date(),
       },
     });
+
+    await prisma.hallucinationAlert
+      .updateMany({
+        where: { shop, productTitle: target.title, fixed: false },
+        data: { fixed: true },
+      })
+      .catch(() => {});
 
     // 修复后自动重跑一次模拟，让老板立刻看到分数变化
     const products = await prisma.productGeoRecord.findMany({
@@ -928,21 +981,28 @@ export default function CitationLabPage() {
           </Card>
         )}
 
-        {/* 🛡 AI 货架合规与防幻觉检测（AI Hallucination Guard） */}
+        {/* 🛡 潜在价格与规格不一致提醒 + Agentic UCP Manifest 就绪度 */}
         <Card>
           <BlockStack gap="300">
             <InlineStack align="space-between" blockAlign="center">
               <Text as="h3" variant="headingMd">
                 {isZh
-                  ? "🛡 AI 货架合规检测（抓 AI 答错价格 / 虚构规格）"
-                  : "🛡 AI Shelf Compliance & Hallucination Guard"}
+                  ? "🛡 潜在价格与规格不一致提醒 & Agentic UCP 体检"
+                  : "🛡 Potential Price & Spec Discrepancy Notice + Agentic UCP Check"}
               </Text>
-              <Badge tone="info">{isZh ? "品牌风控" : "Brand Safety"}</Badge>
+              <InlineStack gap="200">
+                <Badge tone={data.ucpReady ? "success" : "attention"}>
+                  {data.ucpReady
+                    ? "✓ /.well-known/ucp Active"
+                    : "⚠ /.well-known/ucp Not Detected"}
+                </Badge>
+                <Badge tone="info">{isZh ? "数据一致性" : "Data Accuracy"}</Badge>
+              </InlineStack>
             </InlineStack>
             <Text as="p" variant="bodySm" tone="subdued">
               {isZh
-                ? "核查 ChatGPT / Perplexity 对该商品的报价与规格认知是否与你 Shopify 后台真实数据一致，一键抓出 AI 幻觉并纠偏。"
-                : "Verify whether ChatGPT & Perplexity quote accurate prices and specs for your product vs. Shopify source of truth."}
+                ? "按高客单价（潜在损失最大）优先核查公开 AI 引擎展示的价格与规格是否与你 Shopify 后台一致，并支持一键纠偏写回标准 JSON-LD。"
+                : "Prioritizes highest-value SKUs to check for potential price or spec discrepancies in public AI search vs. Shopify source of truth."}
             </Text>
             <InlineStack gap="300" blockAlign="end" wrap={false}>
               <div style={{ flex: 1 }}>

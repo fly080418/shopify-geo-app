@@ -39,6 +39,18 @@ async function main() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE INDEX IF NOT EXISTS "AiTrafficEvent_shop_createdAt_idx" ON ${s}."AiTrafficEvent"("shop", "createdAt")`,
+      `CREATE TABLE IF NOT EXISTS ${s}."HallucinationAlert" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "shop" TEXT NOT NULL,
+        "productTitle" TEXT NOT NULL,
+        "engine" TEXT NOT NULL,
+        "errorType" TEXT NOT NULL DEFAULT 'price_or_spec_discrepancy',
+        "aiClaimedValue" TEXT NOT NULL DEFAULT '',
+        "verifiedValue" TEXT NOT NULL DEFAULT '',
+        "fixed" BOOLEAN NOT NULL DEFAULT false,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS "HallucinationAlert_shop_createdAt_idx" ON ${s}."HallucinationAlert"("shop", "createdAt")`,
     ];
 
     for (const sql of ddlStatements) {
