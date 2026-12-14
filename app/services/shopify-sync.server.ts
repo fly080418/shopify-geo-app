@@ -27,8 +27,21 @@ const FETCH_PRODUCTS_QUERY = `#graphql
           featuredMedia {
             id
           }
+          totalInventory
+          tracksInventory
+          variants(first: 10) {
+            edges {
+              node {
+                sku
+              }
+            }
+          }
           priceRangeV2 {
             minVariantPrice {
+              amount
+              currencyCode
+            }
+            maxVariantPrice {
               amount
               currencyCode
             }
@@ -85,8 +98,12 @@ export async function fetchShopifyProducts(
             featuredMedia?: {
               id: string;
             } | null;
+            totalInventory?: number | null;
+            tracksInventory?: boolean | null;
+            variants?: { edges?: Array<{ node: { sku?: string | null } }> };
             priceRangeV2?: {
               minVariantPrice?: { amount: string; currencyCode: string };
+              maxVariantPrice?: { amount: string; currencyCode: string };
             };
             metafield?: { value: string } | null;
           };
@@ -103,21 +120,34 @@ export async function fetchShopifyProducts(
   }
 
   const edges = json.data?.products?.edges || [];
-  return edges.map(({ node }) => ({
-    id: node.id,
-    title: node.title,
-    handle: node.handle,
-    description: node.description || "",
-    vendor: node.vendor || "",
-    productType: node.productType || "",
-    tags: node.tags || [],
-    price: node.priceRangeV2?.minVariantPrice?.amount || "0.00",
-    currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
-    imageUrl: node.featuredImage?.url,
-    imageId: node.featuredMedia?.id || node.featuredImage?.id,
-    imageAltText: node.featuredImage?.altText || "",
-    hasGeoMetafield: Boolean(node.metafield?.value),
-  }));
+  return edges.map(({ node }) => {
+    const variantNodes = (node.variants?.edges || []).map((e) => e.node);
+    const firstSku = variantNodes.find((v) => v.sku)?.sku || undefined;
+    const inStock =
+      node.tracksInventory === false ||
+      node.totalInventory === null ||
+      node.totalInventory === undefined ||
+      node.totalInventory > 0;
+    return {
+      id: node.id,
+      title: node.title,
+      handle: node.handle,
+      description: node.description || "",
+      vendor: node.vendor || "",
+      productType: node.productType || "",
+      tags: node.tags || [],
+      price: node.priceRangeV2?.minVariantPrice?.amount || "0.00",
+      maxPrice: node.priceRangeV2?.maxVariantPrice?.amount,
+      currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
+      sku: firstSku,
+      inStock,
+      variantCount: variantNodes.length || 1,
+      imageUrl: node.featuredImage?.url,
+      imageId: node.featuredMedia?.id || node.featuredImage?.id,
+      imageAltText: node.featuredImage?.altText || "",
+      hasGeoMetafield: Boolean(node.metafield?.value),
+    };
+  });
 }
 
 export async function fetchShopifyProductById(
@@ -143,8 +173,21 @@ export async function fetchShopifyProductById(
           featuredMedia {
             id
           }
+          totalInventory
+          tracksInventory
+          variants(first: 10) {
+            edges {
+              node {
+                sku
+              }
+            }
+          }
           priceRangeV2 {
             minVariantPrice {
+              amount
+              currencyCode
+            }
+            maxVariantPrice {
               amount
               currencyCode
             }
@@ -169,7 +212,13 @@ export async function fetchShopifyProductById(
         tags: string[];
         featuredImage?: { id?: string; url: string; altText?: string | null } | null;
         featuredMedia?: { id: string } | null;
-        priceRangeV2?: { minVariantPrice?: { amount: string; currencyCode: string } };
+        totalInventory?: number | null;
+        tracksInventory?: boolean | null;
+        variants?: { edges?: Array<{ node: { sku?: string | null } }> };
+        priceRangeV2?: {
+          minVariantPrice?: { amount: string; currencyCode: string };
+          maxVariantPrice?: { amount: string; currencyCode: string };
+        };
         metafield?: { value: string } | null;
       } | null;
     };
@@ -182,6 +231,13 @@ export async function fetchShopifyProductById(
   }
   const node = json.data?.product;
   if (!node) return null;
+  const variantNodes = (node.variants?.edges || []).map((e) => e.node);
+  const firstSku = variantNodes.find((v) => v.sku)?.sku || undefined;
+  const inStock =
+    node.tracksInventory === false ||
+    node.totalInventory === null ||
+    node.totalInventory === undefined ||
+    node.totalInventory > 0;
   return {
     id: node.id,
     title: node.title,
@@ -191,12 +247,42 @@ export async function fetchShopifyProductById(
     productType: node.productType || "",
     tags: node.tags || [],
     price: node.priceRangeV2?.minVariantPrice?.amount || "0.00",
+    maxPrice: node.priceRangeV2?.maxVariantPrice?.amount,
     currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
+    sku: firstSku,
+    inStock,
+    variantCount: variantNodes.length || 1,
     imageUrl: node.featuredImage?.url,
     imageId: node.featuredMedia?.id || node.featuredImage?.id,
     imageAltText: node.featuredImage?.altText || "",
     hasGeoMetafield: Boolean(node.metafield?.value),
   };
+}
+
+/**
+ * 获取店铺真实对外主域名（如 www.mybrand.com），未绑定自定义域名时回退为 fallbackShop
+ */
+export async function fetchShopPrimaryDomain(
+  admin: AdminGraphqlClient,
+  fallbackShop: string
+): Promise<string> {
+  try {
+    const res = await admin.graphql(`#graphql
+      query FetchShopPrimaryDomain {
+        shop {
+          primaryDomain {
+            host
+          }
+        }
+      }
+    `);
+    const json = (await res.json()) as {
+      data?: { shop?: { primaryDomain?: { host?: string } } };
+    };
+    return json.data?.shop?.primaryDomain?.host || fallbackShop;
+  } catch {
+    return fallbackShop;
+  }
 }
 
 export async function saveGeoSchemaMetafield(

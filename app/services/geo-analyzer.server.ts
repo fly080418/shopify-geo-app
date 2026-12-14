@@ -7,7 +7,11 @@ export interface ShopifyProductInput {
   productType: string;
   tags: string[];
   price: string;
+  maxPrice?: string;
   currencyCode: string;
+  sku?: string;
+  inStock?: boolean;
+  variantCount?: number;
   imageUrl?: string;
   imageId?: string;
   imageAltText?: string;
@@ -111,6 +115,7 @@ export function buildProductJsonLd(params: {
       name: product.title,
       description: aiSummary || product.description,
       url: productUrl,
+      ...(product.sku ? { sku: product.sku } : {}),
       ...(product.imageUrl
         ? {
             image: [
@@ -130,14 +135,33 @@ export function buildProductJsonLd(params: {
         name: product.vendor || shopDomain,
       },
       category: product.productType || "General",
-      offers: {
-        "@type": "Offer",
-        url: productUrl,
-        priceCurrency: product.currencyCode || "USD",
-        price: product.price || "0.00",
-        itemCondition: "https://schema.org/NewCondition",
-        availability: "https://schema.org/InStock",
-      },
+      offers: (() => {
+        const availability =
+          product.inStock === false
+            ? "https://schema.org/OutOfStock"
+            : "https://schema.org/InStock";
+        const minP = parseFloat(product.price || "0");
+        const maxP = parseFloat(product.maxPrice || product.price || "0");
+        if (!Number.isNaN(maxP) && maxP > minP + 0.001) {
+          return {
+            "@type": "AggregateOffer",
+            url: productUrl,
+            priceCurrency: product.currencyCode || "USD",
+            lowPrice: product.price || "0.00",
+            highPrice: product.maxPrice,
+            offerCount: product.variantCount || 2,
+            availability,
+          };
+        }
+        return {
+          "@type": "Offer",
+          url: productUrl,
+          priceCurrency: product.currencyCode || "USD",
+          price: product.price || "0.00",
+          itemCondition: "https://schema.org/NewCondition",
+          availability,
+        };
+      })(),
     },
   ];
 
