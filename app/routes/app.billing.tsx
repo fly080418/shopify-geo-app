@@ -35,7 +35,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   const formData = await request.formData();
   const targetPlan = String(formData.get("plan") || "PRO").toUpperCase();
-  if (!["FREE", "STARTER", "PRO"].includes(targetPlan)) {
+  if (!["FREE", "STARTER", "PRO", "SCALE"].includes(targetPlan)) {
     return json({ ok: false }, { status: 400 });
   }
   await prisma.shopSettings.upsert({
@@ -103,7 +103,7 @@ export default function BillingPage() {
   const navigation = useNavigation();
   const isBusy = navigation.state !== "idle";
 
-  const handleStagingSwitch = (plan: "FREE" | "STARTER" | "PRO") => {
+  const handleStagingSwitch = (plan: "FREE" | "STARTER" | "PRO" | "SCALE") => {
     const fd = new FormData();
     fd.append("plan", plan);
     submit(fd, { method: "post" });
@@ -135,11 +135,18 @@ export default function BillingPage() {
               </Button>
               <Button
                 size="slim"
-                variant="primary"
                 disabled={isBusy || activePlan === "PRO"}
                 onClick={() => handleStagingSwitch("PRO")}
               >
-                ✦ 一键切到 Pro 权益
+                切到 Pro
+              </Button>
+              <Button
+                size="slim"
+                variant="primary"
+                disabled={isBusy || activePlan === "SCALE"}
+                onClick={() => handleStagingSwitch("SCALE")}
+              >
+                💎 切到 Scale ($99)
               </Button>
             </InlineStack>
           </Banner>
@@ -151,7 +158,7 @@ export default function BillingPage() {
           </Banner>
         )}
 
-        <InlineGrid columns={{ xs: 1, md: 3 }} gap="500">
+        <InlineGrid columns={{ xs: 1, md: 4 }} gap="400">
           {/* 1. Free — 清爽银白入门风 */}
           <div
             className="rp-plan-card"
@@ -329,7 +336,69 @@ export default function BillingPage() {
               url={managedPricingUrl}
               target="_top"
             >
-              {activePlan === "PRO" ? "Active Plan" : "Upgrade to Pro"}
+              {activePlan === "PRO"
+                ? "Active Plan"
+                : activePlan === "SCALE"
+                  ? "Downgrade to Pro"
+                  : "Upgrade to Pro"}
+            </Button>
+          </div>
+
+          {/* 4. Scale — 黑金旗舰 AI 货架赢单档 ($99/mo) */}
+          <div
+            className="rp-plan-card"
+            style={{
+              background:
+                "linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%)",
+              border: "2px solid #f59e0b",
+              color: "#ffffff",
+              boxShadow: "0 16px 36px rgba(245, 158, 11, 0.18)",
+            }}
+          >
+            <div>
+              <InlineStack align="space-between" blockAlign="center">
+                <span style={{ fontSize: "20px", fontWeight: 700, color: "#fef3c7" }}>
+                  Scale
+                </span>
+                <span
+                  style={{
+                    background: "linear-gradient(90deg, #f59e0b 0%, #d97706 100%)",
+                    color: "#0f172a",
+                    padding: "3px 10px",
+                    borderRadius: "999px",
+                    fontSize: "11px",
+                    fontWeight: 800,
+                  }}
+                >
+                  {activePlan === "SCALE" ? "CURRENT PLAN" : "AI SHELF WIN"}
+                </span>
+              </InlineStack>
+              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800, color: "#ffffff" }}>
+                $99
+                <span style={{ fontSize: "14px", fontWeight: 400, color: "#cbd5e1" }}>
+                  {" "}
+                  / month
+                </span>
+              </div>
+              <div style={{ fontSize: "12px", color: "#fde68a", marginTop: "4px" }}>
+                For high-volume brands winning AI commerce
+              </div>
+              <ul className="rp-check-list" style={{ color: "#f1f5f9" }}>
+                <li>💎 Unlimited AI product optimizations + Auto-Pilot</li>
+                <li>💎 500 AI Image Credits / mo (GEO-synced JSON-LD)</li>
+                <li>💎 1,000 Live AI Rank &amp; Fact-Check audits / mo</li>
+                <li>💎 500 Rank History records + Trend Chart</li>
+                <li>💎 Dedicated priority support</li>
+              </ul>
+            </div>
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={activePlan === "SCALE"}
+              url={managedPricingUrl}
+              target="_top"
+            >
+              {activePlan === "SCALE" ? "Active Plan" : "Upgrade to Scale"}
             </Button>
           </div>
         </InlineGrid>

@@ -10,11 +10,13 @@ import prisma from "./db.server";
 
 export const STARTER_PLAN = "Starter Plan";
 export const PRO_PLAN = "Pro Plan";
+export const SCALE_PLAN = "Scale Plan";
 
 export const PLAN_LIMITS: Record<string, number> = {
   FREE: 5,
   STARTER: 200,
   PRO: 999999,
+  SCALE: 999999,
 };
 
 const shopify = shopifyApp({
@@ -77,6 +79,7 @@ export const IMAGE_GEN_LIMITS: Record<string, number> = {
   FREE: 4,
   STARTER: 60,
   PRO: 200,
+  SCALE: 500,
 };
 
 // 关键词历史排名追踪可见条数限制（按套餐分层）
@@ -84,6 +87,7 @@ export const RANK_HISTORY_LIMITS: Record<string, number> = {
   FREE: 3,
   STARTER: 25,
   PRO: 200,
+  SCALE: 500,
 };
 
 // AI 联网查询与幻觉检测硬性次数上限（严格锁死 OpenRouter / Perplexity 成本）
@@ -91,6 +95,7 @@ export const AI_QUERY_LIMITS: Record<string, number> = {
   FREE: 5,
   STARTER: 50,
   PRO: 300,
+  SCALE: 1000,
 };
 
 // 双档加购图片积分包（一次性购买，永不过期）
@@ -115,24 +120,26 @@ export function isWhitelistedStagingShop(shop: string): boolean {
   return allowlist.includes(shop);
 }
 
-const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PRO: 2 };
+const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PRO: 2, SCALE: 3 };
 
 /**
- * 统一从 Shopify activeSubscriptions 中取最高档有效套餐（PRO > STARTER > FREE）
+ * 统一从 Shopify activeSubscriptions 中取最高档有效套餐（SCALE > PRO > STARTER > FREE）
  */
 export function resolveHighestPlanFromSubs(
   subs: Array<{ name: string; status: string }>
-): "FREE" | "STARTER" | "PRO" {
-  let best: "FREE" | "STARTER" | "PRO" = "FREE";
+): "FREE" | "STARTER" | "PRO" | "SCALE" {
+  let best: "FREE" | "STARTER" | "PRO" | "SCALE" = "FREE";
   for (const s of subs) {
     if (s.status !== "ACTIVE") continue;
     const lower = s.name.toLowerCase();
-    const candidate: "FREE" | "STARTER" | "PRO" =
-      lower.includes("pro") || s.name === PRO_PLAN
-        ? "PRO"
-        : lower.includes("starter") || s.name === STARTER_PLAN
-          ? "STARTER"
-          : "FREE";
+    const candidate: "FREE" | "STARTER" | "PRO" | "SCALE" =
+      lower.includes("scale") || s.name === SCALE_PLAN
+        ? "SCALE"
+        : lower.includes("pro") || s.name === PRO_PLAN
+          ? "PRO"
+          : lower.includes("starter") || s.name === STARTER_PLAN
+            ? "STARTER"
+            : "FREE";
     if ((PLAN_RANK[candidate] ?? 0) > (PLAN_RANK[best] ?? 0)) {
       best = candidate;
     }
