@@ -26,11 +26,11 @@ export function auditProductGeo(product: ShopifyProductInput): GeoAuditResult {
   let score = 0;
   const issues: string[] = [];
 
-  // 1. 标题与基础信息清晰度 (20分)
+  // 1. 标题与基础信息清晰度 (15分)
   if (product.title.trim().length >= 15) {
-    score += 20;
+    score += 15;
   } else {
-    score += 8;
+    score += 6;
     issues.push("Product title is too short for AI shopping context");
   }
 
@@ -57,16 +57,30 @@ export function auditProductGeo(product: ShopifyProductInput): GeoAuditResult {
   else issues.push("Add at least 2 semantic tags for AI categorization");
   score += metaScore;
 
-  // 4. 是否已生成并注入 GEO 结构化 Schema + FAQ (30分)
-  if (product.hasGeoMetafield) {
-    score += 30;
+  // 4. 图片与视觉检索 Alt-Text (15分)
+  if (product.imageUrl) {
+    score += 7;
+    if (product.imageAltText && product.imageAltText.trim().length >= 10) {
+      score += 8;
+    } else {
+      issues.push("Missing AI-searchable product image alt text");
+    }
   } else {
-    issues.push("Missing AI-optimized JSON-LD Schema & FAQ block");
+    issues.push("Missing product featured image");
   }
 
-  // 5. 图片视觉检索 Alt-Text 检查
-  if (product.imageUrl && (!product.imageAltText || product.imageAltText.trim().length < 10)) {
-    issues.push("Missing AI-searchable product image alt text");
+  // 5. 有效定价信号 (10分)
+  if (parseFloat(product.price || "0") > 0) {
+    score += 10;
+  } else {
+    issues.push("Missing valid product price");
+  }
+
+  // 6. 已注入 GEO JSON-LD Schema (10分，不再占 30 分避免自我循环)
+  if (product.hasGeoMetafield) {
+    score += 10;
+  } else {
+    issues.push("Missing AI-optimized JSON-LD Schema & FAQ block");
   }
 
   return {

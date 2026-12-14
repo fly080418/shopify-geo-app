@@ -93,7 +93,14 @@ export async function fetchShopifyProducts(
         }>;
       };
     };
+    errors?: Array<{ message: string }>;
   };
+
+  if (json.errors && json.errors.length > 0) {
+    throw new Error(
+      `Shopify GraphQL fetchShopifyProducts error: ${json.errors.map((e) => e.message).join("; ")}`
+    );
+  }
 
   const edges = json.data?.products?.edges || [];
   return edges.map(({ node }) => ({
