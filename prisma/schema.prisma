@@ -45,8 +45,9 @@ model ShopSettings {
   brandSummary       String   @default("")
   shippingPolicyText String   @default("")
   returnPolicyText   String   @default("")
-  llmsTxtContent     String   @default("")
-  updatedAt          DateTime @updatedAt
+  llmsTxtContent      String   @default("")
+  collectionsJson     String   @default("[]")
+  updatedAt           DateTime @updatedAt
   createdAt          DateTime @default(now())
 }
 

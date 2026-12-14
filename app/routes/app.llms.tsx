@@ -103,6 +103,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       shippingPolicyText,
       returnPolicyText,
       llmsTxtContent,
+      collectionsJson: JSON.stringify(collections),
     },
     create: {
       shop,
@@ -110,6 +111,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       shippingPolicyText,
       returnPolicyText,
       llmsTxtContent,
+      collectionsJson: JSON.stringify(collections),
     },
   });
 

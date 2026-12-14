@@ -79,14 +79,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     select: { productId: true, title: true },
   });
 
-  // 轻量检测 Shopify Spring '26 Agentic Storefronts UCP Manifest (/.well-known/ucp)
+  // 轻量检测并解析 Shopify Spring '26 Agentic Storefronts UCP Manifest (/.well-known/ucp)
   let ucpReady = false;
   try {
     const ucpRes = await fetch(`https://${shop}/.well-known/ucp`, {
       method: "GET",
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(1500),
     });
-    ucpReady = ucpRes.ok;
+    if (ucpRes.ok) {
+      const parsedUcp = (await ucpRes.json()) as Record<string, unknown>;
+      ucpReady = Boolean(parsedUcp && typeof parsedUcp === "object" && Object.keys(parsedUcp).length > 0);
+    }
   } catch {
     ucpReady = false;
   }

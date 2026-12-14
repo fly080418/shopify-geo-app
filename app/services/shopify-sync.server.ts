@@ -32,7 +32,7 @@ const FETCH_PRODUCTS_QUERY = `#graphql
           variantsCount {
             count
           }
-          variants(first: 10) {
+          variants(first: 100) {
             edges {
               node {
                 sku
@@ -187,7 +187,7 @@ export async function fetchShopifyProductById(
           variantsCount {
             count
           }
-          variants(first: 10) {
+          variants(first: 100) {
             edges {
               node {
                 sku

@@ -51,6 +51,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.aiTrafficEvent
       .create({ data: { shop, source: botSource, path: "/apps/geo" } })
       .catch(() => {});
+    // 1% 抽样自动清理 90 天前的旧流量日志，防止表无限膨胀
+    if (Math.random() < 0.01) {
+      const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+      prisma.aiTrafficEvent
+        .deleteMany({ where: { createdAt: { lt: cutoff } } })
+        .catch(() => {});
+    }
   }
 
   const isFull = url.searchParams.get("full") === "1";
@@ -72,11 +79,22 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     take: 100,
   });
 
+  let savedCollections: Array<{ title: string; handle: string }> = [];
+  try {
+    savedCollections = JSON.parse(settings?.collectionsJson || "[]") as Array<{
+      title: string;
+      handle: string;
+    }>;
+  } catch {
+    savedCollections = [];
+  }
+
   const content = buildLlmsTxt({
     shopDomain: settings?.primaryDomain || shop,
     brandSummary: settings?.brandSummary || "",
     shippingPolicyText: settings?.shippingPolicyText || "",
     returnPolicyText: settings?.returnPolicyText || "",
+    collections: savedCollections,
     products: products.map((p) => {
       let parsedFaqs: Array<{ question: string; answer: string }> = [];
       try {

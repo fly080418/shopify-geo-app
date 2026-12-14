@@ -20,6 +20,7 @@ async function main() {
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "aiQueryCount" INTEGER NOT NULL DEFAULT 0`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "extraImageCredits" INTEGER NOT NULL DEFAULT 0`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "quotaResetAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP`,
+      `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "collectionsJson" TEXT NOT NULL DEFAULT '[]'`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEmail" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEnabled" BOOLEAN NOT NULL DEFAULT false`,
       `ALTER TABLE IF EXISTS ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "imageAltText" TEXT NOT NULL DEFAULT ''`,

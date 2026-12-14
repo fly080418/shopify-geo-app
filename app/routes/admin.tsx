@@ -1,6 +1,6 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
+import { json, redirect } from "@remix-run/node";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
 import prisma from "../db.server";
 import {
@@ -9,15 +9,26 @@ import {
   PLAN_LIMITS,
 } from "../shopify.server";
 
+function expectedCookieToken(secret: string): string {
+  return createHash("sha256").update(`rp-admin:${secret}`).digest("hex");
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+
 function checkAdminAuth(request: Request): boolean {
   const secret = process.env.ADMIN_SECRET;
-  // 安全红线：未配置 ADMIN_SECRET 环境变量时默认拒绝一切访问，并使用恒定时间比对防时序攻击
   if (!secret || secret.trim().length < 8) return false;
-  const url = new URL(request.url);
-  const provided =
-    request.headers.get("x-admin-secret") || url.searchParams.get("key") || "";
-  if (provided.length !== secret.length) return false;
-  return timingSafeEqual(Buffer.from(provided), Buffer.from(secret));
+
+  const headerKey = request.headers.get("x-admin-secret") || "";
+  if (headerKey && safeEqual(headerKey, secret)) return true;
+
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader.match(/(?:^|;\s*)rp_admin_token=([^;]+)/);
+  const token = match ? decodeURIComponent(match[1]) : "";
+  return Boolean(token && safeEqual(token, expectedCookieToken(secret)));
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -76,11 +87,26 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
+  const fd = await request.formData();
+  const intent = String(fd.get("intent") || "");
+
+  if (intent === "login") {
+    const secret = process.env.ADMIN_SECRET || "";
+    const inputKey = String(fd.get("secret") || "");
+    if (secret.trim().length >= 8 && safeEqual(inputKey, secret)) {
+      const token = expectedCookieToken(secret);
+      return redirect("/admin", {
+        headers: {
+          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=86400`,
+        },
+      });
+    }
+    return json({ ok: false, message: "密钥无效或服务端未配置 ADMIN_SECRET" }, { status: 403 });
+  }
+
   if (!checkAdminAuth(request)) {
     return json({ ok: false, message: "Forbidden" }, { status: 403 });
   }
-  const fd = await request.formData();
-  const intent = String(fd.get("intent") || "");
   const shop = String(fd.get("shop") || "");
   if (!shop) return json({ ok: false, message: "Missing shop" }, { status: 400 });
 
@@ -114,11 +140,32 @@ export default function AdminDashboard() {
 
   if (!data.authorized) {
     return (
-      <div style={{ fontFamily: "system-ui, sans-serif", padding: 48, textAlign: "center" }}>
-        <h2>403 Forbidden</h2>
-        <p style={{ color: "#64748b" }}>
-          请在 URL 后附带站长密钥：<code>?key=YOUR_ADMIN_SECRET</code>
+      <div style={{ fontFamily: "system-ui, sans-serif", padding: 48, maxWidth: 380, margin: "60px auto" }}>
+        <h2 style={{ marginBottom: 8 }}>🛡 RankPulse 站长后台登录</h2>
+        <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
+          请输入 Cloud Run 中配置的 <code>ADMIN_SECRET</code>（通过 HttpOnly Cookie 鉴权，不经过 URL）：
         </p>
+        {actionData?.message && (
+          <div style={{ color: "#991b1b", background: "#fef2f2", padding: "8px 10px", borderRadius: 8, fontSize: 12, marginBottom: 12 }}>
+            {actionData.message}
+          </div>
+        )}
+        <Form method="post" action="/admin" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <input type="hidden" name="intent" value="login" />
+          <input
+            type="password"
+            name="secret"
+            placeholder="输入 ADMIN_SECRET"
+            required
+            style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}
+          />
+          <button
+            type="submit"
+            style={{ padding: "10px 14px", borderRadius: 8, border: "none", background: "#0f172a", color: "#fff", fontWeight: 700, cursor: "pointer" }}
+          >
+            登录后台
+          </button>
+        </Form>
       </div>
     );
   }
