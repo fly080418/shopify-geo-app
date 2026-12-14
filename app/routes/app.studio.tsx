@@ -18,9 +18,9 @@ import { boundary } from "@shopify/shopify-app-remix/server";
 import { Banner, Page } from "@shopify/polaris";
 import {
   authenticate,
+  getMonthlyShopSettings,
   IMAGE_GEN_LIMITS,
-  IMAGE_PACK_CREDITS,
-  IMAGE_PACK_PRICE_USD,
+  IMAGE_PACKS,
 } from "../shopify.server";
 import prisma from "../db.server";
 import {
@@ -38,23 +38,21 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const url = new URL(request.url);
-  let settings = await prisma.shopSettings.upsert({
-    where: { shop },
-    update: {},
-    create: { shop },
-  });
+  let settings = await getMonthlyShopSettings(shop);
 
-  // 处理加购图片包支付成功回调
+  // 处理加购图片积分包支付成功回调
   let packPurchasedNotice = "";
   if (url.searchParams.get("pack_purchased") === "1" && url.searchParams.get("charge_id")) {
+    const packKey = url.searchParams.get("pack") === "lite" ? "lite" : "value";
+    const pack = IMAGE_PACKS[packKey];
     settings = await prisma.shopSettings.update({
       where: { shop },
-      data: { extraImageCredits: { increment: IMAGE_PACK_CREDITS } },
+      data: { extraImageCredits: { increment: pack.credits } },
     });
-    packPurchasedNotice = `Added +${IMAGE_PACK_CREDITS} AI Image Studio credits (never expire)!`;
+    packPurchasedNotice = `Added +${pack.credits} AI Image Credits (never expire)!`;
   }
 
-  const baseLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 2;
+  const baseLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 4;
   const imageGenLimit = baseLimit + settings.extraImageCredits;
   const products = await fetchShopifyProducts(admin, 50);
 
@@ -95,17 +93,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const productId = String(formData.get("productId") || "");
 
   if (intent === "buy_image_pack") {
+    const packKey = String(formData.get("pack") || "value") === "lite" ? "lite" : "value";
+    const pack = IMAGE_PACKS[packKey];
     const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
     // Shopify 仅允许 Public App 调用 Billing API；Staging 测试 App 直接模拟加购到账方便验货
     if (isStaging) {
       await prisma.shopSettings.upsert({
         where: { shop },
-        update: { extraImageCredits: { increment: IMAGE_PACK_CREDITS } },
-        create: { shop, extraImageCredits: IMAGE_PACK_CREDITS },
+        update: { extraImageCredits: { increment: pack.credits } },
+        create: { shop, extraImageCredits: pack.credits },
       });
       return json({
         ok: true,
-        message: `[Staging Test] Simulated $19 checkout — added +${IMAGE_PACK_CREDITS} AI Image Studio credits (never expire)!`,
+        message: `[Staging Test] Simulated $${pack.priceUsd} checkout — added +${pack.credits} AI Image Credits (never expire)!`,
       });
     }
 
@@ -123,9 +123,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       `,
       {
         variables: {
-          name: `RankPulse AI Image Pack (+${IMAGE_PACK_CREDITS} 2K Renders)`,
-          price: { amount: IMAGE_PACK_PRICE_USD, currencyCode: "USD" },
-          returnUrl: `${appUrl}/app/studio?pack_purchased=1`,
+          name: `RankPulse AI Image Credits (+${pack.credits} Credits)`,
+          price: { amount: pack.priceUsd, currencyCode: "USD" },
+          returnUrl: `${appUrl}/app/studio?pack_purchased=1&pack=${packKey}`,
           test: process.env.NODE_ENV !== "production" || shop.includes("test"),
         },
       }
@@ -149,20 +149,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ ok: true, confirmationUrl });
   }
 
+  const quality: "1K" | "2K" = String(formData.get("quality") || "2K") === "1K" ? "1K" : "2K";
+  const creditCost = quality === "2K" ? 2 : 1;
+
   if (intent === "batch_studio_optimize") {
-    const settings = await prisma.shopSettings.upsert({
-      where: { shop },
-      update: {},
-      create: { shop },
-    });
+    const settings = await getMonthlyShopSettings(shop);
     const imageGenLimit =
-      (IMAGE_GEN_LIMITS[settings.plan] ?? 2) + settings.extraImageCredits;
+      (IMAGE_GEN_LIMITS[settings.plan] ?? 4) + settings.extraImageCredits;
     const remaining = Math.max(0, imageGenLimit - settings.imageGenCount);
-    if (remaining <= 0) {
+    const maxItems = Math.min(3, Math.floor(remaining / creditCost));
+    if (maxItems <= 0) {
       return json(
         {
           ok: false,
-          error: `You have used all ${imageGenLimit} AI Image Studio credits. Buy a 100-image pack ($19) or upgrade your plan.`,
+          error: `Insufficient AI Image Credits (${remaining} left, need ${creditCost} per ${quality} render). Buy a credit pack or upgrade.`,
         },
         { status: 403 }
       );
@@ -173,7 +173,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, Math.min(3, remaining));
+      .slice(0, maxItems);
     const templateId = String(formData.get("templateId") || "studio_white");
     const customPrompt = String(formData.get("customPrompt") || "");
     const customNote = String(formData.get("customNote") || "");
@@ -198,12 +198,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         productTitle: target.title,
         productType: target.productType,
         templateId,
+        quality,
         customPrompt: customPrompt || undefined,
         customNote,
       });
       await prisma.shopSettings.update({
         where: { shop },
-        data: { imageGenCount: { increment: 1 } },
+        data: { imageGenCount: { increment: creditCost } },
       });
       let synced = false;
       if (autoSync) {
@@ -233,19 +234,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "one_click_optimize") {
-    const settings = await prisma.shopSettings.upsert({
-      where: { shop },
-      update: {},
-      create: { shop },
-    });
+    const settings = await getMonthlyShopSettings(shop);
     const imageGenLimit =
-      (IMAGE_GEN_LIMITS[settings.plan] ?? 2) + settings.extraImageCredits;
-    if (settings.imageGenCount >= imageGenLimit) {
+      (IMAGE_GEN_LIMITS[settings.plan] ?? 4) + settings.extraImageCredits;
+    if (settings.imageGenCount + creditCost > imageGenLimit) {
       return json(
         {
           ok: false,
           productId,
-          error: `You have used all ${imageGenLimit} AI Image Studio credits. Buy a 100-image pack ($19) or upgrade your plan.`,
+          error: `Insufficient AI Image Credits (need ${creditCost} credits for ${quality}). Buy a credit pack ($9 / $19) or upgrade.`,
         },
         { status: 403 }
       );
@@ -268,18 +265,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
       const bestConcept = visualPlan.concepts[0];
 
-      // 2. 自动调用 Seedream 5.5 生成 2K 无水印主图
+      // 2. 自动调用 Seedream 5.5 生成无水印主图
       const result = await generateTemplateProductImage({
         sourceImageUrl: target.imageUrl,
         productTitle: target.title,
         productType: target.productType,
         templateId: bestConcept?.id || "studio_white",
+        quality,
         customPrompt: bestConcept?.prompt,
       });
 
       await prisma.shopSettings.update({
         where: { shop },
-        data: { imageGenCount: { increment: 1 } },
+        data: { imageGenCount: { increment: creditCost } },
       });
 
       // 3. 若勾选自动同步，直接写回 Shopify 商品相册
@@ -369,20 +367,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
-  // 严格校验独立图片生成额度，防止超额调用生图 API
-  const settings = await prisma.shopSettings.upsert({
-    where: { shop },
-    update: {},
-    create: { shop },
-  });
+  // 严格校验独立图片积分额度，防止超额调用生图 API
+  const settings = await getMonthlyShopSettings(shop);
   const imageGenLimit =
-    (IMAGE_GEN_LIMITS[settings.plan] ?? 2) + settings.extraImageCredits;
-  if (settings.imageGenCount >= imageGenLimit) {
+    (IMAGE_GEN_LIMITS[settings.plan] ?? 4) + settings.extraImageCredits;
+  if (settings.imageGenCount + creditCost > imageGenLimit) {
     return json(
       {
         ok: false,
         productId,
-        error: `You have used all ${imageGenLimit} AI Image Studio credits on your ${settings.plan} plan. Upgrade to Starter (30 images) or Pro (100 images) to generate more.`,
+        error: `Insufficient AI Image Credits (need ${creditCost} credits for ${quality}). Buy a credit pack ($9 / $19) or upgrade.`,
       },
       { status: 403 }
     );
@@ -403,12 +397,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       productTitle: target.title,
       productType: target.productType,
       templateId,
+      quality,
       customPrompt: customPrompt || undefined,
       customNote,
     });
     await prisma.shopSettings.update({
       where: { shop },
-      data: { imageGenCount: { increment: 1 } },
+      data: { imageGenCount: { increment: creditCost } },
     });
     return json({
       ok: true,
@@ -474,6 +469,7 @@ export default function AiImageStudioPage() {
   const [selectedGeneratedUrl, setSelectedGeneratedUrl] = useState("");
   const [customNote, setCustomNote] = useState("");
   const [autoSync, setAutoSync] = useState(true);
+  const [quality, setQuality] = useState<"1K" | "2K">("1K");
   const [studioMode, setStudioMode] = useState<"quick" | "custom">("quick");
   const [batchSelectedIds, setBatchSelectedIds] = useState<string[]>(
     data.products.slice(0, 3).map((p) => p.id)
@@ -545,6 +541,7 @@ export default function AiImageStudioPage() {
     fd.append("intent", "batch_studio_optimize");
     fd.append("productIds", batchSelectedIds.join(","));
     fd.append("templateId", selectedTemplateId);
+    fd.append("quality", quality);
     if (selectedCustomPrompt) {
       fd.append("customPrompt", selectedCustomPrompt);
     }
@@ -558,6 +555,7 @@ export default function AiImageStudioPage() {
     const fd = new FormData();
     fd.append("intent", "one_click_optimize");
     fd.append("productId", selectedProduct.id);
+    fd.append("quality", quality);
     fd.append("autoSync", String(autoSync));
     submit(fd, { method: "post" });
   };
@@ -576,6 +574,7 @@ export default function AiImageStudioPage() {
     fd.append("intent", "generate");
     fd.append("productId", selectedProduct.id);
     fd.append("templateId", selectedTemplateId);
+    fd.append("quality", quality);
     if (selectedCustomPrompt) {
       fd.append("customPrompt", selectedCustomPrompt);
     }
@@ -628,11 +627,24 @@ export default function AiImageStudioPage() {
             </span>
             <span style={{ fontSize: 12, color: "#64748b" }}>
               {isZh
-                ? `当前套餐 ${data.plan}（剩余 ${remainingCredits} 张 · Free 2张 / Starter 30张 / Pro 100张）`
-                : `${data.plan} Plan (${remainingCredits} remaining · Free: 2 / Starter: 30 / Pro: 100)`}
+                ? `剩余 ${remainingCredits} 积分（1K 标清 = 1 积分 · 2K 高清 = 2 积分）`
+                : `${remainingCredits} credits left (1K Standard = 1 cr · 2K HD = 2 cr)`}
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="rp-btn-secondary rp-btn-sm"
+              disabled={isBusy}
+              onClick={() => {
+                const fd = new FormData();
+                fd.append("intent", "buy_image_pack");
+                fd.append("pack", "lite");
+                submit(fd, { method: "post" });
+              }}
+            >
+              {isZh ? "+ 40 积分 ($9)" : "+ 40 Credits ($9)"}
+            </button>
             <button
               type="button"
               className="rp-btn-primary rp-btn-sm"
@@ -640,10 +652,11 @@ export default function AiImageStudioPage() {
               onClick={() => {
                 const fd = new FormData();
                 fd.append("intent", "buy_image_pack");
+                fd.append("pack", "value");
                 submit(fd, { method: "post" });
               }}
             >
-              {isZh ? "+ 加购 100 张图片包 ($19)" : "+ Buy 100-Image Pack ($19)"}
+              {isZh ? "+ 120 积分 ($19 超值)" : "+ 120 Credits ($19 Best Value)"}
             </button>
             <Link to="/app/billing" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
               {isZh ? "升级套餐 ↗" : "Upgrade Plan ↗"}
@@ -763,6 +776,26 @@ export default function AiImageStudioPage() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* 清晰度选择（1K 标清 = 1 积分 / 2K 高清 = 2 积分） */}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                className={quality === "1K" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
+                style={{ flex: 1 }}
+                onClick={() => setQuality("1K")}
+              >
+                {isZh ? "标清 1K · 1 积分/张" : "Standard 1K · 1 Credit"}
+              </button>
+              <button
+                type="button"
+                className={quality === "2K" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
+                style={{ flex: 1 }}
+                onClick={() => setQuality("2K")}
+              >
+                {isZh ? "超清 2K · 2 积分/张" : "HD 2K · 2 Credits"}
+              </button>
             </div>
 
             {studioMode === "quick" ? (

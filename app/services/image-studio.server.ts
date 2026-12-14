@@ -212,6 +212,7 @@ export async function generateTemplateProductImage(params: {
   productTitle: string;
   productType?: string;
   templateId: string;
+  quality?: "1K" | "2K";
   customPrompt?: string;
   customNote?: string;
 }): Promise<{ imageUrl: string; size: string; model: string }> {
@@ -239,10 +240,11 @@ export async function generateTemplateProductImage(params: {
     params.productType ? ` (${params.productType})` : ""
   }.${extra}`;
 
+  const targetSize = params.quality === "1K" ? "1024x1024" : "2K";
   const body: Record<string, unknown> = {
     model,
     prompt,
-    size: "2K",
+    size: targetSize,
     response_format: "url",
     output_format: "png",
     stream: false,

@@ -72,11 +72,11 @@ export const login = shopify.login;
 export const registerWebhooks = shopify.registerWebhooks;
 export const sessionStorage = shopify.sessionStorage;
 
-// AI Image Studio 独立硬性图片额度（严格锁死生图 API 成本，保证 94%+ 毛利）
+// AI Image Studio 独立硬性图片积分上限（1K 标清 = 1 积分，2K 高清 = 2 积分）
 export const IMAGE_GEN_LIMITS: Record<string, number> = {
-  FREE: 2,
-  STARTER: 30,
-  PRO: 100,
+  FREE: 4,
+  STARTER: 60,
+  PRO: 200,
 };
 
 // 关键词历史排名追踪可见条数限制（按套餐分层）
@@ -93,8 +93,12 @@ export const AI_QUERY_LIMITS: Record<string, number> = {
   PRO: 300,
 };
 
-// 加购图片包（一次性购买，永不过期）
-export const IMAGE_PACK_CREDITS = 100;
+// 双档加购图片积分包（一次性购买，永不过期）
+export const IMAGE_PACKS = {
+  lite: { credits: 40, priceUsd: 9.0, label: "40 Credits ($9)" },
+  value: { credits: 120, priceUsd: 19.0, label: "120 Credits ($19)" },
+} as const;
+export const IMAGE_PACK_CREDITS = 120;
 export const IMAGE_PACK_PRICE_USD = 19.0;
 
 /**
