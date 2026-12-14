@@ -333,6 +333,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           select: { id: true },
         });
         reportId = saved.id;
+        // 2% 抽样清理 90 天前的旧公开评分卡（命中 createdAt 索引）
+        if (Math.random() < 0.02) {
+          const cutoff90d = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+          prisma.publicReport.deleteMany({ where: { createdAt: { lt: cutoff90d } } }).catch(() => {});
+        }
       } catch (saveErr) {
         console.error("[/check] PublicReport save skipped:", saveErr);
       }

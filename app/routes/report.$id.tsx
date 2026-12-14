@@ -12,15 +12,18 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const posText = report.rank ? `Position #${report.rank}` : "Not Mentioned";
   const title = `${report.storeDomain} AI Visibility Scorecard (${posText}) | RankPulse`;
   const desc = `Live Perplexity observation for "${report.keyword}": ${report.storeDomain} — ${posText}. Check your Shopify store free.`;
+  const ogImage = "https://rankpulse-geo-585472031705.europe-west1.run.app/templates/hero_editorial.png";
   return [
     { title },
     { name: "description", content: desc },
     { property: "og:title", content: title },
     { property: "og:description", content: desc },
     { property: "og:type", content: "website" },
+    { property: "og:image", content: ogImage },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: desc },
+    { name: "twitter:image", content: ogImage },
   ];
 };
 
