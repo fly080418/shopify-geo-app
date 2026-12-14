@@ -267,7 +267,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     }
     await new Promise((r) => setTimeout(r, 800));
-    return json({ ok: false, message: "无效的访问密钥，请检查后重试" }, { status: 403 });
+    return json({ ok: false, message: "Invalid Agency Key. Please check your credentials and try again." }, { status: 403 });
   }
 
   const auth = await resolveAgencyAuth(request);
@@ -281,7 +281,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       where: { id: auth.agency.id },
       data: { name, brandLogoUrl },
     });
-    return json({ ok: true, message: "已保存白标品牌设置" });
+    return json({ ok: true, message: "White-label branding saved." });
   }
 
   return json({ ok: false, message: "Unsupported action" }, { status: 400 });
@@ -294,9 +294,9 @@ export default function AgencyPortal() {
   if (!data.authorized) {
     return (
       <div style={{ fontFamily: "system-ui, sans-serif", padding: 48, maxWidth: 420, margin: "60px auto" }}>
-        <h2 style={{ marginBottom: 8 }}>🏢 RankPulse Agency 多店铺白标面板</h2>
+        <h2 style={{ marginBottom: 8 }}>🏢 RankPulse Agency Portal</h2>
         <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
-          面向 Shopify 代理商的多店 AI 价格纠错聚合后台与白标客户报告导出。请输入您的 Agency Key（或站长 ADMIN_SECRET）登录：
+          Multi-store AI Price Error Guard &amp; white-label client audit reports for Shopify agencies. Enter your Agency Key to sign in:
         </p>
         {actionData?.message && (
           <div style={{ color: "#991b1b", background: "#fef2f2", padding: "8px 10px", borderRadius: 8, fontSize: 12, marginBottom: 12 }}>
@@ -308,7 +308,7 @@ export default function AgencyPortal() {
           <input
             type="password"
             name="apiKey"
-            placeholder="输入 Agency Key 或 ADMIN_SECRET"
+            placeholder="Enter your Agency Key (rpa_...)"
             required
             style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}
           />
@@ -316,7 +316,7 @@ export default function AgencyPortal() {
             type="submit"
             style={{ padding: "10px 14px", borderRadius: 8, border: "none", background: "#0f172a", color: "#fff", fontWeight: 700, cursor: "pointer" }}
           >
-            进入 Agency 面板
+            Sign In to Agency Portal
           </button>
         </Form>
       </div>
@@ -357,14 +357,14 @@ export default function AgencyPortal() {
             href="/agency"
             style={{ padding: "8px 14px", borderRadius: 8, background: "#fff", border: "1px solid #cbd5e1", color: "#0f172a", textDecoration: "none", fontSize: 13, fontWeight: 600 }}
           >
-            ← 返回多店铺总览
+            ← Back to All Stores
           </a>
           <button
             type="button"
             onClick={() => window.print()}
             style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: "linear-gradient(135deg, #4f46e5, #0ea5e9)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer", boxShadow: "0 4px 12px rgba(79,70,229,0.25)" }}
           >
-            🖨 打印 / 另存为白标 PDF 客户报告
+            🖨 Print / Save White-Label PDF Report
           </button>
         </div>
 
@@ -612,14 +612,11 @@ export default function AgencyPortal() {
           <div>
             <h1 style={{ margin: 0, fontSize: 22 }}>🏢 {agency.name} — Multi-Store Price Error Guard</h1>
             <div style={{ fontSize: 13, color: "#64748b", marginTop: 4 }}>
-              管理 {stores.length} 家 Shopify 客户店铺 · 当前共有{" "}
-              <strong style={{ color: totalOpenAlerts > 0 ? "#dc2626" : "#059669" }}>{totalOpenAlerts} 条</strong>{" "}
-              待处理 AI 价格错报告警
+              Managing {stores.length} Shopify client store(s) ·{" "}
+              <strong style={{ color: totalOpenAlerts > 0 ? "#dc2626" : "#059669" }}>{totalOpenAlerts} open</strong>{" "}
+              AI price/currency alert(s)
             </div>
           </div>
-          <a href="/admin" style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
-            站长风控后台 ↗
-          </a>
         </div>
 
         {/* Agency 按店铺数阶梯计费与扩容条 */}
@@ -656,7 +653,7 @@ export default function AgencyPortal() {
               textDecoration: "none",
             }}
           >
-            升级代理商席位 / 开通白标计费 →
+            Request Upgrade / Add Store Seats →
           </a>
         </div>
 
@@ -664,12 +661,12 @@ export default function AgencyPortal() {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ background: "#f1f5f9", textAlign: "left", color: "#475569" }}>
-                <th style={{ padding: "12px 14px" }}>客户店铺</th>
-                <th style={{ padding: "12px 14px" }}>套餐</th>
-                <th style={{ padding: "12px 14px" }}>待处理价格告警</th>
-                <th style={{ padding: "12px 14px" }}>已同步 SKU</th>
-                <th style={{ padding: "12px 14px" }}>平均 GEO 分</th>
-                <th style={{ padding: "12px 14px" }}>白标客户报告</th>
+                <th style={{ padding: "12px 14px" }}>Client Store</th>
+                <th style={{ padding: "12px 14px" }}>Plan</th>
+                <th style={{ padding: "12px 14px" }}>Open Price Alerts</th>
+                <th style={{ padding: "12px 14px" }}>Tracked SKUs</th>
+                <th style={{ padding: "12px 14px" }}>Avg GEO Score</th>
+                <th style={{ padding: "12px 14px" }}>White-Label Report</th>
               </tr>
             </thead>
             <tbody>
@@ -709,7 +706,7 @@ export default function AgencyPortal() {
                         textDecoration: "none",
                       }}
                     >
-                      📄 导出白标报告
+                      📄 Export PDF Report
                     </a>
                   </td>
                 </tr>
