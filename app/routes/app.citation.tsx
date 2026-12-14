@@ -117,6 +117,32 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     ? "perplexity"
     : "chatgpt") as CitationEngine;
 
+  if (intent === "batch_hallucination_audit") {
+    const allProducts = await fetchShopifyProducts(admin, 20);
+    const targets = allProducts.slice(0, 3);
+    if (targets.length === 0) {
+      return json({ error: "No products found in store." }, { status: 404 });
+    }
+    const batchAudits: HallucinationAuditResult[] = [];
+    for (const target of targets) {
+      const res = await auditAiHallucination({
+        shopDomain: shop,
+        engine,
+        product: {
+          title: target.title,
+          price: target.price,
+          currencyCode: target.currencyCode,
+          vendor: target.vendor,
+          productType: target.productType,
+          description: target.description,
+          hasGeoMetafield: target.hasGeoMetafield,
+        },
+      });
+      batchAudits.push(res);
+    }
+    return json({ batchAudits });
+  }
+
   if (intent === "hallucination_audit") {
     const productId = String(formData.get("productId") || "");
     const allProducts = await fetchShopifyProducts(admin, 50);
@@ -366,11 +392,20 @@ export default function CitationLabPage() {
     actionData && "hallucinationAudit" in actionData
       ? actionData.hallucinationAudit
       : null;
+  const batchAudits: HallucinationAuditResult[] | null =
+    actionData && "batchAudits" in actionData ? actionData.batchAudits : null;
 
   const handleRunHallucinationAudit = () => {
     const fd = new FormData();
     fd.append("intent", "hallucination_audit");
     fd.append("productId", auditProductId);
+    fd.append("engine", engine);
+    submit(fd, { method: "post" });
+  };
+
+  const handleRunBatchHallucinationAudit = () => {
+    const fd = new FormData();
+    fd.append("intent", "batch_hallucination_audit");
     fd.append("engine", engine);
     submit(fd, { method: "post" });
   };
@@ -936,9 +971,75 @@ export default function CitationLabPage() {
                 disabled={isSubmitting || !auditProductId}
                 onClick={handleRunHallucinationAudit}
               >
-                {isZh ? "🛡 检测 AI 幻觉风险" : "🛡 Audit AI Accuracy"}
+                {isZh ? "🛡 检测该商品" : "🛡 Audit Selected"}
+              </Button>
+              <Button
+                loading={isSubmitting && activeIntent === "batch_hallucination_audit"}
+                disabled={isSubmitting}
+                onClick={handleRunBatchHallucinationAudit}
+              >
+                {isZh ? "⚡ 批量扫描 Top 3 SKU 告警" : "⚡ Batch Scan Top 3 SKUs"}
               </Button>
             </InlineStack>
+
+            {batchAudits && batchAudits.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>
+                  {isZh
+                    ? `批量扫描完成：共检测 ${batchAudits.length} 个 SKU，发现 ${batchAudits.filter((a) => a.status !== "PASS").length} 个存在 AI 报价/规格幻觉风险`
+                    : `Batch Scan Complete: ${batchAudits.filter((a) => a.status !== "PASS").length} / ${batchAudits.length} SKUs flagged for AI hallucination risk`}
+                </div>
+                {batchAudits.map((item) => (
+                  <div
+                    key={item.productTitle}
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      border:
+                        item.status === "PASS"
+                          ? "1px solid #a7f3d0"
+                          : "1px solid #fecaca",
+                      background: item.status === "PASS" ? "#ecfdf5" : "#fef2f2",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+                        {item.productTitle} ({item.accuracyScore}/100)
+                      </div>
+                      <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
+                        Shopify: <strong>{item.actualPrice}</strong> · AI:{" "}
+                        <strong>{item.aiClaimedPrice}</strong>
+                        {item.discrepancies[0] ? ` — ${item.discrepancies[0]}` : ""}
+                      </div>
+                    </div>
+                    <Button
+                      size="slim"
+                      variant={item.status === "PASS" ? "secondary" : "primary"}
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        const fd = new FormData();
+                        fd.append("intent", "apply_fix");
+                        fd.append("query", item.productTitle);
+                        fd.append("engine", engine);
+                        fd.append("productTitle", item.productTitle);
+                        fd.append(
+                          "missingSignals",
+                          `Fix AI hallucinations: ${item.discrepancies.join("; ")}. Verified price is ${item.actualPrice}.`
+                        );
+                        submit(fd, { method: "post" });
+                      }}
+                    >
+                      {isZh ? "✦ 一键纠偏" : "✦ 1-Click Fix"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {hallucinationAudit && (
               <div
