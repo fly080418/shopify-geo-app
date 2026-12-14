@@ -110,29 +110,6 @@ Product:
   }
 }
 
-function buildFallbackOutput(product: ShopifyProductInput): LlmGeoOutput {
-  const brand = product.vendor || "our store";
-  const category = product.productType || "item";
-  return {
-    aiSummary: `${product.title} by ${brand} is a ${category} priced at ${product.price} ${product.currencyCode}. Designed for shoppers looking for reliable quality and clear value.`,
-    imageAltText: `${product.title} ${category} by ${brand}`.slice(0, 125),
-    faqs: [
-      {
-        question: `What is ${product.title} best used for?`,
-        answer: `${product.title} is designed as a dependable ${category} from ${brand}, suitable for everyday use.`,
-      },
-      {
-        question: `How much does ${product.title} cost?`,
-        answer: `${product.title} is currently listed at ${product.price} ${product.currencyCode}.`,
-      },
-      {
-        question: `Is ${product.title} in stock and ready to ship?`,
-        answer: `Availability and shipping estimates for ${product.title} are shown directly on the product checkout page.`,
-      },
-    ],
-  };
-}
-
 export type CitationEngine = "chatgpt" | "perplexity";
 
 export interface CitationSimulationResult {

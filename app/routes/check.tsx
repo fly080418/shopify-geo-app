@@ -19,20 +19,19 @@ const ipWaitlistHits = new Map<string, number[]>();
 const MAX_TRACKED_IPS = 5000;
 
 function getTrustedClientIp(request: Request): string {
-  // Cloud Run 在 x-forwarded-for 末尾附加真实客户端 IP；取最右端而非最左端，防止客户端伪造头绕过
+  const cfIp = request.headers.get("cf-connecting-ip");
+  if (cfIp) return cfIp.trim();
+  // GCP / Cloud Run Load Balancer 会在 X-Forwarded-For 末尾追加转发规则 IP，倒数第二段为真实客户端 IP
   const xff = request.headers.get("x-forwarded-for");
   if (xff) {
     const parts = xff
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
+    if (parts.length >= 2) return parts[parts.length - 2];
+    if (parts.length === 1) return parts[0];
   }
-  return (
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
+  return request.headers.get("x-real-ip") || "unknown";
 }
 
 function checkMemoryRateLimit(
@@ -145,12 +144,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    // 利用 @@unique([email, storeDomain]) 原子 upsert，彻底消除并发重复写入竞态
-    await prisma.waitlistLead.upsert({
-      where: { email_storeDomain: { email, storeDomain } },
-      update: { keyword, lastRank },
-      create: { email, storeDomain, keyword, lastRank },
-    });
+    // 利用 @@unique([email, storeDomain]) 原子 upsert，如旧库约束尚未就绪则降级 updateMany/create
+    try {
+      await prisma.waitlistLead.upsert({
+        where: { email_storeDomain: { email, storeDomain } },
+        update: { keyword, lastRank },
+        create: { email, storeDomain, keyword, lastRank },
+      });
+    } catch {
+      const updated = await prisma.waitlistLead.updateMany({
+        where: { email, storeDomain },
+        data: { keyword, lastRank },
+      });
+      if (updated.count === 0) {
+        await prisma.waitlistLead.create({
+          data: { email, storeDomain, keyword, lastRank },
+        });
+      }
+    }
 
     return json({
       ok: true,
@@ -199,19 +210,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    // 持久化限流与全局日预算（Postgres 共享，多实例不摊薄、重启不归零）
+    // 持久化 IP 限流 + 原子全局日预算（Postgres 共享，防并发击穿与多实例摊薄）
     const today = new Date().toISOString().slice(0, 10);
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
-    const maxDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT || 100);
+    const parsedDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT);
+    const maxDaily =
+      Number.isFinite(parsedDaily) && parsedDaily > 0 ? Math.floor(parsedDaily) : 100;
 
-    const [ipRecentCount, dailyCount] = await Promise.all([
-      prisma.publicCheckLog.count({
-        where: { ip, createdAt: { gte: oneHourAgo } },
-      }),
-      prisma.publicCheckLog.count({
-        where: { day: today },
-      }),
-    ]);
+    const ipRecentCount = await prisma.publicCheckLog.count({
+      where: { ip, createdAt: { gte: oneHourAgo } },
+    });
 
     if (ipRecentCount >= 5) {
       return json(
@@ -224,7 +232,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    if (dailyCount >= maxDaily) {
+    // 原子预扣全局日预算：确保并发请求无法击穿 maxDaily 上限
+    await prisma.publicCheckDay.upsert({
+      where: { day: today },
+      update: {},
+      create: { day: today, count: 0 },
+    });
+    const budgetClaimed = await prisma.publicCheckDay.updateMany({
+      where: { day: today, count: { lt: maxDaily } },
+      data: { count: { increment: 1 } },
+    });
+
+    if (budgetClaimed.count === 0) {
       return json(
         {
           ok: false,
@@ -273,8 +292,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         },
       });
     } catch (err) {
-      // 上游失败时退还本次限流与日预算计数
-      await prisma.publicCheckLog.delete({ where: { id: logEntry.id } }).catch(() => {});
+      // 上游失败时退还本次 IP 计数与全局日预算
+      await Promise.all([
+        prisma.publicCheckLog.delete({ where: { id: logEntry.id } }).catch(() => {}),
+        prisma.publicCheckDay
+          .updateMany({
+            where: { day: today, count: { gt: 0 } },
+            data: { count: { decrement: 1 } },
+          })
+          .catch(() => {}),
+      ]);
       console.error("[/check] live AI check failed:", err);
       return json(
         {

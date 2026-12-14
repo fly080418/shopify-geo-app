@@ -10,14 +10,14 @@ export default function PrivacyPolicyPage() {
         color: "#1a1a1a",
       }}
     >
-      <h1>Privacy Policy — AI Search Optimizer (GEO)</h1>
+      <h1>Privacy Policy — RankPulse: AI SEO &amp; GEO</h1>
       <p>
         <strong>Effective Date:</strong> December 2026
       </p>
       <p>
-        AI Search Optimizer (GEO) (&quot;the App&quot;) provides Generative Engine
+        RankPulse: AI SEO &amp; GEO (&quot;the App&quot;, operated by RankPulse Labs) provides Generative Engine
         Optimization tools for Shopify merchants. This Privacy Policy describes how
-        information is collected, used, and protected when you install or use the App.
+        information is collected, used, and protected when you install or use the App or our public web tools.
       </p>
 
       <h2>1. Information We Collect</h2>
@@ -46,13 +46,13 @@ export default function PrivacyPolicyPage() {
 
       <h2>2. How We Use Information &amp; Third-Party Processors</h2>
       <p>
-        Public product catalog text and /check queries are processed solely to generate
-        AI-readable summaries, FAQs, JSON-LD structured data, llms.txt files, and live
-        AI visibility observations. To deliver live search observations and AI content
-        generation, submitted store domains, queries, and public catalog fields may be
-        transmitted to third-party AI processors including <strong>OpenRouter</strong>,{" "}
-        <strong>Perplexity AI</strong>, and <strong>OpenAI</strong>. We never sell or
-        share merchant or visitor data with third-party advertisers.
+        Public product catalog text, product images (when using AI Image Studio), and /check queries are processed
+        solely to generate AI-readable summaries, FAQs, JSON-LD structured data, llms.txt files, product visuals, and
+        live AI visibility observations. To deliver these features, submitted store domains, queries, public catalog
+        fields, and product images may be transmitted internationally to third-party AI processors including{" "}
+        <strong>DeepSeek</strong>, <strong>OpenRouter</strong>, <strong>Perplexity AI</strong>,{" "}
+        <strong>OpenAI</strong>, and <strong>Volcano Engine Ark (Seedream)</strong>. We never sell or share merchant or
+        visitor data with third-party advertisers.
       </p>
 
       <h2>3. Data Retention, Unsubscribe &amp; Deletion</h2>
