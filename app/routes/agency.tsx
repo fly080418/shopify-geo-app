@@ -81,22 +81,30 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   });
 
   const shopNames = allShops.map((s) => s.shop);
-  const [geoStats, openAlertCounts, recentAlerts] = await Promise.all([
+  const validReportShop = reportShop && shopNames.includes(reportShop) ? reportShop : "";
+  const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const [geoStats, optimizedStats, openAlertCounts, recentAlerts, reportRanks, reportTraffic] = await Promise.all([
     prisma.productGeoRecord.groupBy({
       by: ["shop"],
       where: { shop: { in: shopNames } },
       _count: { _all: true },
       _avg: { geoScore: true },
     }),
+    prisma.productGeoRecord.groupBy({
+      by: ["shop"],
+      where: { shop: { in: shopNames }, isOptimized: true },
+      _count: { _all: true },
+    }),
     prisma.hallucinationAlert.groupBy({
       by: ["shop"],
       where: { shop: { in: shopNames }, fixed: false },
       _count: { _all: true },
     }),
-    reportShop && shopNames.includes(reportShop)
+    validReportShop
       ? prisma.hallucinationAlert
           .findMany({
-            where: { shop: reportShop },
+            where: { shop: validReportShop },
             orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
             take: 25,
             select: {
@@ -107,6 +115,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
               aiClaimedValue: true,
               verifiedValue: true,
               rawAnswer: true,
+              citationsJson: true,
               fixed: true,
               createdAt: true,
             },
@@ -114,7 +123,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           .catch(() =>
             prisma.hallucinationAlert
               .findMany({
-                where: { shop: reportShop },
+                where: { shop: validReportShop },
                 orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
                 take: 25,
                 select: {
@@ -128,12 +137,38 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
                   createdAt: true,
                 },
               })
-              .then((rows) => rows.map((r) => ({ ...r, rawAnswer: "" })))
+              .then((rows) => rows.map((r) => ({ ...r, rawAnswer: "", citationsJson: "[]" })))
           )
+      : Promise.resolve([]),
+    validReportShop
+      ? prisma.rankHistory
+          .findMany({
+            where: { shop: validReportShop },
+            orderBy: { createdAt: "desc" },
+            take: 8,
+            select: {
+              id: true,
+              keyword: true,
+              engine: true,
+              rank: true,
+              topCompetitor: true,
+              createdAt: true,
+            },
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
+    validReportShop
+      ? prisma.aiTrafficEvent
+          .findMany({
+            where: { shop: validReportShop, createdAt: { gte: since30d } },
+            select: { source: true },
+          })
+          .catch(() => [])
       : Promise.resolve([]),
   ]);
 
   const geoMap = new Map(geoStats.map((g) => [g.shop, g]));
+  const optMap = new Map(optimizedStats.map((o) => [o.shop, o._count._all]));
   const alertMap = new Map(openAlertCounts.map((a) => [a.shop, a._count._all]));
 
   const stores = allShops.map((s) => {
@@ -143,22 +178,53 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       primaryDomain: s.primaryDomain || s.shop,
       plan: s.plan,
       totalProducts: g?._count._all ?? 0,
+      optimizedProducts: optMap.get(s.shop) ?? 0,
       avgScore: Math.round(g?._avg.geoScore ?? 0),
       openAlerts: alertMap.get(s.shop) ?? 0,
       aiQueryCount: s.aiQueryCount,
     };
   });
 
+  const humanTraffic = reportTraffic.filter((t) => !t.source.startsWith("bot_"));
+
   return json({
     authorized: true as const,
     isSuperAdmin: auth.isSuperAdmin,
     agency: auth.agency,
     stores,
-    reportShop: reportShop && shopNames.includes(reportShop) ? reportShop : "",
-    reportAlerts: recentAlerts.map((a) => ({
-      ...a,
-      createdAt: a.createdAt.toISOString(),
+    reportShop: validReportShop,
+    reportAlerts: recentAlerts.map((a) => {
+      let citations: string[] = [];
+      try {
+        const parsed = JSON.parse(a.citationsJson || "[]");
+        if (Array.isArray(parsed)) citations = parsed.filter((u): u is string => typeof u === "string").slice(0, 4);
+      } catch {
+        citations = [];
+      }
+      return {
+        id: a.id,
+        productTitle: a.productTitle,
+        engine: a.engine,
+        errorType: a.errorType,
+        aiClaimedValue: a.aiClaimedValue,
+        verifiedValue: a.verifiedValue,
+        rawAnswer: a.rawAnswer,
+        citations,
+        fixed: a.fixed,
+        createdAt: a.createdAt.toISOString(),
+      };
+    }),
+    reportRanks: reportRanks.map((r) => ({
+      ...r,
+      createdAt: r.createdAt.toISOString(),
     })),
+    reportTrafficSummary: {
+      total: humanTraffic.length,
+      chatgpt: humanTraffic.filter((t) => t.source === "chatgpt").length,
+      perplexity: humanTraffic.filter((t) => t.source === "perplexity").length,
+      claude: humanTraffic.filter((t) => t.source === "claude").length,
+      gemini: humanTraffic.filter((t) => t.source === "gemini").length,
+    },
     generatedAt: new Date().toISOString(),
   });
 };
@@ -257,96 +323,281 @@ export default function AgencyPortal() {
     );
   }
 
-  const { agency, stores, reportShop, reportAlerts, generatedAt } = data;
+  const { agency, stores, reportShop, reportAlerts, reportRanks, reportTrafficSummary, generatedAt } = data;
 
-  // 白标可打印客户报告视图
+  // 专业级白标可打印 PDF 客户审计报告视图
   if (reportShop) {
     const storeInfo = stores.find((s) => s.shop === reportShop);
+    const openCount = storeInfo?.openAlerts ?? 0;
+    const closedCount = reportAlerts.filter((a) => a.fixed).length;
+    const totalSkus = storeInfo?.totalProducts ?? 0;
+    const optSkus = storeInfo?.optimizedProducts ?? 0;
+    const coveragePct = totalSkus > 0 ? Math.round((optSkus / totalSkus) * 100) : 0;
+    const riskLevel =
+      openCount >= 3 ? "HIGH RISK" : openCount > 0 ? "ATTENTION NEEDED" : "HEALTHY";
+    const riskColor =
+      openCount >= 3 ? "#dc2626" : openCount > 0 ? "#d97706" : "#059669";
+    const riskBg =
+      openCount >= 3 ? "#fef2f2" : openCount > 0 ? "#fffbeb" : "#ecfdf5";
+
     return (
-      <div style={{ fontFamily: "system-ui, sans-serif", maxWidth: 860, margin: "0 auto", padding: "32px 24px", color: "#0f172a" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #0f172a", paddingBottom: 16, marginBottom: 24 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            {agency.brandLogoUrl && (
-              <img src={agency.brandLogoUrl} alt={agency.name} style={{ height: 36, objectFit: "contain" }} />
-            )}
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 900 }}>{agency.name}</div>
-              <div style={{ fontSize: 12, color: "#64748b" }}>AI Price Accuracy &amp; Search Visibility Audit Report</div>
-            </div>
-          </div>
-          <div style={{ textAlign: "right", fontSize: 12, color: "#475569" }}>
-            <div><strong>Client Store:</strong> {storeInfo?.primaryDomain || reportShop}</div>
-            <div>Generated: {generatedAt.slice(0, 10)}</div>
-          </div>
-        </div>
+      <div style={{ fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", background: "#f1f5f9", minHeight: "100vh", padding: "24px 16px", color: "#0f172a" }}>
+        <style>{`
+          @media print {
+            body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            .no-print { display: none !important; }
+            .report-sheet { box-shadow: none !important; margin: 0 !important; padding: 16px !important; max-width: 100% !important; }
+            .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+          }
+        `}</style>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 24 }}>
-          <div style={{ padding: 14, borderRadius: 10, border: "1px solid #e2e8f0", background: "#f8fafc" }}>
-            <div style={{ fontSize: 12, color: "#64748b" }}>Open AI Price/Currency Alerts</div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: (storeInfo?.openAlerts ?? 0) > 0 ? "#dc2626" : "#059669" }}>
-              {storeInfo?.openAlerts ?? 0}
-            </div>
-          </div>
-          <div style={{ padding: 14, borderRadius: 10, border: "1px solid #e2e8f0", background: "#f8fafc" }}>
-            <div style={{ fontSize: 12, color: "#64748b" }}>Tracked SKUs</div>
-            <div style={{ fontSize: 26, fontWeight: 900 }}>{storeInfo?.totalProducts ?? 0}</div>
-          </div>
-          <div style={{ padding: 14, borderRadius: 10, border: "1px solid #e2e8f0", background: "#f8fafc" }}>
-            <div style={{ fontSize: 12, color: "#64748b" }}>Avg GEO Readiness</div>
-            <div style={{ fontSize: 26, fontWeight: 900 }}>{storeInfo?.avgScore ?? 0}/100</div>
-          </div>
-        </div>
-
-        <h3 style={{ marginBottom: 10 }}>Detected AI Price &amp; Currency Discrepancies</h3>
-        {reportAlerts.length === 0 ? (
-          <p style={{ color: "#64748b", fontSize: 13 }}>No price or currency discrepancies recorded for this store.</p>
-        ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 24 }}>
-            <thead>
-              <tr style={{ background: "#f1f5f9", textAlign: "left" }}>
-                <th style={{ padding: "8px 10px" }}>Product</th>
-                <th style={{ padding: "8px 10px" }}>Engine</th>
-                <th style={{ padding: "8px 10px" }}>Shopify Price</th>
-                <th style={{ padding: "8px 10px" }}>AI Claimed</th>
-                <th style={{ padding: "8px 10px" }}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reportAlerts.map((a) => (
-                <tr key={a.id} style={{ borderTop: "1px solid #e2e8f0" }}>
-                  <td style={{ padding: "8px 10px", fontWeight: 600 }}>
-                    <div>{a.productTitle}</div>
-                    {a.rawAnswer && (
-                      <div style={{ fontSize: 11, fontWeight: 400, color: "#475569", marginTop: 4, background: "#f8fafc", padding: "6px 8px", borderRadius: 6, border: "1px solid #e2e8f0" }}>
-                        <strong>AI Evidence:</strong> {a.rawAnswer.slice(0, 260)}
-                        {a.rawAnswer.length > 260 ? "…" : ""}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ padding: "8px 10px" }}>{a.engine}</td>
-                  <td style={{ padding: "8px 10px" }}>{a.verifiedValue}</td>
-                  <td style={{ padding: "8px 10px", color: a.fixed ? "#475569" : "#b91c1c", fontWeight: 600 }}>{a.aiClaimedValue}</td>
-                  <td style={{ padding: "8px 10px" }}>{a.fixed ? "✓ Verified Closed" : "⚠ Open"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        <div style={{ display: "flex", gap: 12 }}>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            style={{ padding: "10px 18px", borderRadius: 8, border: "none", background: "#0f172a", color: "#fff", fontWeight: 700, cursor: "pointer" }}
-          >
-            🖨 打印 / 另存为 PDF 客户报告
-          </button>
+        {/* 顶部悬浮操作条（打印时自动隐藏） */}
+        <div className="no-print" style={{ maxWidth: 920, margin: "0 auto 16px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
           <a
             href="/agency"
-            style={{ padding: "10px 18px", borderRadius: 8, border: "1px solid #cbd5e1", color: "#0f172a", textDecoration: "none", fontWeight: 600 }}
+            style={{ padding: "8px 14px", borderRadius: 8, background: "#fff", border: "1px solid #cbd5e1", color: "#0f172a", textDecoration: "none", fontSize: 13, fontWeight: 600 }}
           >
             ← 返回多店铺总览
           </a>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            style={{ padding: "9px 18px", borderRadius: 8, border: "none", background: "linear-gradient(135deg, #4f46e5, #0ea5e9)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer", boxShadow: "0 4px 12px rgba(79,70,229,0.25)" }}
+          >
+            🖨 打印 / 另存为白标 PDF 客户报告
+          </button>
+        </div>
+
+        <div
+          className="report-sheet"
+          style={{
+            maxWidth: 920,
+            margin: "0 auto",
+            background: "#fff",
+            borderRadius: 16,
+            boxShadow: "0 12px 40px rgba(15, 23, 42, 0.08)",
+            overflow: "hidden",
+          }}
+        >
+          {/* 1. 深色商务页眉 */}
+          <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)", color: "#f8fafc", padding: "32px 36px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              {agency.brandLogoUrl ? (
+                <img src={agency.brandLogoUrl} alt={agency.name} style={{ height: 42, maxWidth: 160, objectFit: "contain", background: "#fff", padding: 4, borderRadius: 8 }} />
+              ) : (
+                <div style={{ width: 42, height: 42, borderRadius: 10, background: "linear-gradient(135deg, #6366f1, #38bdf8)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 20 }}>
+                  {agency.name.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <div>
+                <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: "-0.02em" }}>{agency.name}</div>
+                <div style={{ fontSize: 13, color: "#94a3b8", marginTop: 2 }}>
+                  AI Price Accuracy &amp; Generative Search Audit Report
+                </div>
+              </div>
+            </div>
+            <div style={{ textAlign: "right", fontSize: 12, color: "#cbd5e1", lineHeight: 1.7 }}>
+              <div><strong>Client Store:</strong> {storeInfo?.primaryDomain || reportShop}</div>
+              <div><strong>Report Date:</strong> {generatedAt.slice(0, 10)} (UTC)</div>
+              <div>
+                <span style={{ display: "inline-block", marginTop: 4, padding: "2px 10px", borderRadius: 999, fontWeight: 800, fontSize: 11, background: riskBg, color: riskColor }}>
+                  STATUS: {riskLevel}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ padding: "28px 36px 36px", display: "flex", flexDirection: "column", gap: 28 }}>
+            {/* 2. Executive Summary */}
+            <div className="avoid-break" style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: "16px 20px" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#4f46e5", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+                Executive Summary
+              </div>
+              <p style={{ margin: 0, fontSize: 14, color: "#334155", lineHeight: 1.65 }}>
+                This live audit evaluates how AI shopping engines (Perplexity &amp; ChatGPT) currently quote prices,
+                currencies, and recommendations for <strong>{storeInfo?.primaryDomain || reportShop}</strong>.{" "}
+                {openCount > 0 ? (
+                  <>
+                    We identified <strong style={{ color: "#dc2626" }}>{openCount} active price/currency discrepancy alert(s)</strong>{" "}
+                    that require immediate structured JSON-LD remediation to prevent lost high-intent orders.
+                  </>
+                ) : (
+                  <>
+                    There are currently <strong style={{ color: "#059669" }}>0 open price discrepancies</strong> across
+                    monitored SKUs, with <strong>{closedCount} historical alert(s)</strong> verified closed.
+                  </>
+                )}
+              </p>
+            </div>
+
+            {/* 3. 四维核心指标卡 */}
+            <div className="avoid-break" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
+              <div style={{ padding: 16, borderRadius: 12, border: "1px solid #e2e8f0", background: openCount > 0 ? "#fef2f2" : "#ecfdf5" }}>
+                <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>Open Price/Currency Alerts</div>
+                <div style={{ fontSize: 28, fontWeight: 900, color: openCount > 0 ? "#dc2626" : "#059669", marginTop: 4 }}>{openCount}</div>
+                <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{closedCount} verified closed</div>
+              </div>
+              <div style={{ padding: 16, borderRadius: 12, border: "1px solid #e2e8f0", background: "#fff" }}>
+                <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>GEO Schema Coverage</div>
+                <div style={{ fontSize: 28, fontWeight: 900, color: "#0f172a", marginTop: 4 }}>{coveragePct}%</div>
+                <div style={{ height: 6, background: "#e2e8f0", borderRadius: 999, marginTop: 6, overflow: "hidden" }}>
+                  <div style={{ width: `${coveragePct}%`, height: "100%", background: "#4f46e5" }} />
+                </div>
+                <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{optSkus} / {totalSkus} SKUs grounded</div>
+              </div>
+              <div style={{ padding: 16, borderRadius: 12, border: "1px solid #e2e8f0", background: "#fff" }}>
+                <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>Avg GEO Readiness</div>
+                <div style={{ fontSize: 28, fontWeight: 900, color: "#0f172a", marginTop: 4 }}>{storeInfo?.avgScore ?? 0}<span style={{ fontSize: 14, color: "#94a3b8" }}>/100</span></div>
+                <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>App-owned $app:geo schema</div>
+              </div>
+              <div style={{ padding: 16, borderRadius: 12, border: "1px solid #e2e8f0", background: "#fff" }}>
+                <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>AI-Referred Events (30d)</div>
+                <div style={{ fontSize: 28, fontWeight: 900, color: "#0284c7", marginTop: 4 }}>{reportTrafficSummary.total}</div>
+                <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>
+                  GPT {reportTrafficSummary.chatgpt} · PPLX {reportTrafficSummary.perplexity} · Claude {reportTrafficSummary.claude}
+                </div>
+              </div>
+            </div>
+
+            {/* 4. 价格与事实错报证据详情 */}
+            <div>
+              <h3 style={{ margin: "0 0 12px", fontSize: 16, borderBottom: "1px solid #e2e8f0", paddingBottom: 8 }}>
+                1. Live AI Price &amp; Currency Discrepancy Evidence
+              </h3>
+              {reportAlerts.length === 0 ? (
+                <div style={{ padding: 16, borderRadius: 10, background: "#f8fafc", color: "#64748b", fontSize: 13 }}>
+                  No price or currency discrepancies recorded for this store yet.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  {reportAlerts.map((a) => (
+                    <div
+                      key={a.id}
+                      className="avoid-break"
+                      style={{
+                        border: a.fixed ? "1px solid #e2e8f0" : "1px solid #fecaca",
+                        background: a.fixed ? "#f8fafc" : "#fff",
+                        borderRadius: 10,
+                        padding: "14px 16px",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>
+                          {a.productTitle}{" "}
+                          <span style={{ fontSize: 11, fontWeight: 600, color: "#64748b", background: "#f1f5f9", padding: "2px 6px", borderRadius: 4 }}>
+                            {a.engine} · {a.errorType} · {a.createdAt.slice(0, 10)}
+                          </span>
+                        </div>
+                        <span
+                          style={{
+                            padding: "2px 9px",
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            background: a.fixed ? "#d1fae5" : "#fee2e2",
+                            color: a.fixed ? "#065f46" : "#991b1b",
+                          }}
+                        >
+                          {a.fixed ? "✓ Verified Closed" : "⚠ Open Discrepancy"}
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13, marginBottom: a.rawAnswer ? 10 : 0 }}>
+                        <span>Shopify Verified: <strong style={{ color: "#059669" }}>{a.verifiedValue}</strong></span>
+                        <span>Live AI Quoted: <strong style={{ color: a.fixed ? "#475569" : "#dc2626" }}>{a.aiClaimedValue}</strong></span>
+                      </div>
+                      {a.rawAnswer && (
+                        <div style={{ fontSize: 12, color: "#334155", background: "#f8fafc", borderLeft: "3px solid #6366f1", padding: "8px 12px", borderRadius: "0 6px 6px 0", lineHeight: 1.55 }}>
+                          <strong>Verifiable Raw AI Answer:</strong> {a.rawAnswer.slice(0, 420)}
+                          {a.rawAnswer.length > 420 ? "…" : ""}
+                        </div>
+                      )}
+                      {a.citations.length > 0 && (
+                        <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {a.citations.map((u, i) => {
+                            let host = `Source #${i + 1}`;
+                            try {
+                              host = new URL(u).hostname.replace(/^www\./, "");
+                            } catch {
+                              // ignore
+                            }
+                            return (
+                              <a key={i} href={u} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: "#0369a1", background: "#e0f2fe", padding: "2px 8px", borderRadius: 6, textDecoration: "none" }}>
+                                {host} ↗
+                              </a>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 5. 最新 AI 关键词可见度观测 */}
+            {reportRanks.length > 0 && (
+              <div className="avoid-break">
+                <h3 style={{ margin: "0 0 12px", fontSize: 16, borderBottom: "1px solid #e2e8f0", paddingBottom: 8 }}>
+                  2. Recent Live AI Search Visibility Observations
+                </h3>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ background: "#f1f5f9", textAlign: "left", color: "#475569" }}>
+                      <th style={{ padding: "8px 10px" }}>Buyer Query</th>
+                      <th style={{ padding: "8px 10px" }}>Engine</th>
+                      <th style={{ padding: "8px 10px" }}>Observed Position</th>
+                      <th style={{ padding: "8px 10px" }}>Top Recommended Brand</th>
+                      <th style={{ padding: "8px 10px" }}>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reportRanks.map((r) => (
+                      <tr key={r.id} style={{ borderTop: "1px solid #e2e8f0" }}>
+                        <td style={{ padding: "8px 10px", fontWeight: 600 }}>{r.keyword}</td>
+                        <td style={{ padding: "8px 10px" }}>{r.engine}</td>
+                        <td style={{ padding: "8px 10px", fontWeight: 700, color: r.rank ? "#059669" : "#dc2626" }}>
+                          {r.rank ? `#${r.rank}` : "Not Mentioned"}
+                        </td>
+                        <td style={{ padding: "8px 10px", color: "#475569" }}>{r.topCompetitor || "—"}</td>
+                        <td style={{ padding: "8px 10px", color: "#64748b", fontSize: 12 }}>{r.createdAt.slice(0, 10)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* 6. 代理商行动计划 */}
+            <div className="avoid-break" style={{ background: "#eef2ff", border: "1px solid #c7d2fe", borderRadius: 12, padding: "16px 20px" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#312e81", marginBottom: 8 }}>
+                Recommended Next-Step Action Plan
+              </div>
+              <ol style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155", lineHeight: 1.75 }}>
+                {openCount > 0 && (
+                  <li>
+                    <strong>Remediate {openCount} Open Price Alert(s):</strong> Apply 1-click grounded JSON-LD Offer updates
+                    and re-run blind live audits once search crawlers refresh.
+                  </li>
+                )}
+                {coveragePct < 100 && (
+                  <li>
+                    <strong>Expand Structured Coverage ({coveragePct}% → 100%):</strong> Publish verified Product + Offer +
+                    FAQPage JSON-LD across the remaining {Math.max(0, totalSkus - optSkus)} SKU(s).
+                  </li>
+                )}
+                <li>
+                  <strong>Maintain Continuous Price Guard:</strong> Monitor high-ticket SKUs weekly on Perplexity &amp;
+                  ChatGPT to catch outdated cached pricing before peak campaign traffic.
+                </li>
+              </ol>
+            </div>
+
+            {/* Footer */}
+            <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: 14, display: "flex", justifyContent: "space-between", fontSize: 11, color: "#94a3b8" }}>
+              <span>Prepared by {agency.name}</span>
+              <span>Confidential Client Audit · {generatedAt.slice(0, 10)}</span>
+            </div>
+          </div>
         </div>
       </div>
     );
