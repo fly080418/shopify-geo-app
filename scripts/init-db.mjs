@@ -85,15 +85,12 @@ async function main() {
     ];
 
     for (const sql of ddlStatements) {
-      try {
-        await prisma.$executeRawUnsafe(sql);
-      } catch (e) {
-        console.warn("DDL step skipped:", e instanceof Error ? e.message : e);
-      }
+      await prisma.$executeRawUnsafe(sql);
     }
     console.log(`Ensured all columns and tables in schema ${s}.`);
   } catch (err) {
-    console.error("init-db error:", err);
+    console.error("init-db fatal error:", err);
+    process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
   }

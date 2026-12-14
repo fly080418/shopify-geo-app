@@ -11,63 +11,6 @@ import {
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  USD: "$",
-  CAD: "$",
-  AUD: "$",
-  EUR: "€",
-  GBP: "£",
-  JPY: "¥",
-  CNY: "¥",
-};
-
-/**
- * 单遍扫描：仅在明确货币上下文中按数值相等替换价格对（low/high 一次完成，避免 newLow===oldHigh 二次覆盖），
- * 同时兼容 "10" / "10.0" / "10.00" / "1,000.00" 及币种符号/代码同步变更。
- */
-function replaceCurrencyPricesInText(
-  text: string,
-  pairs: Array<{ oldAmount: number; newAmount: number }>,
-  oldCurrency: string,
-  newCurrency: string
-): string {
-  if (!text || pairs.length === 0) return text;
-  const escCur = oldCurrency.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const currencyNumRe = new RegExp(
-    `((?:\\$|€|£|¥|(?:USD|EUR|GBP|CAD|AUD|JPY|${escCur})\\s*))(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)(?!\\d)|(?<![\\d.])(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)(\\s*(?:${escCur}))\\b`,
-    "gi"
-  );
-  const newSym = CURRENCY_SYMBOLS[newCurrency.toUpperCase()];
-  return text.replace(
-    currencyNumRe,
-    (match, preSymbol, preNum, postNum, postCur) => {
-      const rawNum = preNum || postNum;
-      if (!rawNum) return match;
-      const val = parseFloat(String(rawNum).replace(/,/g, ""));
-      if (!Number.isFinite(val)) return match;
-      const hit = pairs.find((p) => Math.abs(val - p.oldAmount) < 0.005);
-      if (!hit) return match;
-      const formattedNew = hit.newAmount.toFixed(2);
-      if (preNum) {
-        let updatedPrefix = String(preSymbol);
-        if (oldCurrency !== newCurrency) {
-          if (updatedPrefix.trim().toUpperCase() === oldCurrency.toUpperCase()) {
-            updatedPrefix = updatedPrefix.replace(new RegExp(escCur, "i"), newCurrency);
-          } else if (/^[\$€£¥]$/.test(updatedPrefix.trim()) && newSym) {
-            updatedPrefix = updatedPrefix.replace(/[\$€£¥]/, newSym);
-          }
-        }
-        return `${updatedPrefix}${formattedNew}`;
-      }
-      const updatedSuffix =
-        oldCurrency !== newCurrency
-          ? String(postCur).replace(new RegExp(escCur, "i"), newCurrency)
-          : String(postCur);
-      return `${formattedNew}${updatedSuffix}`;
-    }
-  );
-}
-
 /**
  * 商品更新实时同步 Webhook (products/update)
  * 当商家在 Shopify 后台修改商品标题、描述、价格、handle、品牌等信息时，
@@ -105,56 +48,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const settings = await prisma.shopSettings.findUnique({ where: { shop } });
     const primaryDomain = settings?.primaryDomain || shop;
     if (existing.isOptimized) {
-      // 仅对已优化商品执行带货币上下文与数值相等的精准价格同步（覆盖单 Offer 与 AggregateOffer 的 lowPrice/highPrice 及币种变更）
-      let oldLowPrice = NaN;
-      let oldHighPrice = NaN;
-      let oldCurrency = updatedProduct.currencyCode || "USD";
-      if (existing.schemaJsonLd) {
-        try {
-          const parsed = JSON.parse(existing.schemaJsonLd) as {
-            "@graph"?: Array<{
-              offers?: {
-                price?: string | number;
-                lowPrice?: string | number;
-                highPrice?: string | number;
-                priceCurrency?: string;
-              };
-            }>;
-          };
-          const offers = parsed["@graph"]?.[0]?.offers;
-          if (offers?.priceCurrency) oldCurrency = String(offers.priceCurrency);
-          if (offers?.price !== undefined) oldLowPrice = parseFloat(String(offers.price));
-          else if (offers?.lowPrice !== undefined) oldLowPrice = parseFloat(String(offers.lowPrice));
-          if (offers?.highPrice !== undefined) oldHighPrice = parseFloat(String(offers.highPrice));
-        } catch {
-          // ignore
-        }
-      }
-
-      const newLowPrice = parseFloat(updatedProduct.price);
-      const newHighPrice = updatedProduct.maxPrice ? parseFloat(updatedProduct.maxPrice) : NaN;
-      const newCurrency = updatedProduct.currencyCode || oldCurrency;
-
-      const pairs: Array<{ oldAmount: number; newAmount: number }> = [];
-      if (
-        Number.isFinite(oldLowPrice) &&
-        Number.isFinite(newLowPrice) &&
-        (Math.abs(oldLowPrice - newLowPrice) >= 0.005 || oldCurrency !== newCurrency)
-      ) {
-        pairs.push({ oldAmount: oldLowPrice, newAmount: newLowPrice });
-      }
-      if (
-        Number.isFinite(oldHighPrice) &&
-        Number.isFinite(newHighPrice) &&
-        (Math.abs(oldHighPrice - newHighPrice) >= 0.005 || oldCurrency !== newCurrency)
-      ) {
-        pairs.push({ oldAmount: oldHighPrice, newAmount: newHighPrice });
-      }
-      if (pairs.length > 0) {
-        syncedSummary = replaceCurrencyPricesInText(syncedSummary, pairs, oldCurrency, newCurrency);
-        syncedFaqJson = replaceCurrencyPricesInText(syncedFaqJson, pairs, oldCurrency, newCurrency);
-      }
-
+      // 仅使用 Shopify 最新实时价格/库存/币种重建结构化 JSON-LD Offer，绝不对 aiSummary/faqJson 做全文字符串替换以免误伤其他语境
       let faqs: Array<{ question: string; answer: string }> = [];
       try {
         faqs = JSON.parse(syncedFaqJson) as Array<{
