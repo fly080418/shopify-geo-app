@@ -1,31 +1,112 @@
-# Shopify AI Search Optimizer (GEO)
+# RankPulse: AI SEO & GEO (Price Error Guard)
 
-面向海外 Shopify 独立站的 **AI 搜索优化（GEO）插件**：
-- **GEO 体检打分**：自动扫描店铺商品，给出 0~100 分的 AI 搜索友好度诊断。
-- **一键 AI 优化 + JSON-LD 注入**：调用 LLM 生成 AI 购物摘要与 FAQ，写入 Shopify Metafields，并通过 Theme App Extension 自动注入商品页 `<head>`。
-- **`llms.txt` 托管**：通过 Shopify App Proxy 在 `https://<店铺域名>/apps/geo` 自动提供标准 `llms.txt`。
-- **内置官方订阅计费**：已接入 Shopify Billing API（Free / Starter \$19 / Pro \$49）。
+**RankPulse** is a Shopify Embedded App & Agency SaaS built to **detect, fix, and verify AI shopping hallucinations** (wrong prices, mismatched currencies, missing structured signals) across **Perplexity, ChatGPT Shopping, Claude, and Google AI Overviews**.
 
-## 你只需要做 3 步就能跑起来
+---
 
-### 1. 注册 Shopify Partners 账号并建测试店
-1. 打开 [partners.shopify.com](https://partners.shopify.com) 注册免费开发者账号。
-2. 在后台 **Stores → Add store → Create development store** 创建一个免费测试网店，随便添加 3~5 个商品。
+## Core Capabilities
 
-### 2. 配置环境变量（可选）
-复制 `.env.example` 为 `.env`：
-- 不填 `LLM_API_KEY` 也能直接跑（会自动使用内置规则模板，方便你先验证全流程）。
-- 填入任意 OpenAI 兼容接口（如 OpenAI `gpt-4o-mini` / DeepSeek / OpenRouter）即可开启真 AI 生成。
+### 1. 🛡 Price Error Guard (Primary Entry)
+- **Blind Live Price & Currency Audits** (`app/routes/app.citation.tsx`, `app/services/llm-optimizer.server.ts`):
+  - Queries live web-connected AI search engines (**Perplexity Sonar** / **ChatGPT Search** via OpenRouter) **without leaking Shopify prices** in the prompt.
+  - Runs deterministic backend comparison on both numeric price and ISO currency, accurately classifying results into:
+    - `PASS` (verified price & currency match)
+    - `PRICE_MISMATCH` (AI quotes wrong amount)
+    - `CURRENCY_MISMATCH` (same number, wrong currency, e.g. `20 EUR` vs `20 USD`)
+    - `CURRENCY_AMBIGUOUS` (ambiguous symbol like `$` or `¥` without explicit ISO code)
+    - `PRICE_NOT_FOUND` (price not yet indexed by AI search)
+  - Displays verifiable **Raw AI Answer** & **Source Citations** (clickable domains) and persists evidence in `HallucinationAlert`.
+- **1-Click Grounded Fix + Verified Re-Audit Closure**:
+  - Writes verified `Product + Offer / AggregateOffer + FAQPage + ImageObject` JSON-LD into secure **App-Owned Metafields** (`$app:geo`).
+  - Applying a fix never prematurely marks an alert as resolved; alerts auto-close (`fixed: true`) only after a same-engine live re-audit confirms the discrepancy is resolved.
+- **High-Ticket Batch Scanner**: Scans up to 2 pages (100 SKUs) sorted by price to audit the top 3 highest-value SKUs in one click.
 
-### 3. 一键启动联调
+### 2. 🔍 Live AI Visibility Observations & Competitor Gap Analysis
+- **Top 10 Live Observation**: Runs real-time web queries for target buyer prompts, detects your store's exact position (`#1–#10`) using word-boundary/domain matching, displays Top 5 competing brands, and tracks historical rank trends (`RankHistory` + SVG trend chart).
+- **Shopify Spring '26 Agentic UCP Probe**: Checks and parses `/.well-known/ucp` manifest readiness.
+
+### 3. ⚡ Storefront GEO Execution & Theme App Extensions
+- **App-Owned Metafields (`$app:geo`)**: Declared in `shopify.app.toml` (`schema_json_ld` & `faqs_json`, `merchant_read`), preventing unauthorized tampering by other apps or staff.
+- **Storefront JSON-LD & FAQ Accordion** (`extensions/geo-schema-embed/`):
+  - Safely serializes JSON metafields (`| json | replace: '</', '<\/'`) and escapes FAQ HTML (`| escape`) to prevent XSS.
+  - Real-time `products/update` webhook rebuilds structured `Offer` / `AggregateOffer` (accurate `InStock`/`OutOfStock` & `minVariantPrice`/`maxVariantPrice`) and flags `priceStale` when prices change so merchants know to refresh AI summaries.
+  - `products/create` webhook supports Auto-Pilot with idempotency protection.
+- **`llms.txt` & `llms-full.txt` App Proxy** (`app/routes/proxy.llms.tsx`):
+  - HMAC-verified Shopify App Proxy serving store knowledge bases with primary custom domain support and AI crawler analytics.
+
+### 4. 🎨 AI Image Studio (Powered by Seedream 5.5)
+- **Shape-Locked 1K / 2K Product Visuals** (`app/routes/app.studio.tsx`, `app/services/image-studio.server.ts`):
+  - 4 curated commercial templates + AI category visual strategy analysis.
+  - Strict shape-preservation guardrails keep original product geometry, logos, and proportions intact.
+  - Credit system (`1K = 1 credit`, `2K = 2 credits`) + non-expiring add-on packs (`Lite $9 / 40 credits`, `Value $19 / 120 credits`) with strict Shopify `AppPurchaseOneTime` verification (`status`, `test`, `price.amount`) and `ProcessedCharge` replay protection.
+  - Syncs generated visuals to Shopify CDN and updates `Product JSON-LD ImageObject`.
+
+### 5. 🚀 Public Lead-Gen Checker & Shareable Scorecards
+- **Free Live Checker (`/check`)** (`app/routes/check.tsx`):
+  - No login required. Visitors enter a store domain + buyer query to run a live Perplexity Top 10 observation (displaying Top 5 leaders, citations, and raw response payload).
+  - Email waitlist gate unlocks a tailored fix checklist and captures leads in `WaitlistLead` (with GDPR consent & 12-month TTL cleanup).
+  - Protected by Postgres-backed atomic per-IP hourly rate limits (daily-salted SHA-256 IP hashes, no plaintext IPs stored) and global daily budget caps (`PublicCheckDay`).
+- **Shareable Scorecard (`/report/:id`)** (`app/routes/report.$id.tsx`, `app/routes/og-image.tsx`):
+  - Persistent shareable scorecard with dynamic `1200×630` SVG OpenGraph cover (`/og-image`), 1-click sharing to **X / LinkedIn / Reddit / Copy Link**, `noindex, nofollow` protection, and 90-day TTL cleanup.
+
+### 6. 🏢 Multi-Store Agency White-Label Portal (`/agency`)
+- **Built for Shopify Agencies (`$99 / $199 / $299` tiers)** (`app/routes/agency.tsx`):
+  - Manage multiple client Shopify stores in one dashboard with enforced tier seat limits (`STARTER: 5`, `GROWTH: 15`, `UNLIMITED: 999`).
+  - **Self-Serve White-Label Branding**: Agencies customize their brand name and HTTPS logo URL.
+  - **Commercial PDF Client Audit Reports**: Print-ready white-label reports featuring Executive Summary, 4 KPIs, verifiable Raw AI Answer evidence cards, citation links, live visibility observations, and next-step action plans.
+  - **Prospect Audit Generator**: Run live Perplexity pitch audits for prospective clients without installing the app, printable as white-label PDFs.
+
+### 7. 🛡 Admin Risk & Usage Console (`/admin`)
+- Cookie-authenticated owner dashboard (`HttpOnly; SameSite=Lax; Secure`, SHA-256 + `timingSafeEqual`) to monitor cross-store API usage, estimated costs, Waitlist leads, and provision/revoke SHA-256 hashed Agency Keys.
+
+---
+
+## Tech Stack & Architecture
+
+- **Framework**: Remix (Vite) + React + Shopify Polaris + App Bridge
+- **Database**: PostgreSQL + Prisma ORM (with idempotent startup bootstrap `scripts/init-db.mjs` & `/health` schema verification probe)
+- **AI Engines**: OpenRouter (`perplexity/sonar`, `openai/gpt-4o-mini-search-preview`), DeepSeek / OpenAI-compatible LLMs, Volcano Engine Ark (`doubao-seedream-5-5-261028`)
+- **Deployment**: Google Cloud Run (Docker multi-stage build with GNU `coreutils` timeout protection)
+
+---
+
+## Pricing & Quotas
+
+| Tier | Price | Monthly GEO Optimizations | Image Credits (1K=1 / 2K=2) | Live AI Queries | Rank History |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Free** | `$0/mo` | 5 | 4 | 5 | 3 |
+| **Starter** | `$19/mo` | 100 | 60 | 50 | 25 |
+| **Pro** | `$49/mo` | Unlimited | 200 | 300 | 200 |
+| **Scale** | `$99/mo` | Unlimited | 500 | 1,000 | 500 |
+
+- **Agency White-Label Tiers**: Starter `$99/mo` (up to 5 stores) · Growth `$199/mo` (up to 15 stores) · Unlimited `$299/mo` (unlimited stores).
+
+---
+
+## Security & Compliance
+
+- **Atomic Quota Control**: All text, image, live query, and public check quotas use atomic conditional `updateMany` pre-deduction with automatic failure rollback.
+- **Billing Integrity**: Exact plan mapping with `SCALE > PRO > STARTER > FREE` precedence; unrecognized active subscription names log `[Billing Alert]` and preserve the merchant's current tier rather than silently downgrading.
+- **GDPR Webhooks** (`app/routes/webhooks.compliance.tsx`): Handles `CUSTOMERS_DATA_REQUEST`, `CUSTOMERS_REDACT`, and retryable `SHOP_REDACT` purging all 9 store-related tables (including custom `www.` domain variants in `WaitlistLead` and `PublicReport`).
+
+---
+
+## Local Development & Deployment
+
 ```bash
-cd d:\mycode\shopify-geo-app
-npm run dev
-```
-首次运行 `npm run dev` 时：
-1. 终端会引导你登录刚注册的 Shopify Partners 账号。
-2. 选择 **Create as a new app**，并选择你刚建好的测试店。
-3. 终端给出预览链接后，在测试店安装即可看到完整界面！
+# 1. Install dependencies & generate Prisma Client
+npm install
+npx prisma generate
 
-## 启用前端 Schema 注入
-在测试店后台进入 **Online Store → Themes → Customize → App embeds**，打开 **AI Search GEO Schema** 开关即可。
+# 2. Configure environment variables (see .env.example)
+cp .env.example .env
+
+# 3. Typecheck & production build
+npm run typecheck
+npm run build
+
+# 4. Deploy Theme App Extension & metafield definitions to Shopify
+npx shopify app deploy
+```
+
+For Google Cloud Run deployment details, see [DEPLOY_GCP.md](./DEPLOY_GCP.md).
