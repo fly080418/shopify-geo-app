@@ -173,7 +173,13 @@ export async function fetchShopifyProductById(
         metafield?: { value: string } | null;
       } | null;
     };
+    errors?: Array<{ message: string }>;
   };
+  if (json.errors && json.errors.length > 0) {
+    throw new Error(
+      `Shopify GraphQL fetchShopifyProductById error: ${json.errors.map((e) => e.message).join("; ")}`
+    );
+  }
   const node = json.data?.product;
   if (!node) return null;
   return {
