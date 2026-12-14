@@ -92,21 +92,42 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       _count: { _all: true },
     }),
     reportShop && shopNames.includes(reportShop)
-      ? prisma.hallucinationAlert.findMany({
-          where: { shop: reportShop },
-          orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
-          take: 25,
-          select: {
-            id: true,
-            productTitle: true,
-            engine: true,
-            errorType: true,
-            aiClaimedValue: true,
-            verifiedValue: true,
-            fixed: true,
-            createdAt: true,
-          },
-        })
+      ? prisma.hallucinationAlert
+          .findMany({
+            where: { shop: reportShop },
+            orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
+            take: 25,
+            select: {
+              id: true,
+              productTitle: true,
+              engine: true,
+              errorType: true,
+              aiClaimedValue: true,
+              verifiedValue: true,
+              rawAnswer: true,
+              fixed: true,
+              createdAt: true,
+            },
+          })
+          .catch(() =>
+            prisma.hallucinationAlert
+              .findMany({
+                where: { shop: reportShop },
+                orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
+                take: 25,
+                select: {
+                  id: true,
+                  productTitle: true,
+                  engine: true,
+                  errorType: true,
+                  aiClaimedValue: true,
+                  verifiedValue: true,
+                  fixed: true,
+                  createdAt: true,
+                },
+              })
+              .then((rows) => rows.map((r) => ({ ...r, rawAnswer: "" })))
+          )
       : Promise.resolve([]),
   ]);
 
@@ -278,7 +299,15 @@ export default function AgencyPortal() {
             <tbody>
               {reportAlerts.map((a) => (
                 <tr key={a.id} style={{ borderTop: "1px solid #e2e8f0" }}>
-                  <td style={{ padding: "8px 10px", fontWeight: 600 }}>{a.productTitle}</td>
+                  <td style={{ padding: "8px 10px", fontWeight: 600 }}>
+                    <div>{a.productTitle}</div>
+                    {a.rawAnswer && (
+                      <div style={{ fontSize: 11, fontWeight: 400, color: "#475569", marginTop: 4, background: "#f8fafc", padding: "6px 8px", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                        <strong>AI Evidence:</strong> {a.rawAnswer.slice(0, 260)}
+                        {a.rawAnswer.length > 260 ? "…" : ""}
+                      </div>
+                    )}
+                  </td>
                   <td style={{ padding: "8px 10px" }}>{a.engine}</td>
                   <td style={{ padding: "8px 10px" }}>{a.verifiedValue}</td>
                   <td style={{ padding: "8px 10px", color: a.fixed ? "#475569" : "#b91c1c", fontWeight: 600 }}>{a.aiClaimedValue}</td>

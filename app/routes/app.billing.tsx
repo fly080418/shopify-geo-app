@@ -79,7 +79,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         );
       }
       activePlan = resolveHighestPlanFromSubs(
-        data.data.currentAppInstallation.activeSubscriptions
+        data.data.currentAppInstallation.activeSubscriptions,
+        existingSettings.plan
       );
       await prisma.shopSettings.upsert({
         where: { shop },

@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
@@ -40,12 +40,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     orderBy: { updatedAt: "desc" },
   });
 
-  const [totalRanks, totalTraffic, totalAlerts, totalLeads, leads] = await Promise.all([
+  const [totalRanks, totalTraffic, totalAlerts, totalLeads, leads, agencies] = await Promise.all([
     prisma.rankHistory.count().catch(() => 0),
     prisma.aiTrafficEvent.count().catch(() => 0),
     prisma.hallucinationAlert.count().catch(() => 0),
     prisma.waitlistLead.count().catch(() => 0),
     prisma.waitlistLead.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }).catch(() => []),
+    prisma.agencyAccount.findMany({
       orderBy: { createdAt: "desc" },
       take: 50,
     }).catch(() => []),
@@ -84,6 +88,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       keyword: l.keyword,
       lastRank: l.lastRank,
       createdAt: l.createdAt.toISOString(),
+    })),
+    agencies: agencies.map((a) => ({
+      id: a.id,
+      name: a.name,
+      apiKeyMasked: `${a.apiKey.slice(0, 6)}••••${a.apiKey.slice(-4)}`,
+      shopsJson: a.shopsJson,
+      createdAt: a.createdAt.toISOString(),
     })),
     shops: shops.map((s) => ({
       shop: s.shop,
@@ -124,6 +135,27 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (!checkAdminAuth(request)) {
     return json({ ok: false, message: "Forbidden" }, { status: 403 });
   }
+  if (intent === "create_agency") {
+    const name = String(fd.get("agencyName") || "").trim().slice(0, 80) || "Partner Agency";
+    const shopsRaw = String(fd.get("agencyShops") || "");
+    const shopsList = shopsRaw
+      .split(/[\n,]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const apiKey = `rpa_${randomBytes(16).toString("hex")}`;
+    await prisma.agencyAccount.create({
+      data: {
+        name,
+        apiKey,
+        shopsJson: JSON.stringify(shopsList),
+      },
+    });
+    return json({
+      ok: true,
+      message: `已创建 Agency 账号「${name}」，请妥善复制一次性 Agency Key：${apiKey}（绑定 ${shopsList.length} 家店铺）`,
+    });
+  }
+
   const shop = String(fd.get("shop") || "");
   if (!shop) return json({ ok: false, message: "Missing shop" }, { status: 400 });
 
@@ -187,7 +219,7 @@ export default function AdminDashboard() {
     );
   }
 
-  const { summary, shops, leads } = data;
+  const { summary, shops, leads, agencies } = data;
 
   return (
     <div
@@ -339,6 +371,60 @@ export default function AdminDashboard() {
                     <td style={{ padding: "10px 14px", color: "#64748b", fontSize: 12 }}>
                       {l.createdAt.slice(0, 16).replace("T", " ")}
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>🏢 Agency 代理商账号开通与分配（/agency）</div>
+            <a href="/agency" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+              打开 Agency 面板 ↗
+            </a>
+          </div>
+          <Form method="post" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
+            <input type="hidden" name="intent" value="create_agency" />
+            <input
+              type="text"
+              name="agencyName"
+              placeholder="代理商名称（如 Acme Commerce Agency）"
+              required
+              style={{ flex: "1 1 200px", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <input
+              type="text"
+              name="agencyShops"
+              placeholder="绑定店铺域名（逗号分隔，如 store1.myshopify.com, store2.myshopify.com）"
+              required
+              style={{ flex: "2 1 320px", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <button
+              type="submit"
+              style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#0f172a", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+            >
+              + 生成 Agency Key
+            </button>
+          </Form>
+          {agencies.length > 0 && (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr style={{ background: "#f1f5f9", textAlign: "left", color: "#475569" }}>
+                  <th style={{ padding: "8px 10px" }}>代理商</th>
+                  <th style={{ padding: "8px 10px" }}>Key（脱敏）</th>
+                  <th style={{ padding: "8px 10px" }}>绑定店铺</th>
+                  <th style={{ padding: "8px 10px" }}>创建时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agencies.map((a) => (
+                  <tr key={a.id} style={{ borderTop: "1px solid #e2e8f0" }}>
+                    <td style={{ padding: "8px 10px", fontWeight: 600 }}>{a.name}</td>
+                    <td style={{ padding: "8px 10px", fontFamily: "monospace" }}>{a.apiKeyMasked}</td>
+                    <td style={{ padding: "8px 10px", color: "#475569" }}>{a.shopsJson}</td>
+                    <td style={{ padding: "8px 10px", color: "#64748b" }}>{a.createdAt.slice(0, 10)}</td>
                   </tr>
                 ))}
               </tbody>
