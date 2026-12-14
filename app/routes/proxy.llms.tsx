@@ -77,15 +77,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     brandSummary: settings?.brandSummary || "",
     shippingPolicyText: settings?.shippingPolicyText || "",
     returnPolicyText: settings?.returnPolicyText || "",
-    products: products.map((p) => ({
-      title: p.title,
-      handle: p.handle,
-      aiSummary: p.aiSummary,
-      faqs: JSON.parse(p.faqJson || "[]") as Array<{
-        question: string;
-        answer: string;
-      }>,
-    })),
+    products: products.map((p) => {
+      let parsedFaqs: Array<{ question: string; answer: string }> = [];
+      try {
+        parsedFaqs = JSON.parse(p.faqJson || "[]") as Array<{
+          question: string;
+          answer: string;
+        }>;
+      } catch {
+        parsedFaqs = [];
+      }
+      return {
+        title: p.title,
+        handle: p.handle,
+        aiSummary: p.aiSummary,
+        faqs: parsedFaqs,
+      };
+    }),
     full: isFull,
   });
 

@@ -113,6 +113,79 @@ export async function fetchShopifyProducts(
   }));
 }
 
+export async function fetchShopifyProductById(
+  admin: AdminGraphqlClient,
+  productId: string
+): Promise<ShopifyProductInput | null> {
+  const res = await admin.graphql(
+    `#graphql
+      query FetchSingleProductForGeo($id: ID!) {
+        product(id: $id) {
+          id
+          title
+          handle
+          description
+          vendor
+          productType
+          tags
+          featuredImage {
+            id
+            url
+            altText
+          }
+          featuredMedia {
+            id
+          }
+          priceRangeV2 {
+            minVariantPrice {
+              amount
+              currencyCode
+            }
+          }
+          metafield(namespace: "geo_optimizer", key: "schema_json_ld") {
+            value
+          }
+        }
+      }
+    `,
+    { variables: { id: productId } }
+  );
+  const json = (await res.json()) as {
+    data?: {
+      product?: {
+        id: string;
+        title: string;
+        handle: string;
+        description: string;
+        vendor: string;
+        productType: string;
+        tags: string[];
+        featuredImage?: { id?: string; url: string; altText?: string | null } | null;
+        featuredMedia?: { id: string } | null;
+        priceRangeV2?: { minVariantPrice?: { amount: string; currencyCode: string } };
+        metafield?: { value: string } | null;
+      } | null;
+    };
+  };
+  const node = json.data?.product;
+  if (!node) return null;
+  return {
+    id: node.id,
+    title: node.title,
+    handle: node.handle,
+    description: node.description || "",
+    vendor: node.vendor || "",
+    productType: node.productType || "",
+    tags: node.tags || [],
+    price: node.priceRangeV2?.minVariantPrice?.amount || "0.00",
+    currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
+    imageUrl: node.featuredImage?.url,
+    imageId: node.featuredMedia?.id || node.featuredImage?.id,
+    imageAltText: node.featuredImage?.altText || "",
+    hasGeoMetafield: Boolean(node.metafield?.value),
+  };
+}
+
 export async function saveGeoSchemaMetafield(
   admin: AdminGraphqlClient,
   productId: string,

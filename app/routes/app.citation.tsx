@@ -126,13 +126,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     ? "perplexity"
     : "chatgpt") as CitationEngine;
 
-  // 严格校验 AI 联网查询与幻觉检测额度，防止恶意刷爆 OpenRouter 费用
+  // 原子条件扣减 AI 联网查询额度（防止并发连点绕过限流）
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
   if (queryIntents.includes(intent)) {
     const quotaSettings = await getMonthlyShopSettings(shop);
     const maxQueries = AI_QUERY_LIMITS[quotaSettings.plan] ?? 5;
     const costUnits = intent === "batch_hallucination_audit" ? 3 : 1;
-    if (quotaSettings.aiQueryCount + costUnits > maxQueries) {
+    const claimed = await prisma.shopSettings.updateMany({
+      where: { shop, aiQueryCount: { lte: maxQueries - costUnits } },
+      data: { aiQueryCount: { increment: costUnits } },
+    });
+    if (claimed.count === 0) {
       return json(
         {
           error: `You have reached your ${quotaSettings.plan} plan AI query limit (${quotaSettings.aiQueryCount}/${maxQueries}). Upgrade to Starter (50) or Pro (300) for more live checks.`,
@@ -140,10 +144,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 403 }
       );
     }
-    await prisma.shopSettings.update({
-      where: { shop },
-      data: { aiQueryCount: { increment: costUnits } },
-    });
   }
 
   if (intent === "batch_hallucination_audit") {

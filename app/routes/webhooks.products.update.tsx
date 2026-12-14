@@ -7,7 +7,10 @@ import {
   buildProductJsonLd,
   type ShopifyProductInput,
 } from "../services/geo-analyzer.server";
-import { saveGeoSchemaMetafield } from "../services/shopify-sync.server";
+import {
+  fetchShopifyProductById,
+  saveGeoSchemaMetafield,
+} from "../services/shopify-sync.server";
 
 /**
  * 商品更新实时同步 Webhook (products/update)
@@ -32,11 +35,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return new Response(null, { status: 200 });
     }
 
+    // 统一从 Admin GraphQL 读取 priceRangeV2.minVariantPrice 与真实 currencyCode，与首页 100% 同源
+    const liveProduct = await fetchShopifyProductById(admin, productId);
     const variants = (p.variants as Array<{ price?: string }> | undefined) || [];
     const image = p.image as { src?: string } | undefined;
     const tagsStr = String(p.tags || "");
 
-    const updatedProduct: ShopifyProductInput = {
+    const updatedProduct: ShopifyProductInput = liveProduct || {
       id: productId,
       title: String(p.title || existing.title),
       handle: String(p.handle || existing.handle),

@@ -237,7 +237,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const settings = await getMonthlyShopSettings(shop);
     const imageGenLimit =
       (IMAGE_GEN_LIMITS[settings.plan] ?? 4) + settings.extraImageCredits;
-    if (settings.imageGenCount + creditCost > imageGenLimit) {
+    const claimed = await prisma.shopSettings.updateMany({
+      where: { shop, imageGenCount: { lte: imageGenLimit - creditCost } },
+      data: { imageGenCount: { increment: creditCost } },
+    });
+    if (claimed.count === 0) {
       return json(
         {
           ok: false,
@@ -275,11 +279,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         customPrompt: bestConcept?.prompt,
       });
 
-      await prisma.shopSettings.update({
-        where: { shop },
-        data: { imageGenCount: { increment: creditCost } },
-      });
-
       // 3. 若勾选自动同步，直接写回 Shopify 商品相册
       let synced = false;
       if (autoSync) {
@@ -305,6 +304,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           : `1-Click Smart Optimize complete! Generated 2K "${bestConcept?.title}" image — click Sync to apply to Shopify.`,
       });
     } catch (err) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
+        .catch(() => {});
       return json(
         {
           ok: false,
@@ -367,11 +369,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
-  // 严格校验独立图片积分额度，防止超额调用生图 API
+  // 原子条件预扣图片积分（防止双标签页并发刷图），失败自动回滚
   const settings = await getMonthlyShopSettings(shop);
   const imageGenLimit =
     (IMAGE_GEN_LIMITS[settings.plan] ?? 4) + settings.extraImageCredits;
-  if (settings.imageGenCount + creditCost > imageGenLimit) {
+  const claimed = await prisma.shopSettings.updateMany({
+    where: { shop, imageGenCount: { lte: imageGenLimit - creditCost } },
+    data: { imageGenCount: { increment: creditCost } },
+  });
+  if (claimed.count === 0) {
     return json(
       {
         ok: false,
@@ -388,6 +394,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const allProducts = await fetchShopifyProducts(admin, 50);
   const target = allProducts.find((p) => p.id === productId);
   if (!target) {
+    await prisma.shopSettings
+      .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
+      .catch(() => {});
     return json({ ok: false, error: "Product not found." }, { status: 404 });
   }
 
@@ -400,10 +409,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       quality,
       customPrompt: customPrompt || undefined,
       customNote,
-    });
-    await prisma.shopSettings.update({
-      where: { shop },
-      data: { imageGenCount: { increment: creditCost } },
     });
     return json({
       ok: true,
