@@ -338,6 +338,7 @@ export interface LiveAiRankResult {
   engineLabel: string;
   isLiveWebSearch: boolean;
   summary: string;
+  citations: string[];
   topResults: LiveRankItem[];
   competitorGaps: string[];
   optimizationSteps: string[];
@@ -454,7 +455,11 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
 
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
+    citations?: string[];
   };
+  const citations = Array.isArray(data.citations)
+    ? data.citations.filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u)).slice(0, 8)
+    : [];
   const raw = (data.choices?.[0]?.message?.content || "{}")
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
@@ -502,6 +507,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     engineLabel,
     isLiveWebSearch,
     summary: String(parsed.summary || ""),
+    citations,
     topResults,
     competitorGaps: Array.isArray(parsed.competitorGaps)
       ? parsed.competitorGaps.map(String)
@@ -517,8 +523,9 @@ export interface HallucinationAuditResult {
   actualPrice: string;
   aiClaimedPrice: string;
   rawAiAnswer: string;
+  citations: string[];
   accuracyScore: number;
-  status: "PASS" | "HALLUCINATION_DETECTED";
+  status: "PASS" | "PRICE_MISMATCH" | "CURRENCY_MISMATCH" | "PRICE_NOT_FOUND" | "HALLUCINATION_DETECTED";
   engineLabel: string;
   discrepancies: string[];
   correctionSummary: string;
@@ -617,38 +624,71 @@ In 2-3 factual sentences, state:
 
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
+    citations?: string[];
   };
   const rawAiAnswer = String(data.choices?.[0]?.message?.content || "").trim();
+  const citations = Array.isArray(data.citations)
+    ? data.citations.filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u)).slice(0, 8)
+    : [];
 
-  // 第 2 步：纯代码确定性比对（支持主流多币种含 JPY/CNY/¥，且严格区分「真价格偏差」与「一般优化建议」）
+  // 第 2 步：纯代码确定性比对（同时校验数值与币种，严格区分 PASS / PRICE_MISMATCH / CURRENCY_MISMATCH / PRICE_NOT_FOUND）
   const priceMatches =
     rawAiAnswer.match(
       /(?:\$|€|£|¥|￥|USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)\s*\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*(?:USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)/gi
     ) || [];
   const verifiedNum = parseFloat(params.product.price || "0");
   const normalizedTarget = verifiedNum.toFixed(2);
+  const expectedCur = (params.product.currencyCode || "USD").toUpperCase();
 
-  const matchedPriceToken = priceMatches.find((m) => {
+  const matchesExpectedCurrency = (token: string): boolean => {
+    const up = token.toUpperCase();
+    const codeMatch = up.match(/\b(USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)\b/);
+    if (codeMatch) {
+      const code = codeMatch[1] === "RMB" ? "CNY" : codeMatch[1];
+      return code === expectedCur;
+    }
+    if (token.includes("€")) return expectedCur === "EUR";
+    if (token.includes("£")) return expectedCur === "GBP";
+    if (token.includes("¥") || token.includes("￥")) return expectedCur === "JPY" || expectedCur === "CNY";
+    if (token.includes("$")) return ["USD", "CAD", "AUD", "NZD", "SGD", "HKD"].includes(expectedCur);
+    return true;
+  };
+
+  const numMatchedTokens = priceMatches.filter((m) => {
     const num = parseFloat(m.replace(/[^0-9.]/g, ""));
     return !Number.isNaN(num) && Math.abs(num - verifiedNum) < 0.01;
   });
-  const exactPriceFound = Boolean(matchedPriceToken);
-  const aiClaimedPrice = matchedPriceToken
-    ? matchedPriceToken.trim()
-    : priceMatches.length > 0
-      ? (priceMatches[0] || "").trim()
-      : "Not publicly indexed";
+  const exactPriceAndCurrencyToken = numMatchedTokens.find((m) => matchesExpectedCurrency(m));
+  const currencyMismatchToken = numMatchedTokens.length > 0 && !exactPriceAndCurrencyToken ? numMatchedTokens[0] : "";
 
-  const hasPriceDiscrepancy = priceMatches.length > 0 && !exactPriceFound;
+  let status: HallucinationAuditResult["status"] = "PASS";
+  let aiClaimedPrice = "Not publicly indexed";
+  if (exactPriceAndCurrencyToken) {
+    status = "PASS";
+    aiClaimedPrice = exactPriceAndCurrencyToken.trim();
+  } else if (currencyMismatchToken) {
+    status = "CURRENCY_MISMATCH";
+    aiClaimedPrice = currencyMismatchToken.trim();
+  } else if (priceMatches.length > 0) {
+    status = "PRICE_MISMATCH";
+    aiClaimedPrice = (priceMatches[0] || "").trim();
+  } else {
+    status = "PRICE_NOT_FOUND";
+    aiClaimedPrice = "Not publicly indexed";
+  }
 
   const discrepancies: string[] = [];
-  if (hasPriceDiscrepancy) {
+  if (status === "PRICE_MISMATCH") {
     discrepancies.push(
-      `Potential price discrepancy: live AI search returned "${aiClaimedPrice}", while Shopify records ${normalizedTarget} ${params.product.currencyCode}.`
+      `Price mismatch: live AI search returned "${aiClaimedPrice}", while Shopify records ${normalizedTarget} ${expectedCur}.`
     );
-  } else if (priceMatches.length === 0) {
+  } else if (status === "CURRENCY_MISMATCH") {
     discrepancies.push(
-      `Notice: public AI search did not return an indexed price for "${params.product.title}" yet (Shopify price: ${actualPrice}).`
+      `Currency mismatch: live AI search returned "${aiClaimedPrice}" (same number, wrong currency vs Shopify ${normalizedTarget} ${expectedCur}).`
+    );
+  } else if (status === "PRICE_NOT_FOUND") {
+    discrepancies.push(
+      `Price not found: public AI search did not return an indexed price for "${params.product.title}" yet (Shopify price: ${actualPrice}).`
     );
   }
   if (!params.product.hasGeoMetafield) {
@@ -656,8 +696,9 @@ In 2-3 factual sentences, state:
   }
 
   let accuracyScore = 100;
-  if (hasPriceDiscrepancy) accuracyScore -= 50;
-  else if (priceMatches.length === 0) accuracyScore -= 25;
+  if (status === "PRICE_MISMATCH") accuracyScore -= 50;
+  else if (status === "CURRENCY_MISMATCH") accuracyScore -= 35;
+  else if (status === "PRICE_NOT_FOUND") accuracyScore -= 25;
   if (!params.product.hasGeoMetafield) accuracyScore -= 15;
   accuracyScore = Math.max(10, accuracyScore);
 
@@ -666,13 +707,16 @@ In 2-3 factual sentences, state:
     actualPrice,
     aiClaimedPrice,
     rawAiAnswer,
+    citations,
     accuracyScore,
-    // 只有真正的价格偏差才标为 HALLUCINATION_DETECTED，避免污染告警数据
-    status: hasPriceDiscrepancy ? "HALLUCINATION_DETECTED" : "PASS",
+    status,
     engineLabel,
     discrepancies,
-    correctionSummary: hasPriceDiscrepancy
-      ? `Publish grounded Product + Offer JSON-LD with verified price (${actualPrice}) to resolve price discrepancy.`
-      : "No price discrepancy detected against live AI web search.",
+    correctionSummary:
+      status === "PRICE_MISMATCH" || status === "CURRENCY_MISMATCH"
+        ? `Publish grounded Product + Offer JSON-LD with verified price and currency (${actualPrice}) to resolve this discrepancy.`
+        : status === "PRICE_NOT_FOUND"
+          ? `Publish Product + Offer JSON-LD (${actualPrice}) so AI engines can index your verified price.`
+          : "No price or currency discrepancy detected against live AI web search.",
   };
 }

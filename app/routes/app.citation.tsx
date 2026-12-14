@@ -244,18 +244,34 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           hasGeoMetafield: target.hasGeoMetafield,
         },
       });
-      if (hallucinationAudit.status !== "PASS") {
+      if (
+        hallucinationAudit.status === "PRICE_MISMATCH" ||
+        hallucinationAudit.status === "CURRENCY_MISMATCH"
+      ) {
         await prisma.hallucinationAlert
           .create({
             data: {
               shop,
               productTitle: hallucinationAudit.productTitle,
               engine,
-              errorType: "price_discrepancy",
+              errorType:
+                hallucinationAudit.status === "CURRENCY_MISMATCH"
+                  ? "currency_mismatch"
+                  : "price_discrepancy",
               aiClaimedValue: hallucinationAudit.aiClaimedPrice,
               verifiedValue: hallucinationAudit.actualPrice,
+              rawAnswer: hallucinationAudit.rawAiAnswer.slice(0, 2000),
+              citationsJson: JSON.stringify(hallucinationAudit.citations || []),
               fixed: false,
             },
+          })
+          .catch(() => {});
+      } else if (hallucinationAudit.status === "PASS") {
+        // 只有经过真实联网盲测复查确认 PASS 时，才将该商品历史未解决告警标为已验证解决
+        await prisma.hallucinationAlert
+          .updateMany({
+            where: { shop, productTitle: hallucinationAudit.productTitle, fixed: false },
+            data: { fixed: true },
           })
           .catch(() => {});
       }
@@ -422,17 +438,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     });
 
-    await prisma.hallucinationAlert
-      .updateMany({
-        where: { shop, productTitle: target.title, fixed: false },
-        data: { fixed: true },
-      })
-      .catch(() => {});
-
+    // 诚实状态：此处仅应用了 Shopify Metafield 修复，不提前标为 fixed=true；需等待真实联网复查 PASS 后才自动标记已验证解决
     const skipSim = formData.get("skipSim") === "true";
     if (skipSim) {
       return json({
-        fixMessage: `Synced verified price (${target.price} ${target.currencyCode}) & grounded JSON-LD/FAQs for "${target.title}" while preserving existing strengths!`,
+        fixMessage: `Applied fix: synced verified price (${target.price} ${target.currencyCode}) & grounded JSON-LD/FAQs for "${target.title}". Run a live re-audit after search engines re-crawl to verify the external discrepancy is resolved.`,
       });
     }
 

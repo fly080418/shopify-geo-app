@@ -148,17 +148,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
     }
 
+    const topBrandsRaw = sanitizeInput(String(fd.get("topBrands") || ""), 200);
+    const topBrandsList = topBrandsRaw
+      ? topBrandsRaw.split("|").map((s) => s.trim()).filter(Boolean).slice(0, 3)
+      : [];
+    const citationsCount = Math.min(8, Math.max(0, Number(fd.get("citationsCount") || 0) || 0));
+    const observedLeader = topBrandsList[0] || "the top recommended brands";
+    const observedCompetitors = topBrandsList.length > 0 ? topBrandsList.join(", ") : "current category leaders";
+
+    const tailoredChecklist = [
+      lastRank
+        ? `For "${keyword}", ${storeDomain} appeared at position #${lastRank} in this Perplexity observation (alongside ${observedCompetitors}). Strengthen Product JSON-LD Offer price, currency, and stock signals to defend and lift your position.`
+        : `For "${keyword}", ${storeDomain} was not mentioned while Perplexity surfaced ${observedCompetitors}. Publish grounded Product + Offer JSON-LD on your flagship SKU matching "${keyword}".`,
+      `Study why ${observedLeader} was cited in this observation: add concise, factual buyer Q&A (FAQPage schema) directly answering "${keyword}" on your product page.`,
+      citationsCount > 0
+        ? `This live answer drew from ${citationsCount} web citation(s). Ensure your canonical product URL on ${storeDomain} exposes clean structured metadata and descriptive ImageObject alt-text so AI crawlers cite your store directly.`
+        : `Ensure your canonical product URLs on ${storeDomain} are publicly crawlable with verified pricing and descriptive ImageObject alt-text.`,
+      `After updating your Shopify storefront, run a live blind re-audit on "${keyword}" to verify whether external AI engines reflect your updated product facts.`,
+    ];
+
     return json({
       ok: true,
       step: "waitlist_joined" as const,
       email,
       storeDomain,
-      actionChecklist: [
-        "Inject verified Product JSON-LD with real-time Offer price, currency, SKU, and stock status.",
-        "Publish buyer-intent Q&A (FAQPage schema) directly addressing real AI shopping prompts.",
-        "Add high-resolution product images with descriptive ImageObject alt-text and clean CDN URLs.",
-        "Enable continuous price & spec discrepancy monitoring so AI engines stop quoting outdated prices.",
-      ],
+      actionChecklist: tailoredChecklist,
     });
   }
 
@@ -294,12 +308,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         report: {
           rank: result.yourRank,
           totalListed: result.topResults.length,
+          summary: result.summary,
+          citations: result.citations,
           top3: result.topResults.slice(0, 3).map((b) => ({
             rank: b.rank,
             brand: b.brand,
             reason: b.reason,
           })),
-          gapPreview: result.competitorGaps[0] || "Missing structured Product JSON-LD and verified Offer price signals.",
+          gapPreview: result.competitorGaps[0] || "Model-inferred gap: ensure Product JSON-LD and verified Offer price signals are clearly exposed.",
           engineLabel: result.engineLabel,
         },
       });
@@ -341,6 +357,8 @@ export default function PublicAiVisibilityCheck() {
     report: {
       rank: number | null;
       totalListed: number;
+      summary: string;
+      citations: string[];
       top3: Array<{ rank: number; brand: string; reason: string }>;
       gapPreview: string;
       engineLabel: string;
@@ -566,8 +584,8 @@ export default function PublicAiVisibilityCheck() {
                 }}
               >
                 {lastChecked.report.rank
-                  ? `Ranked #${lastChecked.report.rank} in AI Results`
-                  : "Not Mentioned in Top AI Recommendations"}
+                  ? `Position #${lastChecked.report.rank} in This Live Observation`
+                  : "Not Mentioned in This Live Observation"}
               </div>
             </div>
 
@@ -611,10 +629,47 @@ export default function PublicAiVisibilityCheck() {
               </div>
             </div>
 
+            {/* Live Answer Evidence & Citations */}
+            {(lastChecked.report.summary || lastChecked.report.citations.length > 0) && (
+              <div style={{ marginBottom: 20, padding: "12px 14px", borderRadius: 10, background: "rgba(30, 41, 59, 0.7)", border: "1px solid rgba(148, 163, 184, 0.2)" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#93c5fd", marginBottom: 6 }}>
+                  Live Observation Summary &amp; Cited Sources:
+                </div>
+                {lastChecked.report.summary && (
+                  <div style={{ fontSize: 13, color: "#e2e8f0", lineHeight: 1.6, marginBottom: lastChecked.report.citations.length > 0 ? 10 : 0 }}>
+                    {lastChecked.report.summary}
+                  </div>
+                )}
+                {lastChecked.report.citations.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {lastChecked.report.citations.map((url, idx) => (
+                      <a
+                        key={idx}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          fontSize: 11,
+                          color: "#7dd3fc",
+                          background: "rgba(14, 165, 233, 0.12)",
+                          border: "1px solid rgba(14, 165, 233, 0.3)",
+                          borderRadius: 6,
+                          padding: "3px 8px",
+                          textDecoration: "none",
+                        }}
+                      >
+                        Source #{idx + 1} ↗
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Teaser Gap */}
             <div style={{ marginBottom: 20, padding: "12px 14px", borderRadius: 10, background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#fcd34d", marginBottom: 4 }}>
-                Key Signal Gap Detected:
+                Model-Inferred Signal Gap (based on live answer, not a direct crawl of your store):
               </div>
               <div style={{ fontSize: 13, color: "#fde68a" }}>{lastChecked.report.gapPreview}</div>
             </div>
@@ -641,6 +696,8 @@ export default function PublicAiVisibilityCheck() {
                   <input type="hidden" name="storeDomain" value={lastChecked.storeDomain} />
                   <input type="hidden" name="keyword" value={lastChecked.keyword} />
                   <input type="hidden" name="lastRank" value={lastChecked.report.rank ?? ""} />
+                  <input type="hidden" name="topBrands" value={lastChecked.report.top3.map((b) => b.brand).join("|")} />
+                  <input type="hidden" name="citationsCount" value={String(lastChecked.report.citations.length)} />
                   <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                     <input
                       type="email"

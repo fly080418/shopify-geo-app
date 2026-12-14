@@ -103,6 +103,8 @@ model HallucinationAlert {
   errorType      String   @default("price_discrepancy")
   aiClaimedValue String   @default("")
   verifiedValue  String   @default("")
+  rawAnswer      String   @default("")
+  citationsJson  String   @default("[]")
   fixed          Boolean  @default(false)
   createdAt      DateTime @default(now())
 
