@@ -30,6 +30,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         prisma.rankHistory.deleteMany({ where: { shop } }).catch(() => {}),
         prisma.aiTrafficEvent.deleteMany({ where: { shop } }).catch(() => {}),
         prisma.hallucinationAlert.deleteMany({ where: { shop } }).catch(() => {}),
+        prisma.processedCharge.deleteMany({ where: { shop } }).catch(() => {}),
         prisma.shopSettings.deleteMany({ where: { shop } }).catch(() => {}),
         prisma.session.deleteMany({ where: { shop } }).catch(() => {}),
       ]);

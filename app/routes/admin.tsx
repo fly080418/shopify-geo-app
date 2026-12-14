@@ -77,7 +77,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       optimizedCount: s.optimizedCount,
       optimizedLimit: PLAN_LIMITS[s.plan] ?? 5,
       imageGenCount: s.imageGenCount,
-      imageGenLimit: (IMAGE_GEN_LIMITS[s.plan] ?? 2) + s.extraImageCredits,
+      imageGenLimit: (IMAGE_GEN_LIMITS[s.plan] ?? 4) + s.extraImageCredits,
       aiQueryCount: s.aiQueryCount,
       aiQueryLimit: AI_QUERY_LIMITS[s.plan] ?? 5,
       extraImageCredits: s.extraImageCredits,

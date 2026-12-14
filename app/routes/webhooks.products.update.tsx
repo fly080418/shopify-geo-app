@@ -82,11 +82,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         orderBy: { geoScore: "desc" },
         take: 100,
       });
+      let savedCollections: Array<{ title: string; handle: string }> = [];
+      try {
+        savedCollections = JSON.parse(settings.collectionsJson || "[]") as Array<{
+          title: string;
+          handle: string;
+        }>;
+      } catch {
+        savedCollections = [];
+      }
       const llmsTxtContent = buildLlmsTxt({
         shopDomain: primaryDomain,
         brandSummary: settings.brandSummary,
         shippingPolicyText: settings.shippingPolicyText,
         returnPolicyText: settings.returnPolicyText,
+        collections: savedCollections,
         products: topProducts.map((item) => ({
           title: item.title,
           handle: item.handle,

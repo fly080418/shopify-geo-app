@@ -275,7 +275,7 @@ export default function BillingPage() {
             >
               {activePlan === "STARTER"
                 ? "Active Plan"
-                : activePlan === "PRO"
+                : activePlan === "PRO" || activePlan === "SCALE"
                   ? "Downgrade to Starter"
                   : "Upgrade to Starter"}
             </Button>
