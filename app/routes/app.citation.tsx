@@ -307,6 +307,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           topCompetitor: liveRank.topResults[0]?.brand || "",
         },
       });
+      // 5% 抽样按 shop 清理 180 天前的旧排名历史（命中 (shop, createdAt) 复合索引）
+      if (Math.random() < 0.05) {
+        const cutoff = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
+        prisma.rankHistory
+          .deleteMany({ where: { shop, createdAt: { lt: cutoff } } })
+          .catch(() => {});
+      }
       return json({ query, liveRank });
     } catch (err) {
       await prisma.shopSettings

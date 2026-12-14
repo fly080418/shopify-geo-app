@@ -71,29 +71,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         where: { shop_productId: { shop, productId: p.id } },
       });
 
-      let syncedSchema = existing?.schemaJsonLd || "";
-      // 兜底同步：若商品标题或 handle 已变更，自动刷新 JSON-LD Metafield 保持与 Shopify 后台 100% 一致
-      if (
-        p.hasGeoMetafield &&
-        existing &&
-        (existing.title !== p.title || existing.handle !== p.handle || !syncedSchema.includes(p.title))
-      ) {
-        try {
-          const faqs = JSON.parse(existing.faqJson || "[]") as Array<{
-            question: string;
-            answer: string;
-          }>;
-          syncedSchema = buildProductJsonLd({
-            shopDomain: primaryDomain,
-            product: p,
-            aiSummary: existing.aiSummary,
-            faqs,
-          });
-          await saveGeoSchemaMetafield(admin, p.id, syncedSchema);
-        } catch (syncErr) {
-          console.error("Fallback metafield sync error:", syncErr);
-        }
-      }
+      // 首页 GET loader 保持无外部写副作用（商品变更由 products/update webhook 实时同步回 Shopify Metafield）
+      const syncedSchema = existing?.schemaJsonLd || "";
 
       return prisma.productGeoRecord.upsert({
         where: { shop_productId: { shop, productId: p.id } },

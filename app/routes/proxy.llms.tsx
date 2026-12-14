@@ -32,6 +32,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       await prisma.aiTrafficEvent
         .create({ data: { shop, source: src, path } })
         .catch(() => {});
+      if (Math.random() < 0.01) {
+        const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+        prisma.aiTrafficEvent
+          .deleteMany({ where: { shop, createdAt: { lt: cutoff } } })
+          .catch(() => {});
+      }
     }
     return new Response(null, { status: 204 });
   }
@@ -51,11 +57,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.aiTrafficEvent
       .create({ data: { shop, source: botSource, path: "/apps/geo" } })
       .catch(() => {});
-    // 1% 抽样自动清理 90 天前的旧流量日志，防止表无限膨胀
+    // 1% 抽样按 shop 清理 90 天前的旧流量日志（命中 (shop, createdAt) 复合索引）
     if (Math.random() < 0.01) {
       const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
       prisma.aiTrafficEvent
-        .deleteMany({ where: { createdAt: { lt: cutoff } } })
+        .deleteMany({ where: { shop, createdAt: { lt: cutoff } } })
         .catch(() => {});
     }
   }

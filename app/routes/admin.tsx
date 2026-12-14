@@ -95,12 +95,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const inputKey = String(fd.get("secret") || "");
     if (secret.trim().length >= 8 && safeEqual(inputKey, secret)) {
       const token = expectedCookieToken(secret);
+      const isHttps = new URL(request.url).protocol === "https:";
       return redirect("/admin", {
         headers: {
-          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=86400`,
+          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/admin; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
         },
       });
     }
+    // 失败延迟 800ms 防止暴力猜解密钥
+    await new Promise((r) => setTimeout(r, 800));
     return json({ ok: false, message: "密钥无效或服务端未配置 ADMIN_SECRET" }, { status: 403 });
   }
 
