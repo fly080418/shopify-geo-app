@@ -314,10 +314,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return json({ error: "No product found in store to optimize." }, { status: 404 });
     }
 
+    const existingRec = await prisma.productGeoRecord.findUnique({
+      where: { shop_productId: { shop, productId: target.id } },
+    });
+    const preserveContext = existingRec?.aiSummary
+      ? `\nExisting verified summary (PRESERVE all accurate price, specs, and strengths — ONLY enrich with missing signals, do NOT remove existing facts):\n${existingRec.aiSummary}\n`
+      : "";
+
     const llmOutput = await generateGeoOptimization(target, {
       targetLanguage: settings.targetLanguage,
       brandVoice: settings.brandVoice,
-      focusContext: `Target Buyer Query: "${query}"\nMissing Signals to Address: ${missingSignals}`,
+      focusContext: `Verified Price: ${target.price} ${target.currencyCode}\nTarget Buyer Query: "${query}"\nMissing Signals to Add: ${missingSignals}${preserveContext}`,
     });
 
     const schemaJsonLd = buildProductJsonLd({
@@ -362,6 +369,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         data: { fixed: true },
       })
       .catch(() => {});
+
+    const skipSim = formData.get("skipSim") === "true";
+    if (skipSim) {
+      return json({
+        fixMessage: `Synced verified price (${target.price} ${target.currencyCode}) & grounded JSON-LD/FAQs for "${target.title}" while preserving existing strengths!`,
+      });
+    }
 
     // 修复后自动重跑一次模拟，让老板立刻看到分数变化
     const products = await prisma.productGeoRecord.findMany({
@@ -1108,12 +1122,13 @@ export default function CitationLabPage() {
                       onClick={() => {
                         const fd = new FormData();
                         fd.append("intent", "apply_fix");
+                        fd.append("skipSim", "true");
                         fd.append("query", item.productTitle);
                         fd.append("engine", engine);
                         fd.append("productTitle", item.productTitle);
                         fd.append(
                           "missingSignals",
-                          `Fix AI hallucinations: ${item.discrepancies.join("; ")}. Verified price is ${item.actualPrice}.`
+                          `Ensure verified price (${item.actualPrice}) and specs are explicitly grounded: ${item.discrepancies.join("; ")}`
                         );
                         submit(fd, { method: "post" });
                       }}
@@ -1204,12 +1219,13 @@ export default function CitationLabPage() {
                     onClick={() => {
                       const fd = new FormData();
                       fd.append("intent", "apply_fix");
+                      fd.append("skipSim", "true");
                       fd.append("query", hallucinationAudit.productTitle);
                       fd.append("engine", engine);
                       fd.append("productTitle", hallucinationAudit.productTitle);
                       fd.append(
                         "missingSignals",
-                        `Fix AI hallucinations: ${hallucinationAudit.discrepancies.join("; ")}. Verified price is ${hallucinationAudit.actualPrice}.`
+                        `Ensure verified price (${hallucinationAudit.actualPrice}) and specs are explicitly grounded: ${hallucinationAudit.discrepancies.join("; ")}`
                       );
                       submit(fd, { method: "post" });
                     }}
