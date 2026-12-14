@@ -186,7 +186,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       let displayScore = r.geoScore;
       if (r.priceStale) {
         const staleMsg = "Price changed in Shopify — re-run Auto-Fix to refresh AI summary & FAQs.";
-        if (!parsedIssues.some((i) => i.startsWith("Price changed"))) {
+        if (!parsedIssues.some((i) => typeof i === "string" && i.startsWith("Price changed"))) {
           parsedIssues = [staleMsg, ...parsedIssues];
         }
         displayScore = Math.max(10, displayScore - 10);
