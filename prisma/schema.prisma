@@ -130,16 +130,6 @@ model WaitlistLead {
   @@index([createdAt])
 }
 
-model PublicCheckLog {
-  id        String   @id @default(cuid())
-  ip        String
-  day       String
-  createdAt DateTime @default(now())
-
-  @@index([day])
-  @@index([ip, createdAt])
-}
-
 model PublicCheckDay {
   day   String @id
   count Int    @default(0)

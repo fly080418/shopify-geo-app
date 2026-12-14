@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
@@ -14,14 +16,9 @@ export const meta: MetaFunction = () => [
   },
 ];
 
-// Waitlist 轻量内存限流（主限流与日预算均持久化在 Postgres PublicCheckLog，多实例共享）
+// Waitlist 轻量内存限流（主限流与日预算均通过按日加盐哈希持久化在 Postgres PublicCheckDay，多实例共享）
 const ipWaitlistHits = new Map<string, number[]>();
 const MAX_TRACKED_IPS = 5000;
-
-function isValidIpLiteral(ip: string): boolean {
-  // 校验 IPv4 或 IPv6 字面量，拒绝伪造的任意字符串
-  return /^[0-9a-fA-F:.]{3,45}$/.test(ip);
-}
 
 function getTrustedClientIp(request: Request): string {
   // Cloud Run 直连 (*.run.app) 会将真实客户端 IP 追加到 X-Forwarded-For 最右端
@@ -32,11 +29,14 @@ function getTrustedClientIp(request: Request): string {
       .map((s) => s.trim())
       .filter(Boolean);
     const candidate = parts[parts.length - 1];
-    if (candidate && isValidIpLiteral(candidate)) return candidate;
+    if (candidate && isIP(candidate) !== 0) return candidate;
   }
-  const realIp = (request.headers.get("x-real-ip") || "").trim();
-  if (realIp && isValidIpLiteral(realIp)) return realIp;
   return "unknown";
+}
+
+function hashIpForDay(ip: string, today: string): string {
+  const salt = process.env.SHOPIFY_API_SECRET || "rankpulse-check-salt";
+  return createHash("sha256").update(`${today}:${ip}:${salt}`).digest("hex").slice(0, 24);
 }
 
 function checkMemoryRateLimit(
@@ -220,7 +220,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const today = nowIso.slice(0, 10);
     const hourBucket = nowIso.slice(0, 13); // YYYY-MM-DDTHH
     const dailyKey = `daily:${today}`;
-    const ipHourKey = `ip:${ip}:${hourBucket}`;
+    const ipHash = hashIpForDay(ip, today);
+    const ipHourKey = `ip:${ipHash}:${hourBucket}`;
     const parsedDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT);
     const maxDaily =
       Number.isFinite(parsedDaily) && parsedDaily > 0 ? Math.floor(parsedDaily) : 100;

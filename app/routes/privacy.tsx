@@ -61,9 +61,10 @@ export default function PrivacyPolicyPage() {
         Upon receiving Shopify&apos;s mandatory shop redaction webhook (or upon direct
         email request), all remaining store configuration and product audit records are
         permanently erased. Waitlist emails collected via <code>/check</code> are
-        retained for up to 12 months (or until you request removal); IP rate-limit logs
-        are automatically purged within 7 days. You may unsubscribe or request full data
-        deletion at any time by emailing <strong>fly070418@gmail.com</strong>.
+        retained for up to 12 months (or until you request removal). For rate-limiting on{" "}
+        <code>/check</code>, we store only a one-way daily-salted SHA-256 hash rather
+        than raw IP addresses. You may unsubscribe or request full data deletion at any
+        time by emailing <strong>fly070418@gmail.com</strong>.
       </p>
 
       <h2>4. Contact Us</h2>
