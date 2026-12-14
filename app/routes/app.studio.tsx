@@ -951,7 +951,14 @@ export default function AiImageStudioPage() {
                         <div style={{ marginTop: 6 }}>
                           <a
                             href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(
-                              `${c.benchmarkRef.replace(/^Inspired by\s*/i, "")} ${selectedProduct?.productType || selectedProduct?.title || ""} product photography`
+                              `"${c.benchmarkRef
+                                .replace(/^Inspired by\s*/i, "")
+                                .split(/[,/&]/)[0]
+                                .trim()}" "${
+                                selectedProduct?.productType ||
+                                selectedProduct?.title ||
+                                ""
+                              }" official studio product photo`
                             )}`}
                             target="_blank"
                             rel="noreferrer"
