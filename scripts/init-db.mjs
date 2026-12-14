@@ -76,6 +76,15 @@ async function main() {
         "day" TEXT NOT NULL PRIMARY KEY,
         "count" INTEGER NOT NULL DEFAULT 0
       )`,
+      `CREATE TABLE IF NOT EXISTS ${s}."AgencyAccount" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "name" TEXT NOT NULL DEFAULT 'RankPulse Partner Agency',
+        "brandLogoUrl" TEXT NOT NULL DEFAULT '',
+        "apiKey" TEXT NOT NULL UNIQUE,
+        "shopsJson" TEXT NOT NULL DEFAULT '[]',
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "productId" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "rawAnswer" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "citationsJson" TEXT NOT NULL DEFAULT '[]'`,

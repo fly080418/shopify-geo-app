@@ -138,3 +138,13 @@ model PublicCheckDay {
   day   String @id
   count Int    @default(0)
 }
+
+model AgencyAccount {
+  id           String   @id @default(cuid())
+  name         String   @default("RankPulse Partner Agency")
+  brandLogoUrl String   @default("")
+  apiKey       String   @unique
+  shopsJson    String   @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

@@ -148,9 +148,41 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     botGoogle: botEvents.filter((e) => e.source === "bot_google").length,
   };
 
+  let openPriceAlertsCount = 0;
+  let openPriceAlerts: Array<{
+    id: string;
+    productTitle: string;
+    engine: string;
+    aiClaimedValue: string;
+    verifiedValue: string;
+  }> = [];
+  try {
+    const [cnt, rows] = await Promise.all([
+      prisma.hallucinationAlert.count({ where: { shop, fixed: false } }),
+      prisma.hallucinationAlert.findMany({
+        where: { shop, fixed: false },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+        select: {
+          id: true,
+          productTitle: true,
+          engine: true,
+          aiClaimedValue: true,
+          verifiedValue: true,
+        },
+      }),
+    ]);
+    openPriceAlertsCount = cnt;
+    openPriceAlerts = rows;
+  } catch {
+    // ignore if table not ready
+  }
+
   return json({
     shop,
     aiTraffic,
+    openPriceAlertsCount,
+    openPriceAlerts,
     hasLlmsTxt: Boolean(settings.llmsTxtContent),
     plan: settings.plan,
     planLimit,
@@ -979,6 +1011,104 @@ export default function GeoDashboard() {
               : `${t.batchOptimize} (${Math.min(5, unoptimizedCount)})`}
           </button>
         </div>
+      </div>
+
+      {/* 主入口：Price Error Guard（AI 价格与事实纠错） */}
+      <div
+        style={{
+          marginBottom: 18,
+          padding: "18px 20px",
+          borderRadius: 14,
+          border: data.openPriceAlertsCount > 0 ? "1px solid #fca5a5" : "1px solid #c7d2fe",
+          background:
+            data.openPriceAlertsCount > 0
+              ? "linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%)"
+              : "linear-gradient(135deg, #eef2ff 0%, #f0f9ff 100%)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 18 }}>🛡</span>
+              <strong style={{ fontSize: 16, color: "#0f172a" }}>
+                {uiLocale === "zh"
+                  ? "Price Error Guard — AI 价格与事实纠错主控台"
+                  : "Price Error Guard — Catch & Fix AI Price Hallucinations"}
+              </strong>
+              <span
+                style={{
+                  padding: "2px 9px",
+                  borderRadius: 999,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: data.openPriceAlertsCount > 0 ? "#fee2e2" : "#d1fae5",
+                  color: data.openPriceAlertsCount > 0 ? "#991b1b" : "#065f46",
+                }}
+              >
+                {data.openPriceAlertsCount > 0
+                  ? uiLocale === "zh"
+                    ? `${data.openPriceAlertsCount} 条待纠偏`
+                    : `${data.openPriceAlertsCount} Open Alert(s)`
+                  : uiLocale === "zh"
+                    ? "0 条未解决错价"
+                    : "0 Open Errors"}
+              </span>
+            </div>
+            <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>
+              {uiLocale === "zh"
+                ? "AI 搜索引擎报出错误价格会直接流失高意向订单。实时盲测 Perplexity / ChatGPT 报价，发现偏差一键纠偏并复查验证。"
+                : "Stop AI engines from quoting wrong prices for your SKUs. Run live blind audits on Perplexity & ChatGPT, fix discrepancies in 1 click, and re-verify."}
+            </div>
+          </div>
+          <Link
+            to="/app/citation"
+            className="rp-btn-primary"
+            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <span>🔍</span>
+            <span>
+              {data.openPriceAlertsCount > 0
+                ? uiLocale === "zh"
+                  ? "立即纠偏并复查 →"
+                  : "Fix & Re-audit Alerts →"
+                : uiLocale === "zh"
+                  ? "扫描最贵 Top 3 SKU 报价 →"
+                  : "Audit Top 3 SKU Prices →"}
+            </span>
+          </Link>
+        </div>
+
+        {data.openPriceAlerts.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {data.openPriceAlerts.map((al) => (
+              <div
+                key={al.id}
+                style={{
+                  background: "rgba(255,255,255,0.85)",
+                  border: "1px solid #fecaca",
+                  borderRadius: 8,
+                  padding: "8px 12px",
+                  fontSize: 12,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <span>
+                  <strong>{al.productTitle}</strong> ({al.engine})
+                </span>
+                <span>
+                  Shopify: <strong>{al.verifiedValue}</strong> vs AI:{" "}
+                  <strong style={{ color: "#b91c1c" }}>{al.aiClaimedValue}</strong>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 操作反馈提示 */}
