@@ -45,30 +45,30 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let syncedSummary = existing.aiSummary;
     let syncedFaqJson = existing.faqJson || "[]";
 
-    // 若商品价格变更，同步替换 aiSummary 与 faqJson 中的旧价格，防止 Offer 新价与正文旧价自相矛盾
-    let oldPrice = "";
-    if (existing.schemaJsonLd) {
-      try {
-        const parsed = JSON.parse(existing.schemaJsonLd) as {
-          "@graph"?: Array<{ offers?: { price?: string | number; lowPrice?: string | number } }>;
-        };
-        const offers = parsed["@graph"]?.[0]?.offers;
-        if (offers?.price !== undefined) oldPrice = String(offers.price);
-        else if (offers?.lowPrice !== undefined) oldPrice = String(offers.lowPrice);
-      } catch {
-        // ignore
-      }
-    }
-    if (oldPrice && oldPrice !== updatedProduct.price) {
-      const escapedOld = oldPrice.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const priceRegex = new RegExp(escapedOld, "g");
-      syncedSummary = syncedSummary.replace(priceRegex, updatedProduct.price);
-      syncedFaqJson = syncedFaqJson.replace(priceRegex, updatedProduct.price);
-    }
-
     const settings = await prisma.shopSettings.findUnique({ where: { shop } });
     const primaryDomain = settings?.primaryDomain || shop;
     if (existing.isOptimized) {
+      // 仅对已优化商品执行带严格数字边界的价格替换（绝不误伤 19.99、尺寸或年份）
+      let oldPrice = "";
+      if (existing.schemaJsonLd) {
+        try {
+          const parsed = JSON.parse(existing.schemaJsonLd) as {
+            "@graph"?: Array<{ offers?: { price?: string | number; lowPrice?: string | number } }>;
+          };
+          const offers = parsed["@graph"]?.[0]?.offers;
+          if (offers?.price !== undefined) oldPrice = String(offers.price);
+          else if (offers?.lowPrice !== undefined) oldPrice = String(offers.lowPrice);
+        } catch {
+          // ignore
+        }
+      }
+      if (oldPrice && oldPrice !== updatedProduct.price) {
+        const escapedOld = oldPrice.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const priceRegex = new RegExp(`(?<![\\d.,])${escapedOld}(?![\\d.,])`, "g");
+        syncedSummary = syncedSummary.replace(priceRegex, updatedProduct.price);
+        syncedFaqJson = syncedFaqJson.replace(priceRegex, updatedProduct.price);
+      }
+
       let faqs: Array<{ question: string; answer: string }> = [];
       try {
         faqs = JSON.parse(syncedFaqJson) as Array<{
