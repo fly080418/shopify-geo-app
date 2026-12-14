@@ -42,6 +42,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           prisma.hallucinationAlert.deleteMany({ where: { shop } }),
           prisma.processedCharge.deleteMany({ where: { shop } }),
           prisma.waitlistLead.deleteMany({ where: { storeDomain: { in: domainsToPurge } } }),
+          prisma.publicCheckDay.deleteMany({ where: { day: { startsWith: `track:${shop}:` } } }),
           prisma.shopSettings.deleteMany({ where: { shop } }),
           prisma.session.deleteMany({ where: { shop } }),
         ]);

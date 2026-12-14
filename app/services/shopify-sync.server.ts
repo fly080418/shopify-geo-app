@@ -306,7 +306,7 @@ export async function fetchShopifyProductById(
     imageUrl: node.featuredImage?.url,
     imageId: node.featuredMedia?.id || node.featuredImage?.id,
     imageAltText: node.featuredImage?.altText || "",
-    hasGeoMetafield: Boolean(node.metafield?.value),
+    hasGeoMetafield: Boolean(node.metafield?.value || node.legacySchema?.value),
   };
 }
 

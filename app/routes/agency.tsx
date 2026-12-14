@@ -8,6 +8,10 @@ export const meta: MetaFunction = () => [
   { title: "RankPulse Agency Portal — Multi-Store AI Price Guard & White-Label Reports" },
 ];
 
+function hashAgencyKey(raw: string): string {
+  return createHash("sha256").update(`rp-agency-key:${raw}`).digest("hex");
+}
+
 function hashToken(raw: string): string {
   return createHash("sha256").update(`rp-agency:${raw}`).digest("hex");
 }
@@ -17,35 +21,15 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-function hashAdminCookieToken(secret: string): string {
-  return createHash("sha256").update(`rp-admin:${secret}`).digest("hex");
-}
-
 async function resolveAgencyAuth(request: Request) {
   const cookieHeader = request.headers.get("cookie") || "";
   const adminSecret = (process.env.ADMIN_SECRET || "").trim();
-
-  // 若站长已登录 /admin（携带有效 rp_admin_token），直接免密进入超级代理视角
-  const adminMatch = cookieHeader.match(/(?:^|;\s*)rp_admin_token=([^;]+)/);
-  const adminToken = adminMatch ? decodeURIComponent(adminMatch[1]) : "";
-  if (adminToken && adminSecret.length >= 8 && safeEqual(adminToken, hashAdminCookieToken(adminSecret))) {
-    return {
-      isSuperAdmin: true,
-      agency: {
-        id: "super-admin",
-        name: "RankPulse Agency HQ",
-        brandLogoUrl: "",
-        shops: [] as string[],
-      },
-    };
-  }
 
   const match = cookieHeader.match(/(?:^|;\s*)rp_agency_token=([^;]+)/);
   const token = match ? decodeURIComponent(match[1]) : "";
   if (!token) return null;
 
   if (adminSecret.length >= 8 && safeEqual(token, hashToken(adminSecret))) {
-    // 站长超级代理视角：自动管理全部已安装店铺
     return {
       isSuperAdmin: true,
       agency: {
@@ -57,27 +41,25 @@ async function resolveAgencyAuth(request: Request) {
     };
   }
 
-  // 查找匹配的代理商账号（通过 apiKey 哈希匹配）
-  const accounts = await prisma.agencyAccount.findMany();
-  for (const acc of accounts) {
-    if (safeEqual(token, hashToken(acc.apiKey))) {
-      let shops: string[] = [];
-      try {
-        const parsed = JSON.parse(acc.shopsJson || "[]");
-        if (Array.isArray(parsed)) shops = parsed.map(String);
-      } catch {
-        shops = [];
-      }
-      return {
-        isSuperAdmin: false,
-        agency: {
-          id: acc.id,
-          name: acc.name,
-          brandLogoUrl: acc.brandLogoUrl,
-          shops,
-        },
-      };
+  // 直接按主键/唯一键精准查（token 即存储的 apiKey 哈希），不再全表扫描
+  const acc = await prisma.agencyAccount.findUnique({ where: { apiKey: token } });
+  if (acc) {
+    let shops: string[] = [];
+    try {
+      const parsed = JSON.parse(acc.shopsJson || "[]");
+      if (Array.isArray(parsed)) shops = parsed.map(String);
+    } catch {
+      shops = [];
     }
+    return {
+      isSuperAdmin: false,
+      agency: {
+        id: acc.id,
+        name: acc.name,
+        brandLogoUrl: acc.brandLogoUrl,
+        shops,
+      },
+    };
   }
   return null;
 }
@@ -190,28 +172,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const adminSecret = (process.env.ADMIN_SECRET || "").trim();
     const isHttps = new URL(request.url).protocol === "https:";
 
-    let valid = false;
+    let cookieToken = "";
     if (adminSecret.length >= 8 && safeEqual(key, adminSecret)) {
-      valid = true;
+      cookieToken = hashToken(adminSecret);
     } else if (key.length >= 8) {
-      const found = await prisma.agencyAccount.findUnique({ where: { apiKey: key } });
-      if (found) valid = true;
+      const keyHash = hashAgencyKey(key);
+      const found = await prisma.agencyAccount.findUnique({ where: { apiKey: keyHash } });
+      if (found) cookieToken = keyHash;
     }
 
-    if (valid) {
-      const token = hashToken(key);
+    if (cookieToken) {
       return redirect("/agency", {
         headers: {
-          "Set-Cookie": `rp_agency_token=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
+          "Set-Cookie": `rp_agency_token=${encodeURIComponent(cookieToken)}; Path=/agency; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
         },
       });
     }
     await new Promise((r) => setTimeout(r, 800));
-    const hint =
-      adminSecret.length < 8
-        ? "服务端尚未在 Cloud Run 配置有效的 ADMIN_SECRET（需 ≥8 位），请先在 /admin 创建 Agency Key 或配置 ADMIN_SECRET"
-        : "密钥不匹配：请确认输入的是 Cloud Run 中的 ADMIN_SECRET 或在 /admin 生成的 rpa_... Agency Key";
-    return json({ ok: false, message: hint }, { status: 403 });
+    return json({ ok: false, message: "无效的访问密钥，请检查后重试" }, { status: 403 });
   }
 
   const auth = await resolveAgencyAuth(request);
@@ -219,7 +197,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "save_branding" && !auth.isSuperAdmin) {
     const name = String(fd.get("name") || "").trim().slice(0, 80) || "Partner Agency";
-    const brandLogoUrl = String(fd.get("brandLogoUrl") || "").trim().slice(0, 300);
+    const rawLogo = String(fd.get("brandLogoUrl") || "").trim().slice(0, 300);
+    const brandLogoUrl = /^https:\/\//i.test(rawLogo) ? rawLogo : "";
     await prisma.agencyAccount.update({
       where: { id: auth.agency.id },
       data: { name, brandLogoUrl },

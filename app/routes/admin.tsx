@@ -19,8 +19,8 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function checkAdminAuth(request: Request): boolean {
-  const secret = process.env.ADMIN_SECRET;
-  if (!secret || secret.trim().length < 8) return false;
+  const secret = (process.env.ADMIN_SECRET || "").trim();
+  if (secret.length < 8) return false;
 
   const headerKey = request.headers.get("x-admin-secret") || "";
   if (headerKey && safeEqual(headerKey, secret)) return true;
@@ -116,14 +116,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const intent = String(fd.get("intent") || "");
 
   if (intent === "login") {
-    const secret = process.env.ADMIN_SECRET || "";
-    const inputKey = String(fd.get("secret") || "");
-    if (secret.trim().length >= 8 && safeEqual(inputKey, secret)) {
+    const secret = (process.env.ADMIN_SECRET || "").trim();
+    const inputKey = String(fd.get("secret") || "").trim();
+    if (secret.length >= 8 && safeEqual(inputKey, secret)) {
       const token = expectedCookieToken(secret);
       const isHttps = new URL(request.url).protocol === "https:";
       return redirect("/admin", {
         headers: {
-          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
+          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/admin; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
         },
       });
     }
@@ -141,19 +141,28 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const shopsList = shopsRaw
       .split(/[\n,]+/)
       .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-    const apiKey = `rpa_${randomBytes(16).toString("hex")}`;
+      .filter((s) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(s));
+    const rawKey = `rpa_${randomBytes(16).toString("hex")}`;
+    const keyHash = createHash("sha256").update(`rp-agency-key:${rawKey}`).digest("hex");
     await prisma.agencyAccount.create({
       data: {
         name,
-        apiKey,
+        apiKey: keyHash,
         shopsJson: JSON.stringify(shopsList),
       },
     });
     return json({
       ok: true,
-      message: `已创建 Agency 账号「${name}」，请妥善复制一次性 Agency Key：${apiKey}（绑定 ${shopsList.length} 家店铺）`,
+      message: `已创建 Agency 账号「${name}」（仅存 SHA-256 哈希），请立即复制一次性 Agency Key（关闭后无法找回）：${rawKey}（绑定 ${shopsList.length} 家店铺）`,
     });
+  }
+
+  if (intent === "delete_agency") {
+    const agencyId = String(fd.get("agencyId") || "");
+    if (agencyId) {
+      await prisma.agencyAccount.delete({ where: { id: agencyId } }).catch(() => {});
+    }
+    return json({ ok: true, message: "已吊销并删除该 Agency 账号" });
   }
 
   const shop = String(fd.get("shop") || "");
@@ -416,6 +425,7 @@ export default function AdminDashboard() {
                   <th style={{ padding: "8px 10px" }}>Key（脱敏）</th>
                   <th style={{ padding: "8px 10px" }}>绑定店铺</th>
                   <th style={{ padding: "8px 10px" }}>创建时间</th>
+                  <th style={{ padding: "8px 10px" }}>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -425,6 +435,15 @@ export default function AdminDashboard() {
                     <td style={{ padding: "8px 10px", fontFamily: "monospace" }}>{a.apiKeyMasked}</td>
                     <td style={{ padding: "8px 10px", color: "#475569" }}>{a.shopsJson}</td>
                     <td style={{ padding: "8px 10px", color: "#64748b" }}>{a.createdAt.slice(0, 10)}</td>
+                    <td style={{ padding: "8px 10px" }}>
+                      <Form method="post">
+                        <input type="hidden" name="intent" value="delete_agency" />
+                        <input type="hidden" name="agencyId" value={a.id} />
+                        <button type="submit" style={{ padding: "3px 8px", fontSize: 11, borderRadius: 6, border: "1px solid #fecaca", background: "#fef2f2", color: "#991b1b", cursor: "pointer" }}>
+                          吊销
+                        </button>
+                      </Form>
+                    </td>
                   </tr>
                 ))}
               </tbody>
