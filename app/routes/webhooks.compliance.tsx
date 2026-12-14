@@ -30,10 +30,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           where: { shop },
           select: { primaryDomain: true },
         });
+        const baseDomains = [shop.toLowerCase(), (settingsRow?.primaryDomain || "").toLowerCase()]
+          .map((d) => d.replace(/^www\./, "").trim())
+          .filter(Boolean);
         const domainsToPurge = Array.from(
-          new Set(
-            [shop.toLowerCase(), (settingsRow?.primaryDomain || "").toLowerCase()].filter(Boolean)
-          )
+          new Set(baseDomains.flatMap((d) => [d, `www.${d}`]))
         );
         await Promise.all([
           prisma.productGeoRecord.deleteMany({ where: { shop } }),
