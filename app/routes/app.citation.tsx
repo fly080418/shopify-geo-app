@@ -181,18 +181,39 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           },
         });
         batchAudits.push(res);
-        if (res.status !== "PASS") {
+        if (res.status === "PRICE_MISMATCH" || res.status === "CURRENCY_MISMATCH") {
           await prisma.hallucinationAlert
             .create({
               data: {
                 shop,
+                productId: target.id,
                 productTitle: res.productTitle,
                 engine,
-                errorType: "price_discrepancy",
+                errorType:
+                  res.status === "CURRENCY_MISMATCH"
+                    ? "currency_mismatch"
+                    : "price_discrepancy",
                 aiClaimedValue: res.aiClaimedPrice,
                 verifiedValue: res.actualPrice,
+                rawAnswer: res.rawAiAnswer.slice(0, 2000),
+                citationsJson: JSON.stringify(res.citations || []),
                 fixed: false,
               },
+            })
+            .catch(() => {});
+        } else if (res.status === "PASS") {
+          await prisma.hallucinationAlert
+            .updateMany({
+              where: {
+                shop,
+                engine,
+                fixed: false,
+                OR: [
+                  { productId: target.id },
+                  { productId: "", productTitle: res.productTitle },
+                ],
+              },
+              data: { fixed: true },
             })
             .catch(() => {});
         }
@@ -252,6 +273,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           .create({
             data: {
               shop,
+              productId: target.id,
               productTitle: hallucinationAudit.productTitle,
               engine,
               errorType:
@@ -267,10 +289,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           })
           .catch(() => {});
       } else if (hallucinationAudit.status === "PASS") {
-        // 只有经过同一引擎的真实联网盲测复查确认 PASS 时，才关闭该引擎下该商品的历史未解决告警
+        // 只有经过同一引擎的真实联网盲测复查确认 PASS 时，才按 productId + engine 关闭该商品的历史未解决告警
         await prisma.hallucinationAlert
           .updateMany({
-            where: { shop, productTitle: hallucinationAudit.productTitle, engine, fixed: false },
+            where: {
+              shop,
+              engine,
+              fixed: false,
+              OR: [
+                { productId: target.id },
+                { productId: "", productTitle: hallucinationAudit.productTitle },
+              ],
+            },
             data: { fixed: true },
           })
           .catch(() => {});
@@ -1182,20 +1212,26 @@ export default function CitationLabPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>
                   {isZh
-                    ? `批量扫描完成：共检测 ${batchAudits.length} 个 SKU，发现 ${batchAudits.filter((a) => a.status !== "PASS").length} 个存在 AI 报价/规格幻觉风险`
-                    : `Batch Scan Complete: ${batchAudits.filter((a) => a.status !== "PASS").length} / ${batchAudits.length} SKUs flagged for AI hallucination risk`}
+                    ? `批量扫描完成：共检测 ${batchAudits.length} 个 SKU，发现 ${batchAudits.filter((a) => a.status === "PRICE_MISMATCH" || a.status === "CURRENCY_MISMATCH").length} 个存在价格/币种不一致，${batchAudits.filter((a) => a.status === "PRICE_NOT_FOUND" || a.status === "CURRENCY_AMBIGUOUS").length} 个未被索引或币种不明确`
+                    : `Batch Scan Complete: ${batchAudits.filter((a) => a.status === "PRICE_MISMATCH" || a.status === "CURRENCY_MISMATCH").length} mismatch(es), ${batchAudits.filter((a) => a.status === "PRICE_NOT_FOUND" || a.status === "CURRENCY_AMBIGUOUS").length} unindexed/ambiguous out of ${batchAudits.length} SKUs`}
                 </div>
-                {batchAudits.map((item) => (
+                {batchAudits.map((item) => {
+                  const isMismatch =
+                    item.status === "PRICE_MISMATCH" || item.status === "CURRENCY_MISMATCH";
+                  const isNotice =
+                    item.status === "PRICE_NOT_FOUND" || item.status === "CURRENCY_AMBIGUOUS";
+                  return (
                   <div
                     key={item.productTitle}
                     style={{
                       padding: 12,
                       borderRadius: 10,
-                      border:
-                        item.status === "PASS"
-                          ? "1px solid #a7f3d0"
-                          : "1px solid #fecaca",
-                      background: item.status === "PASS" ? "#ecfdf5" : "#fef2f2",
+                      border: isMismatch
+                        ? "1px solid #fecaca"
+                        : isNotice
+                          ? "1px solid #fde68a"
+                          : "1px solid #a7f3d0",
+                      background: isMismatch ? "#fef2f2" : isNotice ? "#fffbeb" : "#ecfdf5",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
@@ -1215,7 +1251,7 @@ export default function CitationLabPage() {
                     </div>
                     <Button
                       size="slim"
-                      variant={item.status === "PASS" ? "secondary" : "primary"}
+                      variant={isMismatch ? "primary" : "secondary"}
                       disabled={isSubmitting}
                       onClick={() => {
                         const fd = new FormData();
@@ -1234,21 +1270,29 @@ export default function CitationLabPage() {
                       {isZh ? "✦ 一键纠偏" : "✦ 1-Click Fix"}
                     </Button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
-            {hallucinationAudit && (
+            {hallucinationAudit && (() => {
+              const isMismatch =
+                hallucinationAudit.status === "PRICE_MISMATCH" ||
+                hallucinationAudit.status === "CURRENCY_MISMATCH";
+              const isNotice =
+                hallucinationAudit.status === "PRICE_NOT_FOUND" ||
+                hallucinationAudit.status === "CURRENCY_AMBIGUOUS";
+              return (
               <div
                 style={{
                   padding: 14,
                   borderRadius: 10,
-                  border:
-                    hallucinationAudit.status === "PASS"
-                      ? "1px solid #a7f3d0"
-                      : "1px solid #fecaca",
-                  background:
-                    hallucinationAudit.status === "PASS" ? "#ecfdf5" : "#fef2f2",
+                  border: isMismatch
+                    ? "1px solid #fecaca"
+                    : isNotice
+                      ? "1px solid #fde68a"
+                      : "1px solid #a7f3d0",
+                  background: isMismatch ? "#fef2f2" : isNotice ? "#fffbeb" : "#ecfdf5",
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
@@ -1261,16 +1305,28 @@ export default function CitationLabPage() {
                   </strong>
                   <Badge
                     tone={
-                      hallucinationAudit.status === "PASS" ? "success" : "critical"
+                      isMismatch ? "critical" : isNotice ? "attention" : "success"
                     }
                   >
                     {hallucinationAudit.status === "PASS"
                       ? isZh
-                        ? "✓ 合规一致"
+                        ? "✓ 价格与币种一致"
                         : "✓ Grounded & Accurate"
-                      : isZh
-                        ? "⚠ 发现幻觉/偏差风险"
-                        : "⚠ Hallucination Risk Detected"}
+                      : hallucinationAudit.status === "PRICE_NOT_FOUND"
+                        ? isZh
+                          ? "ℹ 未被 AI 索引价格"
+                          : "ℹ Price Not Indexed"
+                        : hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
+                          ? isZh
+                            ? "ℹ 币种符号不明确"
+                            : "ℹ Currency Ambiguous"
+                          : hallucinationAudit.status === "CURRENCY_MISMATCH"
+                            ? isZh
+                              ? "⚠ 币种不一致"
+                              : "⚠ Currency Mismatch"
+                            : isZh
+                              ? "⚠ 价格不一致风险"
+                              : "⚠ Price Discrepancy"}
                   </Badge>
                 </InlineStack>
                 <div style={{ fontSize: 12, color: "#334155" }}>
@@ -1280,6 +1336,36 @@ export default function CitationLabPage() {
                   {hallucinationAudit.aiClaimedPrice} ·{" "}
                   <span style={{ color: "#64748b" }}>{hallucinationAudit.engineLabel}</span>
                 </div>
+                {Array.isArray(hallucinationAudit.citations) && hallucinationAudit.citations.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {hallucinationAudit.citations.map((url: string, idx: number) => {
+                      let host = `Source #${idx + 1}`;
+                      try {
+                        host = new URL(url).hostname.replace(/^www\./, "");
+                      } catch {
+                        // ignore
+                      }
+                      return (
+                        <a
+                          key={idx}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            fontSize: 11,
+                            color: "#0369a1",
+                            background: "#e0f2fe",
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            textDecoration: "none",
+                          }}
+                        >
+                          {host} ↗
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
                 {hallucinationAudit.rawAiAnswer && (
                   <div
                     style={{
@@ -1334,7 +1420,8 @@ export default function CitationLabPage() {
                   </Button>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </BlockStack>
         </Card>
 

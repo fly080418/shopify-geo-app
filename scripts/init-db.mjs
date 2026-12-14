@@ -78,6 +78,7 @@ async function main() {
         "day" TEXT NOT NULL PRIMARY KEY,
         "count" INTEGER NOT NULL DEFAULT 0
       )`,
+      `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "productId" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "rawAnswer" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "citationsJson" TEXT NOT NULL DEFAULT '[]'`,
       `CREATE INDEX IF NOT EXISTS "ProductGeoRecord_shop_isOptimized_updatedAt_idx" ON ${s}."ProductGeoRecord"("shop", "isOptimized", "updatedAt")`,

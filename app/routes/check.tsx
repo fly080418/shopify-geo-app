@@ -644,25 +644,33 @@ export default function PublicAiVisibilityCheck() {
                 )}
                 {lastChecked.report.citations.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: lastChecked.report.rawAnswer ? 10 : 0 }}>
-                    {lastChecked.report.citations.map((url, idx) => (
-                      <a
-                        key={idx}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{
-                          fontSize: 11,
-                          color: "#7dd3fc",
-                          background: "rgba(14, 165, 233, 0.12)",
-                          border: "1px solid rgba(14, 165, 233, 0.3)",
-                          borderRadius: 6,
-                          padding: "3px 8px",
-                          textDecoration: "none",
-                        }}
-                      >
-                        Source #{idx + 1} ↗
-                      </a>
-                    ))}
+                    {lastChecked.report.citations.map((url, idx) => {
+                      let hostLabel = `Source #${idx + 1}`;
+                      try {
+                        hostLabel = new URL(url).hostname.replace(/^www\./, "");
+                      } catch {
+                        // keep fallback
+                      }
+                      return (
+                        <a
+                          key={idx}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            fontSize: 11,
+                            color: "#7dd3fc",
+                            background: "rgba(14, 165, 233, 0.12)",
+                            border: "1px solid rgba(14, 165, 233, 0.3)",
+                            borderRadius: 6,
+                            padding: "3px 8px",
+                            textDecoration: "none",
+                          }}
+                        >
+                          {hostLabel} ↗
+                        </a>
+                      );
+                    })}
                   </div>
                 )}
                 {lastChecked.report.rawAnswer && (

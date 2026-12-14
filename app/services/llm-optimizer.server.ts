@@ -532,8 +532,7 @@ export interface HallucinationAuditResult {
     | "PRICE_MISMATCH"
     | "CURRENCY_MISMATCH"
     | "CURRENCY_AMBIGUOUS"
-    | "PRICE_NOT_FOUND"
-    | "HALLUCINATION_DETECTED";
+    | "PRICE_NOT_FOUND";
   engineLabel: string;
   discrepancies: string[];
   correctionSummary: string;
