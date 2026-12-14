@@ -291,7 +291,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
                 shop,
                 engine,
                 fixed: false,
-                ...(res.status === "CURRENCY_AMBIGUOUS" ? { errorType: "price_discrepancy" } : {}),
+                ...(res.status === "CURRENCY_AMBIGUOUS"
+                  ? { errorType: { in: ["price_discrepancy", "price_or_spec_discrepancy"] } }
+                  : {}),
                 OR: [
                   { productId: target.id },
                   { productId: "", productTitle: res.productTitle },
@@ -405,7 +407,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               engine,
               fixed: false,
               ...(hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
-                ? { errorType: "price_discrepancy" }
+                ? { errorType: { in: ["price_discrepancy", "price_or_spec_discrepancy"] } }
                 : {}),
               OR: [
                 { productId: target.id },
