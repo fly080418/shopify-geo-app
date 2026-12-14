@@ -18,20 +18,25 @@ export const meta: MetaFunction = () => [
 const ipWaitlistHits = new Map<string, number[]>();
 const MAX_TRACKED_IPS = 5000;
 
+function isValidIpLiteral(ip: string): boolean {
+  // 校验 IPv4 或 IPv6 字面量，拒绝伪造的任意字符串
+  return /^[0-9a-fA-F:.]{3,45}$/.test(ip);
+}
+
 function getTrustedClientIp(request: Request): string {
-  const cfIp = request.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
-  // GCP / Cloud Run Load Balancer 会在 X-Forwarded-For 末尾追加转发规则 IP，倒数第二段为真实客户端 IP
+  // Cloud Run 直连 (*.run.app) 会将真实客户端 IP 追加到 X-Forwarded-For 最右端
   const xff = request.headers.get("x-forwarded-for");
   if (xff) {
     const parts = xff
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    if (parts.length >= 2) return parts[parts.length - 2];
-    if (parts.length === 1) return parts[0];
+    const candidate = parts[parts.length - 1];
+    if (candidate && isValidIpLiteral(candidate)) return candidate;
   }
-  return request.headers.get("x-real-ip") || "unknown";
+  const realIp = (request.headers.get("x-real-ip") || "").trim();
+  if (realIp && isValidIpLiteral(realIp)) return realIp;
+  return "unknown";
 }
 
 function checkMemoryRateLimit(
@@ -210,18 +215,29 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    // 持久化 IP 限流 + 原子全局日预算（Postgres 共享，防并发击穿与多实例摊薄）
-    const today = new Date().toISOString().slice(0, 10);
-    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    // 原子化单 IP 小时限流 + 全局日预算（均走 PublicCheckDay 的 createMany(skipDuplicates) + 条件 updateMany，彻底防并发击穿与 P2002）
+    const nowIso = new Date().toISOString();
+    const today = nowIso.slice(0, 10);
+    const hourBucket = nowIso.slice(0, 13); // YYYY-MM-DDTHH
+    const dailyKey = `daily:${today}`;
+    const ipHourKey = `ip:${ip}:${hourBucket}`;
     const parsedDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT);
     const maxDaily =
       Number.isFinite(parsedDaily) && parsedDaily > 0 ? Math.floor(parsedDaily) : 100;
 
-    const ipRecentCount = await prisma.publicCheckLog.count({
-      where: { ip, createdAt: { gte: oneHourAgo } },
+    await prisma.publicCheckDay.createMany({
+      data: [
+        { day: ipHourKey, count: 0 },
+        { day: dailyKey, count: 0 },
+      ],
+      skipDuplicates: true,
     });
 
-    if (ipRecentCount >= 5) {
+    const ipClaimed = await prisma.publicCheckDay.updateMany({
+      where: { day: ipHourKey, count: { lt: 5 } },
+      data: { count: { increment: 1 } },
+    });
+    if (ipClaimed.count === 0) {
       return json(
         {
           ok: false,
@@ -232,18 +248,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
-    // 原子预扣全局日预算：确保并发请求无法击穿 maxDaily 上限
-    await prisma.publicCheckDay.upsert({
-      where: { day: today },
-      update: {},
-      create: { day: today, count: 0 },
-    });
     const budgetClaimed = await prisma.publicCheckDay.updateMany({
-      where: { day: today, count: { lt: maxDaily } },
+      where: { day: dailyKey, count: { lt: maxDaily } },
       data: { count: { increment: 1 } },
     });
-
     if (budgetClaimed.count === 0) {
+      // 退还刚扣的单 IP 计数
+      await prisma.publicCheckDay
+        .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+        .catch(() => {});
       return json(
         {
           ok: false,
@@ -252,17 +265,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         },
         { status: 429 }
       );
-    }
-
-    const logEntry = await prisma.publicCheckLog.create({
-      data: { ip, day: today },
-      select: { id: true },
-    });
-
-    // 2% 抽样清理 7 天前旧 IP 限流日志，符合隐私政策保留期限
-    if (Math.random() < 0.02) {
-      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      prisma.publicCheckLog.deleteMany({ where: { createdAt: { lt: cutoff } } }).catch(() => {});
     }
 
     try {
@@ -292,14 +294,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         },
       });
     } catch (err) {
-      // 上游失败时退还本次 IP 计数与全局日预算
+      // 上游失败时原子退还单 IP 计数与全局日预算
       await Promise.all([
-        prisma.publicCheckLog.delete({ where: { id: logEntry.id } }).catch(() => {}),
         prisma.publicCheckDay
-          .updateMany({
-            where: { day: today, count: { gt: 0 } },
-            data: { count: { decrement: 1 } },
-          })
+          .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+          .catch(() => {}),
+        prisma.publicCheckDay
+          .updateMany({ where: { day: dailyKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
           .catch(() => {}),
       ]);
       console.error("[/check] live AI check failed:", err);
