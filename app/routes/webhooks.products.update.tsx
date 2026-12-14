@@ -8,7 +8,6 @@ import {
 } from "../services/geo-analyzer.server";
 import {
   fetchShopifyProductById,
-  fetchShopPrimaryDomain,
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
@@ -44,7 +43,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const audit = auditProductGeo(updatedProduct);
     let schemaJsonLd = existing.schemaJsonLd;
 
-    const primaryDomain = await fetchShopPrimaryDomain(admin, shop);
+    const settings = await prisma.shopSettings.findUnique({ where: { shop } });
+    const primaryDomain = settings?.primaryDomain || shop;
     if (existing.isOptimized) {
       let faqs: Array<{ question: string; answer: string }> = [];
       try {
@@ -76,7 +76,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
 
     // 同步刷新 llms.txt 缓存中的商品标题与链接
-    const settings = await prisma.shopSettings.findUnique({ where: { shop } });
     if (settings?.llmsTxtContent) {
       const topProducts = await prisma.productGeoRecord.findMany({
         where: { shop },
@@ -84,7 +83,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         take: 100,
       });
       const llmsTxtContent = buildLlmsTxt({
-        shopDomain: shop,
+        shopDomain: primaryDomain,
         brandSummary: settings.brandSummary,
         shippingPolicyText: settings.shippingPolicyText,
         returnPolicyText: settings.returnPolicyText,

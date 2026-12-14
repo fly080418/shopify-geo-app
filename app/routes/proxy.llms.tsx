@@ -73,7 +73,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   });
 
   const content = buildLlmsTxt({
-    shopDomain: shop,
+    shopDomain: settings?.primaryDomain || shop,
     brandSummary: settings?.brandSummary || "",
     shippingPolicyText: settings?.shippingPolicyText || "",
     returnPolicyText: settings?.returnPolicyText || "",

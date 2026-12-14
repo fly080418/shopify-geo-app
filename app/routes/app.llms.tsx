@@ -43,7 +43,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const preview =
     settings.llmsTxtContent ||
     buildLlmsTxt({
-      shopDomain: shop,
+      shopDomain: settings?.primaryDomain || shop,
       brandSummary: settings.brandSummary,
       shippingPolicyText: settings.shippingPolicyText,
       returnPolicyText: settings.returnPolicyText,
@@ -73,17 +73,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const shippingPolicyText = String(formData.get("shippingPolicyText") || "");
   const returnPolicyText = String(formData.get("returnPolicyText") || "");
 
-  const [products, collections] = await Promise.all([
+  const [products, collections, settings] = await Promise.all([
     prisma.productGeoRecord.findMany({
       where: { shop },
       orderBy: { geoScore: "desc" },
       take: 100,
     }),
     fetchShopifyCollections(admin, 25),
+    prisma.shopSettings.findUnique({ where: { shop } }),
   ]);
 
   const llmsTxtContent = buildLlmsTxt({
-    shopDomain: shop,
+    shopDomain: settings?.primaryDomain || shop,
     brandSummary,
     shippingPolicyText,
     returnPolicyText,

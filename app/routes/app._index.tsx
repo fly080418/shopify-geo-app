@@ -22,6 +22,7 @@ import {
 } from "../services/geo-analyzer.server";
 import {
   fetchShopifyProducts,
+  fetchShopPrimaryDomain,
   saveGeoSchemaMetafield,
   updateProductImageAltText,
 } from "../services/shopify-sync.server";
@@ -45,7 +46,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
 
-  const settings = await getMonthlyShopSettings(shop);
+  let settings = await getMonthlyShopSettings(shop);
+  if (!settings.primaryDomain) {
+    const detected = await fetchShopPrimaryDomain(admin, shop);
+    settings = await prisma.shopSettings.update({
+      where: { shop },
+      data: { primaryDomain: detected },
+    });
+  }
+  const primaryDomain = settings.primaryDomain || shop;
 
   let shopifyProducts: Awaited<ReturnType<typeof fetchShopifyProducts>> = [];
   try {
@@ -74,7 +83,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             answer: string;
           }>;
           syncedSchema = buildProductJsonLd({
-            shopDomain: shop,
+            shopDomain: primaryDomain,
             product: p,
             aiSummary: existing.aiSummary,
             faqs,
@@ -195,7 +204,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "single");
 
-  const settings = await getMonthlyShopSettings(shop);
+  let settings = await getMonthlyShopSettings(shop);
+  if (!settings.primaryDomain) {
+    const detected = await fetchShopPrimaryDomain(admin, shop);
+    settings = await prisma.shopSettings.update({
+      where: { shop },
+      data: { primaryDomain: detected },
+    });
+  }
+  const primaryDomain = settings.primaryDomain || shop;
 
   if (intent === "settings") {
     const targetLanguage = String(formData.get("targetLanguage") || "English");
@@ -261,7 +278,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           answer: string;
         }>;
         updatedSchema = buildProductJsonLd({
-          shopDomain: shop,
+          shopDomain: settings.primaryDomain || shop,
           product: { ...target, imageAltText: llmOutput.imageAltText },
           aiSummary: existing.aiSummary,
           imageAltText: llmOutput.imageAltText,
@@ -340,7 +357,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         answer: string;
       }>;
       updatedSchema = buildProductJsonLd({
-        shopDomain: shop,
+        shopDomain: settings.primaryDomain || shop,
         product: { ...target, imageAltText: llmOutput.imageAltText },
         aiSummary: existing.aiSummary,
         imageAltText: llmOutput.imageAltText,
@@ -413,7 +430,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         brandVoice: settings.brandVoice,
       });
       const schemaJsonLd = buildProductJsonLd({
-        shopDomain: shop,
+        shopDomain: settings.primaryDomain || shop,
         product: target,
         aiSummary: llmOutput.aiSummary,
         imageAltText: llmOutput.imageAltText,
@@ -487,7 +504,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         brandVoice: settings.brandVoice,
       });
   const schemaJsonLd = buildProductJsonLd({
-    shopDomain: shop,
+    shopDomain: settings.primaryDomain || shop,
     product: target,
     aiSummary: llmOutput.aiSummary,
     imageAltText: llmOutput.imageAltText,

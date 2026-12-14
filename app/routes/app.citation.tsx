@@ -122,6 +122,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "simulate");
   const query = String(formData.get("query") || "").trim();
+  const actionSettings = await getMonthlyShopSettings(shop);
+  const primaryDomain = actionSettings.primaryDomain || shop;
   const engine = (String(formData.get("engine") || "chatgpt") === "perplexity"
     ? "perplexity"
     : "chatgpt") as CitationEngine;
@@ -163,7 +165,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     for (const target of targets) {
       try {
         const res = await auditAiHallucination({
-          shopDomain: shop,
+          shopDomain: primaryDomain,
           engine,
           product: {
             title: target.title,
@@ -224,7 +226,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     try {
       const hallucinationAudit = await auditAiHallucination({
-        shopDomain: shop,
+        shopDomain: primaryDomain,
         engine,
         product: {
           title: target.title,
@@ -349,7 +351,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
 
     const schemaJsonLd = buildProductJsonLd({
-      shopDomain: shop,
+      shopDomain: primaryDomain,
       product: target,
       aiSummary: llmOutput.aiSummary,
       faqs: llmOutput.faqs,
@@ -407,7 +409,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     const updatedSim = await simulateAiCitation({
       query: query || `best ${target.title}`,
-      shopDomain: shop,
+      shopDomain: primaryDomain,
       engine,
       products: products.map((p) => ({
         title: p.title,
@@ -444,7 +446,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   try {
     const result = await simulateAiCitation({
       query,
-      shopDomain: shop,
+      shopDomain: primaryDomain,
       engine,
       products: products.map((p) => ({
         title: p.title,

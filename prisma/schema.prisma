@@ -30,6 +30,7 @@ model Session {
 model ShopSettings {
   id                 String   @id @default(cuid())
   shop               String   @unique
+  primaryDomain      String   @default("")
   plan                String   @default("FREE") // FREE | STARTER | PRO
   optimizedCount      Int      @default(0)
   imageGenCount       Int      @default(0)

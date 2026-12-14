@@ -9,7 +9,6 @@ import {
 import { generateGeoOptimization } from "../services/llm-optimizer.server";
 import {
   fetchShopifyProductById,
-  fetchShopPrimaryDomain,
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
@@ -40,7 +39,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return new Response(null, { status: 200 });
     }
 
-    const primaryDomain = await fetchShopPrimaryDomain(admin, shop);
+    const primaryDomain = settings.primaryDomain || shop;
     const llmOutput = await generateGeoOptimization(product, {
       targetLanguage: settings.targetLanguage,
       brandVoice: settings.brandVoice,
@@ -90,7 +89,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       take: 100,
     });
     const llmsTxtContent = buildLlmsTxt({
-      shopDomain: shop,
+      shopDomain: primaryDomain,
       brandSummary: settings.brandSummary,
       shippingPolicyText: settings.shippingPolicyText,
       returnPolicyText: settings.returnPolicyText,
