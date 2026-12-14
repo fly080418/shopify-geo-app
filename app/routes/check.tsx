@@ -200,7 +200,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const today = nowIso.slice(0, 10);
     const hourBucket = nowIso.slice(0, 13); // YYYY-MM-DDTHH
     const dailyKey = `daily:${today}`;
-    const ipHash = hashIpForDay(ip, today);
+    let ipHash = "";
+    try {
+      ipHash = hashIpForDay(ip, today);
+    } catch (saltErr) {
+      console.error("[/check] IP hashing configuration error:", saltErr);
+      return json(
+        {
+          ok: false,
+          step: "error" as const,
+          error: "Service temporarily unavailable. Please try again later.",
+        },
+        { status: 503 }
+      );
+    }
     const ipHourKey = `ip:${ipHash}:${hourBucket}`;
     const parsedDaily = Number(process.env.PUBLIC_CHECK_DAILY_LIMIT);
     const maxDaily =

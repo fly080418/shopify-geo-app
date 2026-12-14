@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
+let lastUnknownIpWarnAt = 0;
+
 function stripPortIfNeeded(raw: string): string {
   const s = raw.trim();
   if (isIP(s) !== 0) return s;
@@ -25,7 +27,11 @@ export function getTrustedClientIp(request: Request): string {
   }
   const realIp = stripPortIfNeeded(request.headers.get("x-real-ip") || "");
   if (realIp) return realIp;
-  console.warn("[/check] Could not extract valid client IP from headers; falling back to 'unknown' bucket");
+  const now = Date.now();
+  if (now - lastUnknownIpWarnAt > 60_000) {
+    lastUnknownIpWarnAt = now;
+    console.warn("[/check] Could not extract valid client IP from headers; falling back to 'unknown' bucket");
+  }
   return "unknown";
 }
 
