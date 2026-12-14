@@ -71,9 +71,7 @@ async function main() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE INDEX IF NOT EXISTS "WaitlistLead_createdAt_idx" ON ${s}."WaitlistLead"("createdAt")`,
-      `DELETE FROM ${s}."WaitlistLead" a USING ${s}."WaitlistLead" b WHERE a."email" = b."email" AND a."storeDomain" = b."storeDomain" AND (a."createdAt" < b."createdAt" OR (a."createdAt" = b."createdAt" AND a."id" < b."id"))`,
       `CREATE UNIQUE INDEX IF NOT EXISTS "WaitlistLead_email_storeDomain_key" ON ${s}."WaitlistLead"("email", "storeDomain")`,
-      `DROP TABLE IF EXISTS ${s}."PublicCheckLog"`,
       `CREATE TABLE IF NOT EXISTS ${s}."PublicCheckDay" (
         "day" TEXT NOT NULL PRIMARY KEY,
         "count" INTEGER NOT NULL DEFAULT 0

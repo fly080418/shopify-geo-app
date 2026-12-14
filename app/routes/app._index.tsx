@@ -263,6 +263,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let failed = 0;
     let lastError = "";
     for (const target of missingAlt) {
+      const slot = await prisma.shopSettings.updateMany({
+        where: { shop, optimizedCount: { lt: limit } },
+        data: { optimizedCount: { increment: 1 } },
+      });
+      if (slot.count === 0) break;
       try {
         const llmOutput = await generateGeoOptimization(target, {
           targetLanguage: settings.targetLanguage,
@@ -315,17 +320,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         });
         fixed += 1;
       } catch (err) {
+        await prisma.shopSettings
+          .updateMany({ where: { shop, optimizedCount: { gt: 0 } }, data: { optimizedCount: { decrement: 1 } } })
+          .catch(() => {});
         failed += 1;
         lastError = err instanceof Error ? err.message : "AI engine error";
         console.error(`batch_fix_image failed for ${target.id}:`, err);
       }
-    }
-
-    if (fixed > 0) {
-      await prisma.shopSettings.update({
-        where: { shop },
-        data: { optimizedCount: { increment: fixed } },
-      });
     }
 
     if (fixed === 0 && failed > 0) {
@@ -475,6 +476,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let failed = 0;
     let lastError = "";
     for (const target of candidates) {
+      const slot = await prisma.shopSettings.updateMany({
+        where: { shop, optimizedCount: { lt: limit } },
+        data: { optimizedCount: { increment: 1 } },
+      });
+      if (slot.count === 0) break;
       try {
         const llmOutput = await generateGeoOptimization(target, {
           targetLanguage: settings.targetLanguage,
@@ -529,17 +535,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         });
         count += 1;
       } catch (err) {
+        await prisma.shopSettings
+          .updateMany({ where: { shop, optimizedCount: { gt: 0 } }, data: { optimizedCount: { decrement: 1 } } })
+          .catch(() => {});
         failed += 1;
         lastError = err instanceof Error ? err.message : "AI engine error";
         console.error(`batch optimize failed for ${target.id}:`, err);
       }
-    }
-
-    if (count > 0) {
-      await prisma.shopSettings.update({
-        where: { shop },
-        data: { optimizedCount: { increment: count } },
-      });
     }
 
     if (count === 0 && failed > 0) {
