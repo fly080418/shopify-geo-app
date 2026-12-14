@@ -15,6 +15,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const ogImage = "https://rankpulse-geo-585472031705.europe-west1.run.app/templates/hero_editorial.png";
   return [
     { title },
+    { name: "robots", content: "noindex, nofollow" },
     { name: "description", content: desc },
     { property: "og:title", content: title },
     { property: "og:description", content: desc },
@@ -27,7 +28,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   ];
 };
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const id = String(params.id || "").trim();
   if (!id || id.length > 64) {
     return json({ found: false as const }, { status: 404 });
@@ -41,7 +42,13 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   let top3: Array<{ rank: number; brand: string; reason: string }> = [];
   try {
     const parsed = JSON.parse(row.top3Json || "[]");
-    if (Array.isArray(parsed)) top3 = parsed.slice(0, 3);
+    if (Array.isArray(parsed)) {
+      top3 = parsed.slice(0, 3).map((b: Record<string, unknown>, idx: number) => ({
+        rank: Number(b?.rank || idx + 1),
+        brand: String(b?.brand || "Unknown"),
+        reason: String(b?.reason || ""),
+      }));
+    }
   } catch {
     top3 = [];
   }
@@ -58,6 +65,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 
   return json({
     found: true as const,
+    shareUrl: request.url,
     report: {
       id: row.id,
       storeDomain: row.storeDomain,
@@ -65,7 +73,6 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       rank: row.rank,
       engineLabel: row.engineLabel,
       summary: row.summary,
-      rawAnswer: row.rawAnswer,
       top3,
       citations,
       gapPreview: row.gapPreview,
@@ -97,8 +104,7 @@ export default function PublicShareableReport() {
     );
   }
 
-  const { report } = data;
-  const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+  const { report, shareUrl } = data;
   const tweetText = encodeURIComponent(
     `Just ran a live Perplexity AI visibility check for ${report.storeDomain} on "${report.keyword}" — ${
       report.rank ? `Position #${report.rank}` : "not mentioned in Top AI results"
