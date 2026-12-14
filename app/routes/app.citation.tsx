@@ -20,7 +20,7 @@ import {
   Text,
   TextField,
 } from "@shopify/polaris";
-import { authenticate, RANK_HISTORY_LIMITS } from "../shopify.server";
+import { AI_QUERY_LIMITS, authenticate, RANK_HISTORY_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
   auditAiHallucination,
@@ -129,6 +129,30 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const engine = (String(formData.get("engine") || "chatgpt") === "perplexity"
     ? "perplexity"
     : "chatgpt") as CitationEngine;
+
+  // 严格校验 AI 联网查询与幻觉检测额度，防止恶意刷爆 OpenRouter 费用
+  const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
+  if (queryIntents.includes(intent)) {
+    const quotaSettings = await prisma.shopSettings.upsert({
+      where: { shop },
+      update: {},
+      create: { shop },
+    });
+    const maxQueries = AI_QUERY_LIMITS[quotaSettings.plan] ?? 5;
+    const costUnits = intent === "batch_hallucination_audit" ? 3 : 1;
+    if (quotaSettings.aiQueryCount + costUnits > maxQueries) {
+      return json(
+        {
+          error: `You have reached your ${quotaSettings.plan} plan AI query limit (${quotaSettings.aiQueryCount}/${maxQueries}). Upgrade to Starter (50) or Pro (300) for more live checks.`,
+        },
+        { status: 403 }
+      );
+    }
+    await prisma.shopSettings.update({
+      where: { shop },
+      data: { aiQueryCount: { increment: costUnits } },
+    });
+  }
 
   if (intent === "batch_hallucination_audit") {
     const allProducts = await fetchShopifyProducts(admin, 30);

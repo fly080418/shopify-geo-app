@@ -33,6 +33,7 @@ model ShopSettings {
   plan                String   @default("FREE") // FREE | STARTER | PRO
   optimizedCount      Int      @default(0)
   imageGenCount       Int      @default(0)
+  aiQueryCount        Int      @default(0)
   extraImageCredits   Int      @default(0)
   weeklyReportEmail   String   @default("")
   weeklyReportEnabled Boolean  @default(false)

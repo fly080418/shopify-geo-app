@@ -16,6 +16,7 @@ async function main() {
     // 幂等补齐新增字段与新表（绕过 PgBouncer 下 prisma db push 偶尔挂起的问题）
     const ddlStatements = [
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "imageGenCount" INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "aiQueryCount" INTEGER NOT NULL DEFAULT 0`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "extraImageCredits" INTEGER NOT NULL DEFAULT 0`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEmail" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEnabled" BOOLEAN NOT NULL DEFAULT false`,

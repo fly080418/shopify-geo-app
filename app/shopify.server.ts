@@ -86,6 +86,13 @@ export const RANK_HISTORY_LIMITS: Record<string, number> = {
   PRO: 200,
 };
 
+// AI 联网查询与幻觉检测硬性次数上限（严格锁死 OpenRouter / Perplexity 成本）
+export const AI_QUERY_LIMITS: Record<string, number> = {
+  FREE: 5,
+  STARTER: 50,
+  PRO: 300,
+};
+
 // 加购图片包（一次性购买，永不过期）
 export const IMAGE_PACK_CREDITS = 100;
 export const IMAGE_PACK_PRICE_USD = 19.0;
