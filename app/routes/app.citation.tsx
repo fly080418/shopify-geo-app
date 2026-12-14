@@ -153,6 +153,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       .sort((a, b) => parseFloat(b.price || "0") - parseFloat(a.price || "0"))
       .slice(0, 3);
     if (targets.length === 0) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { aiQueryCount: { decrement: 3 } } })
+        .catch(() => {});
       return json({ error: "No products found in store." }, { status: 404 });
     }
     const batchAudits: HallucinationAuditResult[] = [];
@@ -281,6 +284,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "live_rank") {
     if (!query) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+        .catch(() => {});
       return json({ error: "Please enter a buyer search keyword." }, { status: 400 });
     }
     const brandOrDomain = String(formData.get("brandOrDomain") || shop).trim();
@@ -314,6 +320,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
       return json({ query, liveRank });
     } catch (err) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+        .catch(() => {});
       return json(
         { error: err instanceof Error ? err.message : String(err) },
         { status: 500 }
@@ -435,6 +444,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (!query) {
+    await prisma.shopSettings
+      .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+      .catch(() => {});
     return json({ error: "Please enter a buyer search query." }, { status: 400 });
   }
 

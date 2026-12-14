@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs } from "@remix-run/node";
-import { authenticate, PLAN_LIMITS } from "../shopify.server";
+import { authenticate, getMonthlyShopSettings, PLAN_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
   auditProductGeo,
@@ -8,7 +8,10 @@ import {
   type ShopifyProductInput,
 } from "../services/geo-analyzer.server";
 import { generateGeoOptimization } from "../services/llm-optimizer.server";
-import { saveGeoSchemaMetafield } from "../services/shopify-sync.server";
+import {
+  fetchShopifyProductById,
+  saveGeoSchemaMetafield,
+} from "../services/shopify-sync.server";
 
 /**
  * 新品上架自动优化 Webhook (products/create)
@@ -18,7 +21,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, admin, payload } = await authenticate.webhook(request);
 
   try {
-    const settings = await prisma.shopSettings.findUnique({ where: { shop } });
+    const settings = await getMonthlyShopSettings(shop);
     if (!settings || !settings.autoOptimize || !admin) {
       return new Response(null, { status: 200 });
     }
@@ -32,11 +35,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const rawId = String(p.admin_graphql_api_id || "");
     if (!rawId) return new Response(null, { status: 200 });
 
+    const liveProduct = await fetchShopifyProductById(admin, rawId);
     const variants = (p.variants as Array<{ price?: string }> | undefined) || [];
     const image = p.image as { src?: string } | undefined;
     const tagsStr = String(p.tags || "");
 
-    const product: ShopifyProductInput = {
+    const product: ShopifyProductInput = liveProduct || {
       id: rawId,
       title: String(p.title || ""),
       handle: String(p.handle || ""),

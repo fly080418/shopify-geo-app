@@ -193,35 +193,45 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }> = [];
 
     for (const target of targets) {
-      const result = await generateTemplateProductImage({
-        sourceImageUrl: target.imageUrl,
-        productTitle: target.title,
-        productType: target.productType,
-        templateId,
-        quality,
-        customPrompt: customPrompt || undefined,
-        customNote,
-      });
-      await prisma.shopSettings.update({
-        where: { shop },
+      // 每张图独立原子预扣，防止并发超发；单张失败自动回滚并继续下一张
+      const claimed = await prisma.shopSettings.updateMany({
+        where: { shop, imageGenCount: { lte: imageGenLimit - creditCost } },
         data: { imageGenCount: { increment: creditCost } },
       });
-      let synced = false;
-      if (autoSync) {
-        await addProductMediaFromUrl(
-          admin,
-          target.id,
-          result.imageUrl,
-          target.imageAltText || `${target.title} — AI studio optimized photo`
-        );
-        synced = true;
+      if (claimed.count === 0) break;
+
+      try {
+        const result = await generateTemplateProductImage({
+          sourceImageUrl: target.imageUrl,
+          productTitle: target.title,
+          productType: target.productType,
+          templateId,
+          quality,
+          customPrompt: customPrompt || undefined,
+          customNote,
+        });
+        let synced = false;
+        if (autoSync) {
+          await addProductMediaFromUrl(
+            admin,
+            target.id,
+            result.imageUrl,
+            target.imageAltText || `${target.title} — AI studio optimized photo`
+          );
+          synced = true;
+        }
+        batchResults.push({
+          productId: target.id,
+          title: target.title,
+          imageUrl: result.imageUrl,
+          synced,
+        });
+      } catch (itemErr) {
+        console.error(`Batch image failed for ${target.title}:`, itemErr);
+        await prisma.shopSettings
+          .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
+          .catch(() => {});
       }
-      batchResults.push({
-        productId: target.id,
-        title: target.title,
-        imageUrl: result.imageUrl,
-        synced,
-      });
     }
 
     return json({
