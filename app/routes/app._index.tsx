@@ -356,21 +356,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (claimed.count === 0) {
       return json(
         {
-          error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter or Pro.`,
+          error: `You have reached your ${settings.plan} plan limit (${limit} monthly optimizations). Upgrade to Starter, Pro, or Scale.`,
           success: false,
         },
         { status: 403 }
       );
     }
     const productId = String(formData.get("productId") || "");
-    const target = productId ? await fetchShopifyProductById(admin, productId) : null;
-    if (!target) {
-      await prisma.shopSettings
-        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
-        .catch(() => {});
-      return json({ error: "Product not found", success: false }, { status: 404 });
-    }
     try {
+      const target = productId ? await fetchShopifyProductById(admin, productId) : null;
+      if (!target) {
+        await prisma.shopSettings
+          .updateMany({ where: { shop, optimizedCount: { gt: 0 } }, data: { optimizedCount: { decrement: 1 } } })
+          .catch(() => {});
+        return json({ error: "Product not found", success: false }, { status: 404 });
+      }
       const llmOutput = await generateGeoOptimization(target, {
         targetLanguage: settings.targetLanguage,
         brandVoice: settings.brandVoice,
@@ -428,9 +428,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     } catch (err) {
       await prisma.shopSettings
-        .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+        .updateMany({ where: { shop, optimizedCount: { gt: 0 } }, data: { optimizedCount: { decrement: 1 } } })
         .catch(() => {});
-      console.error(`fix_image failed for ${target.id}:`, err);
+      console.error(`fix_image failed for ${productId}:`, err);
       return json(
         {
           success: false,
@@ -580,18 +580,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  const target = await fetchShopifyProductById(admin, productId);
-  if (!target) {
-    await prisma.shopSettings
-      .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
-      .catch(() => {});
-    return json(
-      { error: "Product not found in store", success: false },
-      { status: 404 }
-    );
-  }
-
   try {
+    const target = await fetchShopifyProductById(admin, productId);
+    if (!target) {
+      await prisma.shopSettings
+        .updateMany({ where: { shop, optimizedCount: { gt: 0 } }, data: { optimizedCount: { decrement: 1 } } })
+        .catch(() => {});
+      return json(
+        { error: "Product not found in store", success: false },
+        { status: 404 }
+      );
+    }
+
     const llmOutput = await generateGeoOptimization(target, {
       targetLanguage: settings.targetLanguage,
       brandVoice: settings.brandVoice,
@@ -647,9 +647,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   } catch (err) {
     await prisma.shopSettings
-      .update({ where: { shop }, data: { optimizedCount: { decrement: 1 } } })
+      .updateMany({ where: { shop, optimizedCount: { gt: 0 } }, data: { optimizedCount: { decrement: 1 } } })
       .catch(() => {});
-    console.error(`single optimize failed for ${target.id}:`, err);
+    console.error(`single optimize failed for ${productId}:`, err);
     return json(
       {
         success: false,

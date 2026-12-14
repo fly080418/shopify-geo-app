@@ -38,7 +38,6 @@ import {
 } from "../services/geo-analyzer.server";
 import {
   fetchShopifyProductById,
-  fetchShopifyProducts,
   fetchShopifyProductsPage,
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";

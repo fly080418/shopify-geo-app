@@ -113,34 +113,6 @@ export async function suggestCategoryVisualConcepts(params: {
     ? process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar"
     : process.env.LLM_MODEL || "gpt-4o-mini";
 
-  const fallbackPlan: CategoryVisualPlan = {
-    isFallback: true,
-    benchmarkInsight: `Live visual analysis engine is currently unavailable. Showing 3 general high-conversion e-commerce shoot templates for "${params.productType || params.productTitle}".`,
-    concepts: [
-      {
-        id: "cat_hero",
-        title: "Category Leader Editorial Hero",
-        benchmarkRef: "Top DTC Brand Style",
-        whyItConverts: "Clean directional lighting + subtle category-matched backdrop boosts CTR in Google Shopping & AI cards.",
-        prompt: `Commercial flagship e-commerce hero photography for ${params.productTitle}. Keep the exact original product completely unchanged in shape, color, texture, and branding. Place it in a clean, category-authentic editorial studio setting with crisp directional lighting and natural depth of field.`,
-      },
-      {
-        id: "cat_action",
-        title: "Real-World Usage Scene",
-        benchmarkRef: "High-Converting Lifestyle Ad",
-        whyItConverts: "Helps shoppers instantly picture using the product in its natural environment.",
-        prompt: `Authentic high-conversion lifestyle product photography for ${params.productTitle}. Keep the exact original product unchanged. Place it naturally in its real-world outdoor or indoor usage environment with crisp natural daylight, realistic shadows, and magazine-grade composition.`,
-      },
-      {
-        id: "cat_detail",
-        title: "Premium Texture & Craft Showcase",
-        benchmarkRef: "Flagship PDP Gallery",
-        whyItConverts: "Highlights build quality and justifies premium pricing.",
-        prompt: `Luxury commercial product photography for ${params.productTitle}. Keep the exact original product completely unchanged. Dramatic architectural lighting highlighting material craftsmanship on a matching tactile surface, ultra-sharp 2K catalog quality.`,
-      },
-    ],
-  };
-
   if (!apiKey) {
     throw new Error("AI visual strategy engine is not configured (missing OPENROUTER_API_KEY / LLM_API_KEY).");
   }
