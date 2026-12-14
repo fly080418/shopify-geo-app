@@ -81,6 +81,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       description: t.description,
       descriptionZh: t.descriptionZh,
       accent: t.accent,
+      previewImage: t.previewImage,
       transparent: Boolean(t.transparent),
     })),
   });
@@ -971,33 +972,58 @@ export default function AiImageStudioPage() {
                       }}
                       style={{
                         textAlign: "left",
-                        padding: "12px 14px",
+                        padding: "10px 12px",
                         borderRadius: 12,
                         cursor: "pointer",
                         background: active ? "#f0fdf4" : "#ffffff",
                         border: active ? `2px solid ${tpl.accent}` : "1px solid #e2e8f0",
                         transition: "all 0.15s ease",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
                       }}
                     >
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                        <span style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
-                          {isZh ? tpl.nameZh : tpl.name}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            padding: "2px 8px",
-                            borderRadius: 999,
-                            background: `${tpl.accent}18`,
-                            color: tpl.accent,
-                          }}
-                        >
-                          {tpl.badge}
-                        </span>
+                      <div
+                        style={{
+                          width: 60,
+                          height: 60,
+                          borderRadius: 8,
+                          overflow: "hidden",
+                          border: "1px solid #e2e8f0",
+                          flexShrink: 0,
+                          background: tpl.transparent
+                            ? "repeating-conic-gradient(#f1f5f9 0% 25%, #ffffff 0% 50%) 50% / 10px 10px"
+                            : "#f8fafc",
+                        }}
+                      >
+                        <img
+                          src={tpl.previewImage}
+                          alt={tpl.name}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
                       </div>
-                      <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>
-                        {isZh ? tpl.descriptionZh : tpl.description}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+                            {isZh ? tpl.nameZh : tpl.name}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: "2px 7px",
+                              borderRadius: 999,
+                              background: `${tpl.accent}18`,
+                              color: tpl.accent,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {tpl.badge}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>
+                          {isZh ? tpl.descriptionZh : tpl.description}
+                        </div>
                       </div>
                     </button>
                   );

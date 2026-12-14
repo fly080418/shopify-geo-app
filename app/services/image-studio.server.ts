@@ -6,6 +6,7 @@ export interface ImageTemplate {
   description: string;
   descriptionZh: string;
   accent: string;
+  previewImage: string;
   transparent?: boolean;
   promptTemplate: string;
 }
@@ -22,6 +23,7 @@ export const IMAGE_TEMPLATES: ImageTemplate[] = [
     description: "Seamless #FFFFFF studio background with soft commercial lighting and crisp natural contact shadow.",
     descriptionZh: "符合 Google Shopping 与 ChatGPT 购物卡片标准的纯白主图，柔和自然底影，零变形。",
     accent: "#64748b",
+    previewImage: "/templates/studio_white.png",
     promptTemplate:
       "Seamless pure white (#FFFFFF) commercial studio e-commerce main photo. Product centered with balanced breathing room, soft diffused overhead softbox lighting, subtle grounded contact shadow directly underneath.",
   },
@@ -33,6 +35,7 @@ export const IMAGE_TEMPLATES: ImageTemplate[] = [
     description: "Matte travertine stone plinth with architectural morning daylight and clean negative space.",
     descriptionZh: "哑光洞石/暖灰极简展台配柔和晨光光影，质感高级不抢商品风头。",
     accent: "#0ea5e9",
+    previewImage: "/templates/editorial_pedestal.png",
     promptTemplate:
       "Flagship DTC editorial e-commerce hero photo. Product placed naturally on a clean matte light travertine stone plinth, soft architectural morning window light, gentle natural shadow, uncluttered neutral backdrop, subtle shallow depth of field.",
   },
@@ -44,6 +47,7 @@ export const IMAGE_TEMPLATES: ImageTemplate[] = [
     description: "Category-matched natural daylight environment with subtle bokeh and zero fake props.",
     descriptionZh: "按商品品类自动匹配自然光实景，柔和景深，严禁杂乱道具与畸形人手。",
     accent: "#10b981",
+    previewImage: "/templates/warm_lifestyle.png",
     promptTemplate:
       "Authentic natural-light lifestyle commercial photography. Product resting naturally in a clean, realistic environment matching its category, crisp daylight, believable surface reflections and shadows, softly blurred uncluttered background, no people or hands.",
   },
@@ -55,6 +59,7 @@ export const IMAGE_TEMPLATES: ImageTemplate[] = [
     description: "Razor-sharp isolated product on a transparent background ready for ads & banners.",
     descriptionZh: "输出原生透明背景 2K PNG，边缘干净锐利，方便直接做广告与海报复用。",
     accent: "#f59e0b",
+    previewImage: "/templates/transparent_cutout.png",
     transparent: true,
     promptTemplate:
       "Clean isolated commercial product cutout on a 100% transparent background. Razor-sharp edges, balanced neutral studio lighting, zero background artifacts.",
