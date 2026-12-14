@@ -43,6 +43,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   // 严格验单 + 防重放：必须向 Shopify GraphQL 验证 AppPurchaseOneTime.status === "ACTIVE" 且未处理过才发放积分
   let packPurchasedNotice = "";
+  let packPurchasedError = "";
   const rawChargeId = url.searchParams.get("charge_id");
   if (url.searchParams.get("pack_purchased") === "1" && rawChargeId) {
     const cleanChargeId = rawChargeId.replace(/[^0-9]/g, "");
@@ -106,10 +107,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
               ]);
               settings = updatedSettings;
               packPurchasedNotice = `Verified $${paidAmount.toFixed(2)} payment! Added +${matchedPack.credits} AI Image Credits (never expire).`;
+            } else {
+              packPurchasedError = "Payment amount did not match any valid credit pack. Please contact support.";
             }
+          } else {
+            packPurchasedError = "Payment verification did not pass (charge inactive or test mode disabled). Please contact support if you were charged.";
           }
         } catch (verifyErr) {
           console.error("VerifyOneTimeCharge failed:", verifyErr);
+          packPurchasedError = "Unable to verify payment right now. Please refresh or contact support.";
         }
       }
     }
@@ -126,6 +132,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     imageGenLimit,
     extraImageCredits: settings.extraImageCredits,
     packPurchasedNotice,
+    packPurchasedError,
     hasApiKey: Boolean(process.env.ARK_API_KEY),
     products: products.map((p) => ({
       id: p.id,
@@ -158,9 +165,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "buy_image_pack") {
     const packKey = String(formData.get("pack") || "value") === "lite" ? "lite" : "value";
     const pack = IMAGE_PACKS[packKey];
-    const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
-    // Shopify 仅允许 Public App 调用 Billing API；Staging 测试 App 直接模拟加购到账方便验货
-    if (isStaging) {
+    const stagingAllowlist = (
+      process.env.STAGING_TEST_SHOPS || "geo-test-store-o6uhbqrb.myshopify.com"
+    )
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const isWhitelistedStaging =
+      (process.env.SHOPIFY_APP_URL || "").includes("staging") &&
+      stagingAllowlist.includes(shop);
+    // 仅允许白名单内的 Staging 自测店模拟加购到账，防止外部店铺白嫖
+    if (isWhitelistedStaging) {
       await prisma.shopSettings.upsert({
         where: { shop },
         update: { extraImageCredits: { increment: pack.credits } },
@@ -782,6 +797,12 @@ export default function AiImageStudioPage() {
         {data.packPurchasedNotice && (
           <Banner tone="success" title={isZh ? "图片包已到账" : "Image Pack Credited"}>
             <p>{data.packPurchasedNotice}</p>
+          </Banner>
+        )}
+
+        {data.packPurchasedError && (
+          <Banner tone="critical" title={isZh ? "支付验证未通过" : "Payment Verification Issue"}>
+            <p>{data.packPurchasedError}</p>
           </Banner>
         )}
         {!data.hasApiKey && (

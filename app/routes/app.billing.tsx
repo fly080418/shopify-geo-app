@@ -28,10 +28,20 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
   }
 `;
 
+function isWhitelistedStagingShop(shop: string): boolean {
+  if (!(process.env.SHOPIFY_APP_URL || "").includes("staging")) return false;
+  const allowlist = (
+    process.env.STAGING_TEST_SHOPS || "geo-test-store-o6uhbqrb.myshopify.com"
+  )
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return allowlist.includes(shop);
+}
+
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
-  if (!isStaging) {
+  if (!isWhitelistedStagingShop(session.shop)) {
     return json({ ok: false }, { status: 403 });
   }
   const formData = await request.formData();
