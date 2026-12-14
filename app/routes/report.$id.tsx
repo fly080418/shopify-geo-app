@@ -18,7 +18,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   } catch {
     // keep default
   }
-  const ogImage = `${origin}/templates/editorial_pedestal.png`;
+  const ogImage = `${origin}/og-image?domain=${encodeURIComponent(report.storeDomain)}&rank=${report.rank ?? ""}`;
   return [
     { title },
     { name: "robots", content: "noindex, nofollow" },
