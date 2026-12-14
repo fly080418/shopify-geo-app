@@ -17,14 +17,34 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
+function hashAdminCookieToken(secret: string): string {
+  return createHash("sha256").update(`rp-admin:${secret}`).digest("hex");
+}
+
 async function resolveAgencyAuth(request: Request) {
   const cookieHeader = request.headers.get("cookie") || "";
+  const adminSecret = (process.env.ADMIN_SECRET || "").trim();
+
+  // 若站长已登录 /admin（携带有效 rp_admin_token），直接免密进入超级代理视角
+  const adminMatch = cookieHeader.match(/(?:^|;\s*)rp_admin_token=([^;]+)/);
+  const adminToken = adminMatch ? decodeURIComponent(adminMatch[1]) : "";
+  if (adminToken && adminSecret.length >= 8 && safeEqual(adminToken, hashAdminCookieToken(adminSecret))) {
+    return {
+      isSuperAdmin: true,
+      agency: {
+        id: "super-admin",
+        name: "RankPulse Agency HQ",
+        brandLogoUrl: "",
+        shops: [] as string[],
+      },
+    };
+  }
+
   const match = cookieHeader.match(/(?:^|;\s*)rp_agency_token=([^;]+)/);
   const token = match ? decodeURIComponent(match[1]) : "";
   if (!token) return null;
 
-  const adminSecret = process.env.ADMIN_SECRET || "";
-  if (adminSecret.trim().length >= 8 && safeEqual(token, hashToken(adminSecret))) {
+  if (adminSecret.length >= 8 && safeEqual(token, hashToken(adminSecret))) {
     // 站长超级代理视角：自动管理全部已安装店铺
     return {
       isSuperAdmin: true,
@@ -167,11 +187,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "login") {
     const key = String(fd.get("apiKey") || "").trim();
-    const adminSecret = process.env.ADMIN_SECRET || "";
+    const adminSecret = (process.env.ADMIN_SECRET || "").trim();
     const isHttps = new URL(request.url).protocol === "https:";
 
     let valid = false;
-    if (adminSecret.trim().length >= 8 && safeEqual(key, adminSecret)) {
+    if (adminSecret.length >= 8 && safeEqual(key, adminSecret)) {
       valid = true;
     } else if (key.length >= 8) {
       const found = await prisma.agencyAccount.findUnique({ where: { apiKey: key } });
@@ -182,12 +202,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const token = hashToken(key);
       return redirect("/agency", {
         headers: {
-          "Set-Cookie": `rp_agency_token=${encodeURIComponent(token)}; Path=/agency; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
+          "Set-Cookie": `rp_agency_token=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
         },
       });
     }
     await new Promise((r) => setTimeout(r, 800));
-    return json({ ok: false, message: "无效的 Agency Key 或 ADMIN_SECRET" }, { status: 403 });
+    const hint =
+      adminSecret.length < 8
+        ? "服务端尚未在 Cloud Run 配置有效的 ADMIN_SECRET（需 ≥8 位），请先在 /admin 创建 Agency Key 或配置 ADMIN_SECRET"
+        : "密钥不匹配：请确认输入的是 Cloud Run 中的 ADMIN_SECRET 或在 /admin 生成的 rpa_... Agency Key";
+    return json({ ok: false, message: hint }, { status: 403 });
   }
 
   const auth = await resolveAgencyAuth(request);

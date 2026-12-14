@@ -123,7 +123,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const isHttps = new URL(request.url).protocol === "https:";
       return redirect("/admin", {
         headers: {
-          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/admin; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
+          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
         },
       });
     }
