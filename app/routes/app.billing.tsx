@@ -319,7 +319,7 @@ export default function BillingPage() {
                 <li>★ 200 AI Image Credits / mo + Top-Ranking Director</li>
                 <li>★ Full Live AI Rank History (200 checks + Trend Chart)</li>
                 <li>★ Competitor Gap Analysis + 1-Click Auto-Fix Loop</li>
-                <li>★ Auto-Pilot + Weekly AI Visibility Email Report</li>
+                <li>★ Auto-Pilot (auto-optimize new products)</li>
                 <li>★ Priority email &amp; schema support</li>
               </ul>
             </div>

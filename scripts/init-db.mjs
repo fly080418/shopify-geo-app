@@ -53,6 +53,13 @@ async function main() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE INDEX IF NOT EXISTS "HallucinationAlert_shop_createdAt_idx" ON ${s}."HallucinationAlert"("shop", "createdAt")`,
+      `CREATE TABLE IF NOT EXISTS ${s}."ProcessedCharge" (
+        "chargeId" TEXT NOT NULL PRIMARY KEY,
+        "shop" TEXT NOT NULL,
+        "credits" INTEGER NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS "ProcessedCharge_shop_idx" ON ${s}."ProcessedCharge"("shop")`,
     ];
 
     for (const sql of ddlStatements) {

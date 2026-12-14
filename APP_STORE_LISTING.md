@@ -63,23 +63,23 @@ Shoppers are no longer just searching Google — they are asking **ChatGPT Shopp
 ## 6. Pricing Plans Copy（最新三档套餐 + 图片加油包）
 
 * **Free** — `$0 / month`
-  - Full Store GEO Score & 4-Engine Readiness audit
-  - Up to 5 AI product optimizations (JSON-LD + FAQ + Alt-Text)
-  - 2 AI Image Studio 2K renders
+  - Full Store GEO Score & structured signal coverage audit
+  - Up to 5 AI product optimizations / month (JSON-LD + FAQ + Alt-Text)
+  - 4 AI Image Credits / month (1K = 1 credit, 2K = 2 credits)
   - Live AI Web Rank check (Last 3 history records)
   - Hosted `llms.txt` endpoint & Theme JSON-LD Embed
 * **Starter** — `$19 / month` *(MOST POPULAR)*
   - Up to 200 AI product optimizations / month + Batch mode
-  - 30 AI Image Studio 2K renders (+ optional `$19 / 100-image` packs)
+  - 60 AI Image Credits / month (+ optional `$9/40cr` & `$19/120cr` packs)
   - Live AI Rank History (25 checks) & per-engine AI Referral Traffic breakdown
   - Visible FAQ Accordion block & 6-language support
   - Hosted `llms.txt` + `llms-full.txt` & real-time `products/update` auto-sync
 * **Pro** — `$49 / month` *(FULL POWER)*
   - Unlimited AI product optimizations + Auto-Pilot for new products
-  - 100 AI Image Studio 2K renders + Top-Ranking Category Visual Director
+  - 200 AI Image Credits / month + Top-Ranking Category Visual Director
   - Full Live AI Rank History (200 checks + Trend Chart)
   - Competitor Gap Analysis + 1-Click Auto-Fix loop
-  - Weekly AI Visibility Email Report & priority support
+  - Priority support & schema updates
 
 ---
 

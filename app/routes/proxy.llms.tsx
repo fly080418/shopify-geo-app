@@ -33,7 +33,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         .create({ data: { shop, source: src, path } })
         .catch(() => {});
     }
-    return new Response("ok", { status: 204 });
+    return new Response(null, { status: 204 });
   }
 
   // 2. 识别并记录真实 AI 爬虫抓取 llms.txt 的频次

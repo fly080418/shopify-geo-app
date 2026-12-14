@@ -3,7 +3,7 @@
 {% endcomment %}
 {% if block.settings.enabled and request.page_type == 'product' and product.metafields.geo_optimizer.schema_json_ld != blank %}
   <script type="application/ld+json">
-    {{ product.metafields.geo_optimizer.schema_json_ld.value }}
+    {{ product.metafields.geo_optimizer.schema_json_ld.value | replace: '</', '<\/' }}
   </script>
 {% endif %}
 {% if block.settings.enabled %}

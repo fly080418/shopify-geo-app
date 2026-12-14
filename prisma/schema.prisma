@@ -97,11 +97,20 @@ model HallucinationAlert {
   shop           String
   productTitle   String
   engine         String
-  errorType      String   @default("price_or_spec_discrepancy")
+  errorType      String   @default("price_discrepancy")
   aiClaimedValue String   @default("")
   verifiedValue  String   @default("")
   fixed          Boolean  @default(false)
   createdAt      DateTime @default(now())
 
   @@index([shop, createdAt])
+}
+
+model ProcessedCharge {
+  chargeId  String   @id
+  shop      String
+  credits   Int
+  createdAt DateTime @default(now())
+
+  @@index([shop])
 }

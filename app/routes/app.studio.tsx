@@ -17,6 +17,7 @@ import {
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { Banner, Page } from "@shopify/polaris";
 import {
+  AI_QUERY_LIMITS,
   authenticate,
   getMonthlyShopSettings,
   IMAGE_GEN_LIMITS,
@@ -40,16 +41,51 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   let settings = await getMonthlyShopSettings(shop);
 
-  // 处理加购图片积分包支付成功回调
+  // 严格验单 + 防重放：必须向 Shopify GraphQL 验证 AppPurchaseOneTime.status === "ACTIVE" 且未处理过才发放积分
   let packPurchasedNotice = "";
-  if (url.searchParams.get("pack_purchased") === "1" && url.searchParams.get("charge_id")) {
-    const packKey = url.searchParams.get("pack") === "lite" ? "lite" : "value";
-    const pack = IMAGE_PACKS[packKey];
-    settings = await prisma.shopSettings.update({
-      where: { shop },
-      data: { extraImageCredits: { increment: pack.credits } },
-    });
-    packPurchasedNotice = `Added +${pack.credits} AI Image Credits (never expire)!`;
+  const rawChargeId = url.searchParams.get("charge_id");
+  if (url.searchParams.get("pack_purchased") === "1" && rawChargeId) {
+    const cleanChargeId = rawChargeId.replace(/[^0-9]/g, "");
+    if (cleanChargeId) {
+      const alreadyProcessed = await prisma.processedCharge
+        .findUnique({ where: { chargeId: cleanChargeId } })
+        .catch(() => null);
+      if (!alreadyProcessed) {
+        const gid = `gid://shopify/AppPurchaseOneTime/${cleanChargeId}`;
+        try {
+          const verifyRes = await admin.graphql(
+            `#graphql
+              query VerifyOneTimeCharge($id: ID!) {
+                node(id: $id) {
+                  ... on AppPurchaseOneTime {
+                    id
+                    status
+                  }
+                }
+              }
+            `,
+            { variables: { id: gid } }
+          );
+          const verifyJson = (await verifyRes.json()) as {
+            data?: { node?: { status?: string } | null };
+          };
+          if (verifyJson.data?.node?.status === "ACTIVE") {
+            const packKey = url.searchParams.get("pack") === "lite" ? "lite" : "value";
+            const pack = IMAGE_PACKS[packKey];
+            await prisma.processedCharge.create({
+              data: { chargeId: cleanChargeId, shop, credits: pack.credits },
+            });
+            settings = await prisma.shopSettings.update({
+              where: { shop },
+              data: { extraImageCredits: { increment: pack.credits } },
+            });
+            packPurchasedNotice = `Verified payment! Added +${pack.credits} AI Image Credits (never expire).`;
+          }
+        } catch (verifyErr) {
+          console.error("VerifyOneTimeCharge failed:", verifyErr);
+        }
+      }
+    }
   }
 
   const baseLimit = IMAGE_GEN_LIMITS[settings.plan] ?? 4;
@@ -266,6 +302,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const allProducts = await fetchShopifyProducts(admin, 50);
     const target = allProducts.find((p) => p.id === productId);
     if (!target) {
+      await prisma.shopSettings
+        .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
+        .catch(() => {});
       return json({ ok: false, error: "Product not found." }, { status: 404 });
     }
 
@@ -329,6 +368,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "analyze_category") {
+    const quotaSettings = await getMonthlyShopSettings(shop);
+    const maxQueries = AI_QUERY_LIMITS[quotaSettings.plan] ?? 5;
+    const claimed = await prisma.shopSettings.updateMany({
+      where: { shop, aiQueryCount: { lte: maxQueries - 1 } },
+      data: { aiQueryCount: { increment: 1 } },
+    });
+    if (claimed.count === 0) {
+      return json(
+        {
+          ok: false,
+          error: `Reached your ${quotaSettings.plan} AI query limit (${quotaSettings.aiQueryCount}/${maxQueries}). Upgrade for more category leader analyses.`,
+        },
+        { status: 403 }
+      );
+    }
     const allProducts = await fetchShopifyProducts(admin, 50);
     const target = allProducts.find((p) => p.id === productId);
     if (!target) {
@@ -431,6 +485,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       message: `Generated 2K product image (${result.size}) with Seedream!`,
     });
   } catch (err) {
+    await prisma.shopSettings
+      .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
+      .catch(() => {});
     return json(
       {
         ok: false,
