@@ -680,12 +680,13 @@ In 2-3 factual sentences, state:
   if (exactPriceAndCurrencyToken) {
     status = "PASS";
     aiClaimedPrice = exactPriceAndCurrencyToken.trim();
+  } else if (currencyMismatchToken) {
+    // 明确币种冲突优先级高于歧义符号，防止 $50 + €50 同时出现时漏报冲突
+    status = "CURRENCY_MISMATCH";
+    aiClaimedPrice = currencyMismatchToken.trim();
   } else if (ambiguousCurrencyToken) {
     status = "CURRENCY_AMBIGUOUS";
     aiClaimedPrice = ambiguousCurrencyToken.trim();
-  } else if (currencyMismatchToken) {
-    status = "CURRENCY_MISMATCH";
-    aiClaimedPrice = currencyMismatchToken.trim();
   } else if (priceMatches.length > 0) {
     status = "PRICE_MISMATCH";
     aiClaimedPrice = (priceMatches[0] || "").trim();

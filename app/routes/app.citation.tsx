@@ -80,6 +80,36 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     select: { productId: true, title: true },
   });
 
+  let recentAlerts: Array<{
+    id: string;
+    productTitle: string;
+    engine: string;
+    errorType: string;
+    aiClaimedValue: string;
+    verifiedValue: string;
+    fixed: boolean;
+    createdAt: Date;
+  }> = [];
+  try {
+    recentAlerts = await prisma.hallucinationAlert.findMany({
+      where: { shop },
+      orderBy: { createdAt: "desc" },
+      take: 12,
+      select: {
+        id: true,
+        productTitle: true,
+        engine: true,
+        errorType: true,
+        aiClaimedValue: true,
+        verifiedValue: true,
+        fixed: true,
+        createdAt: true,
+      },
+    });
+  } catch (alertErr) {
+    console.error("hallucinationAlert query skipped:", alertErr);
+  }
+
   // 轻量检测并解析 Shopify Spring '26 Agentic Storefronts UCP Manifest (/.well-known/ucp)
   let ucpReady = false;
   try {
@@ -106,6 +136,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     initialQuery,
     storeProducts,
     ucpReady,
+    recentAlerts: recentAlerts.map((a) => ({
+      ...a,
+      createdAt: a.createdAt.toISOString(),
+    })),
     hasOpenAi: Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
     hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY),
     rankHistory: rankHistory.map((h) => ({
@@ -201,13 +235,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               },
             })
             .catch(() => {});
-        } else if (res.status === "PASS") {
+        } else if (res.status === "PASS" || res.status === "CURRENCY_AMBIGUOUS") {
+          // 复查数值一致（PASS 或仅符号未带 ISO 码）时，关闭同引擎同商品的未解决价格告警
           await prisma.hallucinationAlert
             .updateMany({
               where: {
                 shop,
                 engine,
                 fixed: false,
+                ...(res.status === "CURRENCY_AMBIGUOUS" ? { errorType: "price_discrepancy" } : {}),
                 OR: [
                   { productId: target.id },
                   { productId: "", productTitle: res.productTitle },
@@ -288,14 +324,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             },
           })
           .catch(() => {});
-      } else if (hallucinationAudit.status === "PASS") {
-        // 只有经过同一引擎的真实联网盲测复查确认 PASS 时，才按 productId + engine 关闭该商品的历史未解决告警
+      } else if (
+        hallucinationAudit.status === "PASS" ||
+        hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
+      ) {
+        // 只有经过同一引擎的真实联网盲测复查确认数值一致（PASS 或仅符号未带 ISO 码）时，才按 productId + engine 关闭历史未解决告警
         await prisma.hallucinationAlert
           .updateMany({
             where: {
               shop,
               engine,
               fixed: false,
+              ...(hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
+                ? { errorType: "price_discrepancy" }
+                : {}),
               OR: [
                 { productId: target.id },
                 { productId: "", productTitle: hallucinationAudit.productTitle },
@@ -1215,14 +1257,14 @@ export default function CitationLabPage() {
                     ? `批量扫描完成：共检测 ${batchAudits.length} 个 SKU，发现 ${batchAudits.filter((a) => a.status === "PRICE_MISMATCH" || a.status === "CURRENCY_MISMATCH").length} 个存在价格/币种不一致，${batchAudits.filter((a) => a.status === "PRICE_NOT_FOUND" || a.status === "CURRENCY_AMBIGUOUS").length} 个未被索引或币种不明确`
                     : `Batch Scan Complete: ${batchAudits.filter((a) => a.status === "PRICE_MISMATCH" || a.status === "CURRENCY_MISMATCH").length} mismatch(es), ${batchAudits.filter((a) => a.status === "PRICE_NOT_FOUND" || a.status === "CURRENCY_AMBIGUOUS").length} unindexed/ambiguous out of ${batchAudits.length} SKUs`}
                 </div>
-                {batchAudits.map((item) => {
+                {batchAudits.map((item, idx) => {
                   const isMismatch =
                     item.status === "PRICE_MISMATCH" || item.status === "CURRENCY_MISMATCH";
                   const isNotice =
                     item.status === "PRICE_NOT_FOUND" || item.status === "CURRENCY_AMBIGUOUS";
                   return (
                   <div
-                    key={item.productTitle}
+                    key={`${item.productTitle}-${idx}`}
                     style={{
                       padding: 12,
                       borderRadius: 10,
@@ -1422,6 +1464,50 @@ export default function CitationLabPage() {
               </div>
               );
             })()}
+
+            {data.recentAlerts && data.recentAlerts.length > 0 && (
+              <div style={{ marginTop: 8, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+                  {isZh
+                    ? `📋 历史价格/币种告警记录（最近 ${data.recentAlerts.length} 条 · 复查通过后自动关闭）`
+                    : `📋 Recent Price & Currency Alerts (Last ${data.recentAlerts.length} · Auto-closed after verified re-audit)`}
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  {data.recentAlerts.map((a) => (
+                    <div
+                      key={a.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        padding: "8px 10px",
+                        borderRadius: 8,
+                        background: a.fixed ? "#f8fafc" : "#fef2f2",
+                        border: a.fixed ? "1px solid #e2e8f0" : "1px solid #fecaca",
+                        fontSize: 12,
+                      }}
+                    >
+                      <div>
+                        <strong>{a.productTitle}</strong>{" "}
+                        <span style={{ color: "#64748b" }}>({a.engine})</span> · Shopify:{" "}
+                        <strong>{a.verifiedValue}</strong> vs AI: <strong>{a.aiClaimedValue}</strong>
+                      </div>
+                      <Badge tone={a.fixed ? "success" : "critical"}>
+                        {a.fixed
+                          ? isZh
+                            ? "✓ 已复查关闭"
+                            : "✓ Verified Closed"
+                          : isZh
+                            ? "待修复复查"
+                            : "Open · Needs Re-audit"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </BlockStack>
         </Card>
 
