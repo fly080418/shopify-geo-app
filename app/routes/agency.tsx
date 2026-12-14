@@ -707,7 +707,14 @@ export default function AgencyPortal() {
               </div>
             </div>
           </div>
-          {!data.isSuperAdmin && (
+          {data.isSuperAdmin ? (
+            <a
+              href="/admin"
+              style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", color: "#4f46e5", fontSize: 12, fontWeight: 700, textDecoration: "none" }}
+            >
+              🛡 Admin HQ ↗
+            </a>
+          ) : (
             <button
               type="button"
               onClick={() => setShowBranding((v) => !v)}
