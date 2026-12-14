@@ -177,20 +177,32 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           fallbackAlt = "";
         }
       }
+      let parsedIssues: string[] = [];
+      try {
+        parsedIssues = JSON.parse(r.issuesJson || "[]") as string[];
+      } catch {
+        parsedIssues = [];
+      }
+      let parsedFaqs: Array<{ question: string; answer: string }> = [];
+      try {
+        parsedFaqs = JSON.parse(r.faqJson || "[]") as Array<{
+          question: string;
+          answer: string;
+        }>;
+      } catch {
+        parsedFaqs = [];
+      }
       return {
         id: r.productId,
         title: r.title,
         handle: r.handle,
         geoScore: r.geoScore,
-        issues: JSON.parse(r.issuesJson) as string[],
+        issues: parsedIssues,
         isOptimized: r.isOptimized,
         aiSummary: r.aiSummary,
         imageUrl: liveProd?.imageUrl || "",
         imageAltText: liveProd?.imageAltText || r.imageAltText || fallbackAlt,
-        faqs: JSON.parse(r.faqJson || "[]") as Array<{
-          question: string;
-          answer: string;
-        }>,
+        faqs: parsedFaqs,
         schemaJsonLd: r.schemaJsonLd,
       };
     }),
@@ -526,6 +538,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             faqJson: JSON.stringify(llmOutput.faqs),
             schemaJsonLd,
             isOptimized: true,
+            priceStale: false,
             lastOptimizedAt: new Date(),
           },
           create: {
@@ -540,6 +553,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             faqJson: JSON.stringify(llmOutput.faqs),
             schemaJsonLd,
             isOptimized: true,
+            priceStale: false,
             lastOptimizedAt: new Date(),
           },
         });

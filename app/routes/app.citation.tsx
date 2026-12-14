@@ -562,6 +562,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         faqJson: JSON.stringify(llmOutput.faqs),
         schemaJsonLd,
         isOptimized: true,
+        priceStale: false,
         lastOptimizedAt: new Date(),
       },
       create: {
@@ -575,6 +576,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         faqJson: JSON.stringify(llmOutput.faqs),
         schemaJsonLd,
         isOptimized: true,
+        priceStale: false,
         lastOptimizedAt: new Date(),
       },
     });

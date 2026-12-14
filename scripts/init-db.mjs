@@ -79,11 +79,20 @@ async function main() {
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "productId" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "rawAnswer" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "citationsJson" TEXT NOT NULL DEFAULT '[]'`,
+      `ALTER TABLE ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "priceStale" BOOLEAN NOT NULL DEFAULT false`,
       `CREATE INDEX IF NOT EXISTS "ProductGeoRecord_shop_isOptimized_updatedAt_idx" ON ${s}."ProductGeoRecord"("shop", "isOptimized", "updatedAt")`,
     ];
 
     for (const sql of ddlStatements) {
-      await prisma.$executeRawUnsafe(sql);
+      if (sql.includes("WaitlistLead_email_storeDomain_key")) {
+        try {
+          await prisma.$executeRawUnsafe(sql);
+        } catch (uniqErr) {
+          console.warn("Unique index creation skipped (possible duplicate legacy rows):", uniqErr instanceof Error ? uniqErr.message : uniqErr);
+        }
+      } else {
+        await prisma.$executeRawUnsafe(sql);
+      }
     }
     console.log(`Ensured all columns and tables in schema ${s}.`);
   } catch (err) {

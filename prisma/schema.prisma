@@ -64,6 +64,7 @@ model ProductGeoRecord {
   faqJson           String   @default("[]")
   schemaJsonLd      String   @default("")
   isOptimized       Boolean  @default(false)
+  priceStale        Boolean  @default(false)
   lastOptimizedAt   DateTime?
   updatedAt         DateTime @updatedAt
 

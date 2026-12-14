@@ -28,5 +28,5 @@ COPY --from=builder /app/scripts ./scripts
 
 EXPOSE 8080
 
-# 启动前同步建表/校验 Schema（支持从零初始化新库，失败直接中止不静默带病启动），随后启动服务监听 8080 端口
-CMD ["sh", "-c", "npx prisma db push --skip-generate && node scripts/init-db.mjs && exec ./node_modules/.bin/remix-serve ./build/server/index.js"]
+# 启动前尝试 db push（兼容空库建表且不被 PgBouncer/旧表差异阻塞），随后同步执行 init-db 强校验并启动服务
+CMD ["sh", "-c", "(npx prisma db push --skip-generate || true) && node scripts/init-db.mjs && exec ./node_modules/.bin/remix-serve ./build/server/index.js"]

@@ -47,25 +47,34 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     const settings = await prisma.shopSettings.findUnique({ where: { shop } });
     const primaryDomain = settings?.primaryDomain || shop;
+    let priceStale = existing.priceStale;
     if (existing.isOptimized) {
-      // 检测价格是否发生变更：不再全文正则改写 aiSummary/faqJson，而是往 issues 追加“价格已变更，建议重新运行 Auto-Fix”提示
-      let oldPrice = NaN;
+      // 检测最低价或最高价是否发生变更，持久化 priceStale 标记直到商家重新运行 Auto-Fix
+      let oldLow = NaN;
+      let oldHigh = NaN;
       if (existing.schemaJsonLd) {
         try {
           const parsed = JSON.parse(existing.schemaJsonLd) as {
-            "@graph"?: Array<{ offers?: { price?: string | number; lowPrice?: string | number } }>;
+            "@graph"?: Array<{ offers?: { price?: string | number; lowPrice?: string | number; highPrice?: string | number } }>;
           };
           const offers = parsed["@graph"]?.[0]?.offers;
-          if (offers?.price !== undefined) oldPrice = parseFloat(String(offers.price));
-          else if (offers?.lowPrice !== undefined) oldPrice = parseFloat(String(offers.lowPrice));
+          if (offers?.price !== undefined) oldLow = parseFloat(String(offers.price));
+          else if (offers?.lowPrice !== undefined) oldLow = parseFloat(String(offers.lowPrice));
+          if (offers?.highPrice !== undefined) oldHigh = parseFloat(String(offers.highPrice));
         } catch {
           // ignore
         }
       }
-      const newPrice = parseFloat(updatedProduct.price);
-      if (Number.isFinite(oldPrice) && Number.isFinite(newPrice) && Math.abs(oldPrice - newPrice) >= 0.005) {
+      const newLow = parseFloat(updatedProduct.price);
+      const newHigh = updatedProduct.maxPrice ? parseFloat(updatedProduct.maxPrice) : NaN;
+      const lowChanged = Number.isFinite(oldLow) && Number.isFinite(newLow) && Math.abs(oldLow - newLow) >= 0.005;
+      const highChanged = Number.isFinite(oldHigh) && Number.isFinite(newHigh) && Math.abs(oldHigh - newHigh) >= 0.005;
+      if (lowChanged || highChanged) {
+        priceStale = true;
+      }
+      if (priceStale) {
         audit.issues.unshift(
-          `Price changed (${oldPrice.toFixed(2)} → ${newPrice.toFixed(2)} ${updatedProduct.currencyCode}) — re-run Auto-Fix to refresh AI summary & FAQs.`
+          `Price changed in Shopify (${updatedProduct.price} ${updatedProduct.currencyCode}) — re-run Auto-Fix to refresh AI summary & FAQs.`
         );
         audit.score = Math.max(10, audit.score - 10);
       }
@@ -100,6 +109,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         aiSummary: syncedSummary,
         faqJson: syncedFaqJson,
         schemaJsonLd,
+        priceStale,
       },
     });
 
