@@ -116,3 +116,14 @@ model ProcessedCharge {
 
   @@index([shop])
 }
+
+model WaitlistLead {
+  id          String   @id @default(cuid())
+  email       String
+  storeDomain String
+  keyword     String   @default("")
+  lastRank    Int?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}

@@ -40,10 +40,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     orderBy: { updatedAt: "desc" },
   });
 
-  const [totalRanks, totalTraffic, totalAlerts] = await Promise.all([
+  const [totalRanks, totalTraffic, totalAlerts, totalLeads, leads] = await Promise.all([
     prisma.rankHistory.count().catch(() => 0),
     prisma.aiTrafficEvent.count().catch(() => 0),
     prisma.hallucinationAlert.count().catch(() => 0),
+    prisma.waitlistLead.count().catch(() => 0),
+    prisma.waitlistLead.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }).catch(() => []),
   ]);
 
   const totalTextOps = shops.reduce((s, x) => s + x.optimizedCount, 0);
@@ -68,9 +73,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       totalRanks,
       totalTraffic,
       totalAlerts,
+      totalLeads,
       estCostCny,
       estCostUsd,
     },
+    leads: leads.map((l) => ({
+      id: l.id,
+      email: l.email,
+      storeDomain: l.storeDomain,
+      keyword: l.keyword,
+      lastRank: l.lastRank,
+      createdAt: l.createdAt.toISOString(),
+    })),
     shops: shops.map((s) => ({
       shop: s.shop,
       plan: s.plan,
@@ -173,7 +187,7 @@ export default function AdminDashboard() {
     );
   }
 
-  const { summary, shops } = data;
+  const { summary, shops, leads } = data;
 
   return (
     <div
@@ -212,6 +226,7 @@ export default function AdminDashboard() {
             { label: "联网排名/幻觉查询", value: summary.totalQueries },
             { label: "历史排名 / 幻觉告警", value: `${summary.totalRanks} / ${summary.totalAlerts}` },
             { label: "记录的 AI 流量事件", value: summary.totalTraffic },
+            { label: "Waitlist 线索邮箱", value: summary.totalLeads },
           ].map((k) => (
             <div
               key={k.label}
@@ -280,6 +295,55 @@ export default function AdminDashboard() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, overflowX: "auto" }}>
+          <div style={{ padding: "14px 16px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>📬 公网免费体检 (/check) Waitlist 线索邮箱（最新 50 条）</div>
+            <a href="/check" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+              打开体检落地页 ↗
+            </a>
+          </div>
+          {leads.length === 0 ? (
+            <div style={{ padding: "20px 16px", fontSize: 13, color: "#64748b" }}>
+              暂无 Waitlist 邮箱线索。把 <code>/check</code> 链接分享到 Reddit / X / 独立站社群后，留邮箱的商家会实时出现在这里。
+            </div>
+          ) : (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr style={{ background: "#f1f5f9", textAlign: "left", color: "#475569" }}>
+                  <th style={{ padding: "10px 14px" }}>邮箱</th>
+                  <th style={{ padding: "10px 14px" }}>店铺域名</th>
+                  <th style={{ padding: "10px 14px" }}>检测关键词</th>
+                  <th style={{ padding: "10px 14px" }}>AI 排名</th>
+                  <th style={{ padding: "10px 14px" }}>提交时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leads.map((l) => (
+                  <tr key={l.id} style={{ borderTop: "1px solid #e2e8f0" }}>
+                    <td style={{ padding: "10px 14px", fontWeight: 600 }}>{l.email}</td>
+                    <td style={{ padding: "10px 14px" }}>{l.storeDomain}</td>
+                    <td style={{ padding: "10px 14px", color: "#475569" }}>{l.keyword}</td>
+                    <td style={{ padding: "10px 14px" }}>
+                      {l.lastRank ? (
+                        <span style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "#d1fae5", color: "#065f46" }}>
+                          #{l.lastRank}
+                        </span>
+                      ) : (
+                        <span style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "#fef2f2", color: "#991b1b" }}>
+                          未上榜
+                        </span>
+                      )}
+                    </td>
+                    <td style={{ padding: "10px 14px", color: "#64748b", fontSize: 12 }}>
+                      {l.createdAt.slice(0, 16).replace("T", " ")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
     </div>

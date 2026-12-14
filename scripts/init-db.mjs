@@ -62,6 +62,15 @@ async function main() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE INDEX IF NOT EXISTS "ProcessedCharge_shop_idx" ON ${s}."ProcessedCharge"("shop")`,
+      `CREATE TABLE IF NOT EXISTS ${s}."WaitlistLead" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "email" TEXT NOT NULL,
+        "storeDomain" TEXT NOT NULL,
+        "keyword" TEXT NOT NULL DEFAULT '',
+        "lastRank" INTEGER,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE INDEX IF NOT EXISTS "WaitlistLead_createdAt_idx" ON ${s}."WaitlistLead"("createdAt")`,
     ];
 
     for (const sql of ddlStatements) {
