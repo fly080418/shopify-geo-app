@@ -179,7 +179,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       }
       let parsedIssues: string[] = [];
       try {
-        parsedIssues = JSON.parse(r.issuesJson || "[]") as string[];
+        const rawIssues = JSON.parse(r.issuesJson || "[]");
+        parsedIssues = Array.isArray(rawIssues)
+          ? rawIssues.filter((i): i is string => typeof i === "string")
+          : [];
       } catch {
         parsedIssues = [];
       }
