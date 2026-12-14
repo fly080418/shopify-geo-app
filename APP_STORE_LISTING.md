@@ -93,4 +93,21 @@ When shoppers ask **ChatGPT Shopping and Perplexity** about your products, AI en
 | **0–5s** | 打开 **AI Citation Lab**，输入 `best snowboard for beginners`，点 **Check Live Web Rank (Top 5)**，瞬间弹出真实 Perplexity Top 5 榜单与排名 | *"Are ChatGPT and Perplexity recommending your Shopify store — or your competitors?"* |
 | **5–12s** | 向下滚动展示 **🔍 与排名前三竞品的差距**，点击 **✦ Auto-Fix** 一键补齐 JSON-LD 与 FAQ | *"RankPulse checks your live AI web rank, finds exact gaps vs. the Top 3 leaders, and fixes your JSON-LD & FAQs in 1 click."* |
 | **12–22s** | 切换到 **AI Image Studio**，点击 **⚡ 1-Click Smart Optimize**，展示左侧普通原图 → 右侧 2K 头部大牌风格主图对比，点击同步到 Shopify | *"Need better product photos too? Our AI Visual Director benchmarks top brands in your niche and generates 2K studio photos in seconds."* |
-| **22–30s** | 回到首页展示 **GEO 分数大屏 + 真实 AI 引流计数器（ChatGPT / Perplexity / Claude）** + Logo 收尾 | *"Track real AI referral traffic and turn AI search into your #1 sales channel. Try RankPulse free on the Shopify App Store."* |
+| **22–30s** | 回到首页展示 **Price Error Guard 告警状态 + GEO 覆盖率大屏** + Logo 收尾 | *"Monitor AI price accuracy and help improve how AI engines describe your products. Try RankPulse free on the Shopify App Store."* |
+
+---
+
+## 7. App Review Notes（提审/更新必贴的政策澄清说明）
+
+> 直接复制到 Shopify Partner Dashboard 的 **App review instructions / Notes for reviewer**：
+
+```text
+1. Embedded App Functionality (Policy 2.2.2):
+All core merchant workflows run natively inside the Shopify Admin embedded interface (Price Error Guard live blind audits, 1-click $app:geo JSON-LD & FAQ remediation, AI Image Studio, llms.txt management, and Managed Pricing billing). External routes (/check and /report/:id) are optional standalone public lead-gen tools and are never required for installed merchants.
+
+2. Agency Portal Clarification (Policy 1.1.14):
+The optional /agency portal is strictly a B2B SaaS reporting workspace for Shopify agencies to monitor and export white-label audit reports for their own existing client stores. RankPulse does NOT operate a marketplace, does NOT broker or connect merchants to third-party agencies/freelancers, does NOT route merchant leads, and takes zero commissions on agency services.
+
+3. Data & Privacy Compliance:
+RankPulse does not request or store any customer PII (no read_orders or read_customers scopes). All 3 mandatory GDPR compliance webhooks (customers/data_request, customers/redact, shop/redact) are implemented and verified.
+```
