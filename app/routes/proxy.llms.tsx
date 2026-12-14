@@ -20,16 +20,36 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     });
   }
 
-  // 真实 AI 引擎引流归因上报（ChatGPT / Perplexity / Claude / Gemini）
+  const ua = (request.headers.get("user-agent") || "").toLowerCase();
+
+  // 1. 真实人类 AI 引擎引流归因上报（过滤 bot/headless UA，确保可信度）
   if (url.searchParams.get("track") === "1") {
+    const isBot = /bot|crawler|spider|headless|curl|wget|python/i.test(ua);
     const src = String(url.searchParams.get("src") || "").toLowerCase();
     const path = String(url.searchParams.get("path") || "/").slice(0, 200);
-    if (["chatgpt", "perplexity", "claude", "gemini"].includes(src)) {
-      await prisma.aiTrafficEvent.create({
-        data: { shop, source: src, path },
-      });
+    if (!isBot && ["chatgpt", "perplexity", "claude", "gemini"].includes(src)) {
+      await prisma.aiTrafficEvent
+        .create({ data: { shop, source: src, path } })
+        .catch(() => {});
     }
     return new Response("ok", { status: 204 });
+  }
+
+  // 2. 识别并记录真实 AI 爬虫抓取 llms.txt 的频次
+  let botSource = "";
+  if (ua.includes("oai-searchbot") || ua.includes("gptbot") || ua.includes("chatgpt-user")) {
+    botSource = "bot_openai";
+  } else if (ua.includes("perplexitybot")) {
+    botSource = "bot_perplexity";
+  } else if (ua.includes("claudebot") || ua.includes("anthropic")) {
+    botSource = "bot_claude";
+  } else if (ua.includes("google-extended") || ua.includes("googlebot")) {
+    botSource = "bot_google";
+  }
+  if (botSource) {
+    prisma.aiTrafficEvent
+      .create({ data: { shop, source: botSource, path: "/apps/geo" } })
+      .catch(() => {});
   }
 
   const isFull = url.searchParams.get("full") === "1";

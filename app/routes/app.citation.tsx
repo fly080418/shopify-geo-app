@@ -23,11 +23,13 @@ import {
 import { authenticate, RANK_HISTORY_LIMITS } from "../shopify.server";
 import prisma from "../db.server";
 import {
+  auditAiHallucination,
   checkLiveAiRank,
   generateGeoOptimization,
   simulateAiCitation,
   type CitationEngine,
   type CitationSimulationResult,
+  type HallucinationAuditResult,
   type LiveAiRankResult,
 } from "../services/llm-optimizer.server";
 import {
@@ -74,6 +76,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     console.error("rankHistory query skipped:", histErr);
   }
 
+  const storeProducts = await prisma.productGeoRecord.findMany({
+    where: { shop },
+    orderBy: { geoScore: "desc" },
+    take: 30,
+    select: { productId: true, title: true },
+  });
+
   return json({
     shop,
     plan: settings.plan,
@@ -83,6 +92,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     count,
     optimizedCount,
     initialQuery,
+    storeProducts,
     hasOpenAi: Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
     hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY),
     rankHistory: rankHistory.map((h) => ({
@@ -106,6 +116,30 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const engine = (String(formData.get("engine") || "chatgpt") === "perplexity"
     ? "perplexity"
     : "chatgpt") as CitationEngine;
+
+  if (intent === "hallucination_audit") {
+    const productId = String(formData.get("productId") || "");
+    const allProducts = await fetchShopifyProducts(admin, 50);
+    const target =
+      allProducts.find((p) => p.id === productId) || allProducts[0];
+    if (!target) {
+      return json({ error: "No product found to audit." }, { status: 404 });
+    }
+    const hallucinationAudit = await auditAiHallucination({
+      shopDomain: shop,
+      engine,
+      product: {
+        title: target.title,
+        price: target.price,
+        currencyCode: target.currencyCode,
+        vendor: target.vendor,
+        productType: target.productType,
+        description: target.description,
+        hasGeoMetafield: target.hasGeoMetafield,
+      },
+    });
+    return json({ hallucinationAudit });
+  }
 
   if (intent === "save_weekly_report") {
     const email = String(formData.get("weeklyReportEmail") || "").trim();
@@ -292,6 +326,9 @@ export default function CitationLabPage() {
     data.shop.replace(".myshopify.com", "")
   );
   const [engine, setEngine] = useState<CitationEngine>("perplexity");
+  const [auditProductId, setAuditProductId] = useState(
+    data.storeProducts[0]?.productId || ""
+  );
   const [reportEmail, setReportEmail] = useState(data.weeklyReportEmail || "");
   const [reportEnabled, setReportEnabled] = useState(
     Boolean(data.weeklyReportEnabled)
@@ -325,6 +362,18 @@ export default function CitationLabPage() {
     actionData && "result" in actionData ? actionData.result : null;
   const liveRank: LiveAiRankResult | null =
     actionData && "liveRank" in actionData ? actionData.liveRank : null;
+  const hallucinationAudit: HallucinationAuditResult | null =
+    actionData && "hallucinationAudit" in actionData
+      ? actionData.hallucinationAudit
+      : null;
+
+  const handleRunHallucinationAudit = () => {
+    const fd = new FormData();
+    fd.append("intent", "hallucination_audit");
+    fd.append("productId", auditProductId);
+    fd.append("engine", engine);
+    submit(fd, { method: "post" });
+  };
 
   const handleApplyFixFromRank = () => {
     if (!liveRank) return;
@@ -843,6 +892,135 @@ export default function CitationLabPage() {
             </BlockStack>
           </Card>
         )}
+
+        {/* 🛡 AI 货架合规与防幻觉检测（AI Hallucination Guard） */}
+        <Card>
+          <BlockStack gap="300">
+            <InlineStack align="space-between" blockAlign="center">
+              <Text as="h3" variant="headingMd">
+                {isZh
+                  ? "🛡 AI 货架合规检测（抓 AI 答错价格 / 虚构规格）"
+                  : "🛡 AI Shelf Compliance & Hallucination Guard"}
+              </Text>
+              <Badge tone="info">{isZh ? "品牌风控" : "Brand Safety"}</Badge>
+            </InlineStack>
+            <Text as="p" variant="bodySm" tone="subdued">
+              {isZh
+                ? "核查 ChatGPT / Perplexity 对该商品的报价与规格认知是否与你 Shopify 后台真实数据一致，一键抓出 AI 幻觉并纠偏。"
+                : "Verify whether ChatGPT & Perplexity quote accurate prices and specs for your product vs. Shopify source of truth."}
+            </Text>
+            <InlineStack gap="300" blockAlign="end" wrap={false}>
+              <div style={{ flex: 1 }}>
+                <select
+                  value={auditProductId}
+                  onChange={(e) => setAuditProductId(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    fontSize: 13,
+                    background: "#fff",
+                  }}
+                >
+                  {data.storeProducts.map((p) => (
+                    <option key={p.productId} value={p.productId}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                variant="primary"
+                loading={isSubmitting && activeIntent === "hallucination_audit"}
+                disabled={isSubmitting || !auditProductId}
+                onClick={handleRunHallucinationAudit}
+              >
+                {isZh ? "🛡 检测 AI 幻觉风险" : "🛡 Audit AI Accuracy"}
+              </Button>
+            </InlineStack>
+
+            {hallucinationAudit && (
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 10,
+                  border:
+                    hallucinationAudit.status === "PASS"
+                      ? "1px solid #a7f3d0"
+                      : "1px solid #fecaca",
+                  background:
+                    hallucinationAudit.status === "PASS" ? "#ecfdf5" : "#fef2f2",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <InlineStack align="space-between" blockAlign="center">
+                  <strong>
+                    {hallucinationAudit.productTitle} —{" "}
+                    {isZh ? "信息准确率" : "Accuracy"}: {hallucinationAudit.accuracyScore}/100
+                  </strong>
+                  <Badge
+                    tone={
+                      hallucinationAudit.status === "PASS" ? "success" : "critical"
+                    }
+                  >
+                    {hallucinationAudit.status === "PASS"
+                      ? isZh
+                        ? "✓ 合规一致"
+                        : "✓ Grounded & Accurate"
+                      : isZh
+                        ? "⚠ 发现幻觉/偏差风险"
+                        : "⚠ Hallucination Risk Detected"}
+                  </Badge>
+                </InlineStack>
+                <div style={{ fontSize: 12, color: "#334155" }}>
+                  <strong>{isZh ? "Shopify 真实价格：" : "Verified Shopify Price: "}</strong>
+                  {hallucinationAudit.actualPrice} ·{" "}
+                  <strong>{isZh ? "AI 当前认知价格：" : "AI Claimed Price: "}</strong>
+                  {hallucinationAudit.aiClaimedPrice} ·{" "}
+                  <span style={{ color: "#64748b" }}>{hallucinationAudit.engineLabel}</span>
+                </div>
+                {hallucinationAudit.discrepancies.length > 0 && (
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#991b1b" }}>
+                    {hallucinationAudit.discrepancies.map((d, i) => (
+                      <li key={i}>{d}</li>
+                    ))}
+                  </ul>
+                )}
+                <div style={{ fontSize: 12, color: "#065f46" }}>
+                  <strong>{isZh ? "纠偏建议：" : "Recommended Fix: "}</strong>
+                  {hallucinationAudit.correctionSummary}
+                </div>
+                <div>
+                  <Button
+                    size="slim"
+                    variant="primary"
+                    loading={isSubmitting && activeIntent === "apply_fix"}
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      const fd = new FormData();
+                      fd.append("intent", "apply_fix");
+                      fd.append("query", hallucinationAudit.productTitle);
+                      fd.append("engine", engine);
+                      fd.append("productTitle", hallucinationAudit.productTitle);
+                      fd.append(
+                        "missingSignals",
+                        `Fix AI hallucinations: ${hallucinationAudit.discrepancies.join("; ")}. Verified price is ${hallucinationAudit.actualPrice}.`
+                      );
+                      submit(fd, { method: "post" });
+                    }}
+                  >
+                    {isZh
+                      ? "✦ 一键纠偏写回标准 JSON-LD 与 FAQ"
+                      : "✦ 1-Click Ground Specs & Price in JSON-LD"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </BlockStack>
+        </Card>
 
         {/* 每周 AI 可见度战报配置（Pro 专属） */}
         <Card>

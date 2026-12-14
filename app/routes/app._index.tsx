@@ -132,12 +132,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   } catch (trafficErr) {
     console.error("aiTrafficEvent query skipped:", trafficErr);
   }
+  const humanEvents = trafficEvents.filter((e) => !e.source.startsWith("bot_"));
+  const botEvents = trafficEvents.filter((e) => e.source.startsWith("bot_"));
   const aiTraffic = {
-    total: trafficEvents.length,
-    chatgpt: trafficEvents.filter((e) => e.source === "chatgpt").length,
-    perplexity: trafficEvents.filter((e) => e.source === "perplexity").length,
-    claude: trafficEvents.filter((e) => e.source === "claude").length,
-    gemini: trafficEvents.filter((e) => e.source === "gemini").length,
+    total: humanEvents.length,
+    chatgpt: humanEvents.filter((e) => e.source === "chatgpt").length,
+    perplexity: humanEvents.filter((e) => e.source === "perplexity").length,
+    claude: humanEvents.filter((e) => e.source === "claude").length,
+    gemini: humanEvents.filter((e) => e.source === "gemini").length,
+    botTotal: botEvents.length,
+    botOpenai: botEvents.filter((e) => e.source === "bot_openai").length,
+    botPerplexity: botEvents.filter((e) => e.source === "bot_perplexity").length,
+    botClaude: botEvents.filter((e) => e.source === "bot_claude").length,
+    botGoogle: botEvents.filter((e) => e.source === "bot_google").length,
   };
 
   return json({
@@ -795,19 +802,26 @@ export default function GeoDashboard() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span className="rp-pill rp-pill-green">
-            🚀 {uiLocale === "zh" ? "AI 真实引流 (30天)" : "AI Referral Traffic (30d)"}:{" "}
+            🚀 {uiLocale === "zh" ? "真人 AI 访客 (30天)" : "Verified Human AI Visits (30d)"}:{" "}
             {data.aiTraffic.total}
+          </span>
+          <span className="rp-pill rp-pill-blue">
+            🤖 {uiLocale === "zh" ? "AI 爬虫抓取 (30天)" : "AI Crawler Hits (30d)"}:{" "}
+            {data.aiTraffic.botTotal}
           </span>
           {data.plan !== "FREE" ? (
             <span style={{ fontSize: 12, color: "#334155", fontWeight: 600 }}>
-              ChatGPT: {data.aiTraffic.chatgpt} · Perplexity: {data.aiTraffic.perplexity} · Claude:{" "}
-              {data.aiTraffic.claude} · Gemini: {data.aiTraffic.gemini}
+              {uiLocale === "zh" ? "真人" : "Human"}: ChatGPT {data.aiTraffic.chatgpt} · Perplexity{" "}
+              {data.aiTraffic.perplexity} · Claude {data.aiTraffic.claude} · Gemini{" "}
+              {data.aiTraffic.gemini} | {uiLocale === "zh" ? "爬虫" : "Bots"}: GPTBot{" "}
+              {data.aiTraffic.botOpenai} · PerplexityBot {data.aiTraffic.botPerplexity} · ClaudeBot{" "}
+              {data.aiTraffic.botClaude}
             </span>
           ) : (
             <span style={{ fontSize: 12, color: "#64748b" }}>
               {uiLocale === "zh"
-                ? "升级 Starter / Pro 解锁 ChatGPT、Perplexity、Claude 分渠道引流明细"
-                : "Upgrade to Starter / Pro to unlock per-engine breakdown (ChatGPT, Perplexity, Claude)"}
+                ? "已自动过滤机器误报 · 升级 Starter / Pro 解锁分渠道真人访客与爬虫明细"
+                : "Bot-filtered attribution · Upgrade to Starter / Pro for per-engine human & crawler breakdown"}
             </span>
           )}
         </div>

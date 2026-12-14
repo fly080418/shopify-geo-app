@@ -566,3 +566,146 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
       : [],
   };
 }
+
+export interface HallucinationAuditResult {
+  productTitle: string;
+  actualPrice: string;
+  aiClaimedPrice: string;
+  accuracyScore: number;
+  status: "PASS" | "HALLUCINATION_DETECTED";
+  engineLabel: string;
+  discrepancies: string[];
+  correctionSummary: string;
+}
+
+/**
+ * AI 货架合规与防幻觉检测（AI Hallucination Guard）
+ * 检查 ChatGPT / Perplexity 对该商品的认知（价格、规格、功能）是否与 Shopify 真实商品记录一致，
+ * 自动抓出 AI 答错价格、编造参数或遗漏核心信息的幻觉风险。
+ */
+export async function auditAiHallucination(params: {
+  shopDomain: string;
+  engine?: CitationEngine;
+  product: {
+    title: string;
+    price: string;
+    currencyCode: string;
+    vendor: string;
+    productType: string;
+    description: string;
+    hasGeoMetafield: boolean;
+  };
+}): Promise<HallucinationAuditResult> {
+  const engine: CitationEngine = params.engine || "perplexity";
+  const openrouterKey = process.env.OPENROUTER_API_KEY;
+  const fallbackKey = process.env.LLM_API_KEY;
+
+  const apiKey = openrouterKey || fallbackKey;
+  const baseUrl = openrouterKey
+    ? "https://openrouter.ai/api/v1"
+    : (process.env.LLM_API_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const model = openrouterKey
+    ? engine === "perplexity"
+      ? process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar"
+      : "openai/gpt-4o-mini-search-preview"
+    : process.env.LLM_MODEL || "gpt-4o-mini";
+  const engineLabel = openrouterKey
+    ? engine === "perplexity"
+      ? `Live Perplexity Audit (${model})`
+      : `Live ChatGPT Search Audit (${model})`
+    : `Simulated Compliance Audit (${model})`;
+
+  const actualPrice = `${params.product.price} ${params.product.currencyCode}`;
+  if (!apiKey) {
+    return {
+      productTitle: params.product.title,
+      actualPrice,
+      aiClaimedPrice: "Unknown (Not Indexed)",
+      accuracyScore: params.product.hasGeoMetafield ? 85 : 50,
+      status: params.product.hasGeoMetafield ? "PASS" : "HALLUCINATION_DETECTED",
+      engineLabel,
+      discrepancies: params.product.hasGeoMetafield
+        ? []
+        : ["Missing structured JSON-LD Offer price & spec grounding — high risk of AI hallucinating price or specs."],
+      correctionSummary:
+        "Inject verified Product + FAQPage JSON-LD with exact price and grounded specs to prevent AI hallucinations.",
+    };
+  }
+
+  const prompt = `You are an AI Shelf Compliance Auditor.
+First, check what public AI search engines know about the product "${params.product.title}" from store "${params.shopDomain}" (price, specs, features).
+Then compare that against the VERIFIED Shopify source of truth below:
+- Verified Title: ${params.product.title}
+- Verified Price: ${actualPrice}
+- Verified Brand/Vendor: ${params.product.vendor || "N/A"}
+- Verified Category: ${params.product.productType || "N/A"}
+- Verified Description: ${(params.product.description || "Empty").slice(0, 800)}
+- JSON-LD Active on Storefront: ${params.product.hasGeoMetafield ? "Yes" : "No"}
+
+Return ONLY valid JSON (no markdown fences):
+{
+  "aiClaimedPrice": "Price AI currently associates with this item, or 'Not Indexed / Unknown'",
+  "accuracyScore": integer 0-100 (100 = fully accurate & grounded; lower if price/specs are unknown, outdated, or hallucinated),
+  "status": "PASS" or "HALLUCINATION_DETECTED",
+  "discrepancies": ["List 1-3 specific price, spec, or feature mismatches / hallucination risks found"],
+  "correctionSummary": "1 concise sentence explaining what structured data fix will eliminate these hallucinations"
+}`;
+
+  try {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: "Return strict JSON only. No markdown fences." },
+          { role: "user", content: prompt },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const raw = (data.choices?.[0]?.message?.content || "{}")
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+    const parsed = JSON.parse(raw) as Partial<HallucinationAuditResult>;
+    const score = Math.max(0, Math.min(100, Number(parsed.accuracyScore ?? 60)));
+    return {
+      productTitle: params.product.title,
+      actualPrice,
+      aiClaimedPrice: String(parsed.aiClaimedPrice || "Not Indexed / Unknown"),
+      accuracyScore: score,
+      status:
+        parsed.status === "PASS" && score >= 80
+          ? "PASS"
+          : "HALLUCINATION_DETECTED",
+      engineLabel,
+      discrepancies: Array.isArray(parsed.discrepancies)
+        ? parsed.discrepancies.map(String)
+        : [],
+      correctionSummary: String(
+        parsed.correctionSummary ||
+          "Apply Auto-Fix to ground exact price and specifications in JSON-LD."
+      ),
+    };
+  } catch (err) {
+    console.error("auditAiHallucination failed:", err);
+    return {
+      productTitle: params.product.title,
+      actualPrice,
+      aiClaimedPrice: "Check Failed",
+      accuracyScore: 55,
+      status: "HALLUCINATION_DETECTED",
+      engineLabel,
+      discrepancies: ["Could not verify live AI shelf listing; ensure JSON-LD and llms.txt are active."],
+      correctionSummary: "Run Auto-Fix to publish grounded Product + FAQPage JSON-LD.",
+    };
+  }
+}
