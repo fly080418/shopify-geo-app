@@ -920,8 +920,20 @@ export default function AiImageStudioPage() {
                     <strong>{isZh ? "头部视觉洞察：" : "Category Insight: "}</strong>
                     {activePlan.benchmarkInsight}
                   </div>
-                  {activePlan.concepts.map((c) => {
+                  {activePlan.concepts.map((c, idx) => {
                     const active = selectedTemplateId === c.id;
+                    const lowerText = `${c.title} ${c.prompt}`.toLowerCase();
+                    const styleThumb = lowerText.includes("transparent")
+                      ? "/templates/transparent_cutout.png"
+                      : lowerText.includes("white")
+                        ? "/templates/studio_white.png"
+                        : lowerText.includes("lifestyle") || lowerText.includes("outdoor") || lowerText.includes("action")
+                          ? "/templates/warm_lifestyle.png"
+                          : idx === 0
+                            ? "/templates/studio_white.png"
+                            : idx === 1
+                              ? "/templates/warm_lifestyle.png"
+                              : "/templates/editorial_pedestal.png";
                     return (
                       <button
                         key={c.id}
@@ -937,41 +949,58 @@ export default function AiImageStudioPage() {
                           cursor: "pointer",
                           background: active ? "#ffffff" : "#ffffffa8",
                           border: active ? "2px solid #059669" : "1px solid #cbd5e1",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
                         }}
                       >
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                          <span style={{ fontSize: 13, fontWeight: 700, color: "#064e3b" }}>
-                            ✦ {c.title}
-                          </span>
-                          <span className="rp-pill rp-pill-green">{c.benchmarkRef}</span>
-                        </div>
-                        <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>
-                          {c.whyItConverts}
-                        </div>
-                        <div style={{ marginTop: 6 }}>
-                          <a
-                            href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(
-                              `"${c.benchmarkRef
-                                .replace(/^Inspired by\s*/i, "")
-                                .split(/[,/&]/)[0]
-                                .trim()}" "${
-                                selectedProduct?.productType ||
-                                selectedProduct?.title ||
-                                ""
-                              }" official studio product photo`
-                            )}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 600,
-                              color: "#0284c7",
-                              textDecoration: "none",
-                            }}
-                          >
-                            {isZh ? "🔍 查看同类头部实拍参考 ↗" : "🔍 View Category Leader Photos ↗"}
-                          </a>
+                        <img
+                          src={styleThumb}
+                          alt={c.title}
+                          style={{
+                            width: 56,
+                            height: 56,
+                            borderRadius: 8,
+                            objectFit: "cover",
+                            border: "1px solid #e2e8f0",
+                            flexShrink: 0,
+                          }}
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: "#064e3b" }}>
+                              ✦ {c.title}
+                            </span>
+                            <span className="rp-pill rp-pill-green">{c.benchmarkRef}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>
+                            {c.whyItConverts}
+                          </div>
+                          <div style={{ marginTop: 6 }}>
+                            <a
+                              href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(
+                                `"${c.benchmarkRef
+                                  .replace(/^Inspired by\s*/i, "")
+                                  .split(/[,/&]/)[0]
+                                  .trim()}" "${
+                                  selectedProduct?.productType ||
+                                  selectedProduct?.title ||
+                                  ""
+                                }" official studio product photo`
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: "#0284c7",
+                                textDecoration: "none",
+                              }}
+                            >
+                              {isZh ? "🔍 更多头部实拍 ↗" : "🔍 More Leader Photos ↗"}
+                            </a>
+                          </div>
                         </div>
                       </button>
                     );
