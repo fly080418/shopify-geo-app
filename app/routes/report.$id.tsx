@@ -135,21 +135,37 @@ export default function PublicShareableReport() {
               RankPulse <span style={{ color: "#38bdf8", fontSize: 12, fontWeight: 600 }}>AI Visibility Scorecard</span>
             </span>
           </Link>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
               onClick={handleCopy}
-              style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.8)", color: "#e2e8f0", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+              style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.8)", color: "#e2e8f0", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >
-              {copied ? "✓ Link Copied!" : "🔗 Copy Share Link"}
+              {copied ? "✓ Copied!" : "🔗 Copy Link"}
             </button>
             <a
               href={`https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(shareUrl)}`}
               target="_blank"
               rel="noreferrer"
-              style={{ padding: "7px 14px", borderRadius: 8, background: "#0ea5e9", color: "#0f172a", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#0ea5e9", color: "#0f172a", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
             >
-              𝕏 Share on X
+              𝕏 X
+            </a>
+            <a
+              href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#0a66c2", color: "#fff", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+            >
+              in LinkedIn
+            </a>
+            <a
+              href={`https://www.reddit.com/submit?url=${encodeURIComponent(shareUrl)}&title=${tweetText}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#ff4500", color: "#fff", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+            >
+              r/ Reddit
             </a>
           </div>
         </div>
