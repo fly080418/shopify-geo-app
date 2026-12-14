@@ -1,8 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
-import { Form, useActionData, useLoaderData } from "@remix-run/react";
+import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
+import { checkLiveAiRank } from "../services/llm-optimizer.server";
 
 export const meta: MetaFunction = () => [
   { title: "RankPulse Agency Portal — Multi-Store AI Price Guard & White-Label Reports" },
@@ -281,7 +283,71 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       where: { id: auth.agency.id },
       data: { name, brandLogoUrl },
     });
-    return json({ ok: true, message: "White-label branding saved." });
+    return json({ ok: true, intent: "save_branding" as const, message: "White-label branding saved." });
+  }
+
+  if (intent === "prospect_audit") {
+    const rawDomain = String(fd.get("prospectDomain") || "")
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/.*$/, "")
+      .trim()
+      .toLowerCase();
+    const keyword = String(fd.get("prospectKeyword") || "")
+      .replace(/[\r\n\t]+/g, " ")
+      .trim()
+      .slice(0, 80);
+
+    if (!rawDomain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(rawDomain)) {
+      return json({ ok: false, intent: "prospect_audit" as const, message: "Please enter a valid prospect domain (e.g. brand.com)." }, { status: 400 });
+    }
+    if (!keyword || keyword.length < 3) {
+      return json({ ok: false, intent: "prospect_audit" as const, message: "Please enter a buyer search query (3-80 chars)." }, { status: 400 });
+    }
+
+    // 每代理商每小时最多 15 次售前体检，防刷爆 API 成本
+    const hourBucket = new Date().toISOString().slice(0, 13);
+    const agencyKey = `agency:${auth.agency.id}:${hourBucket}`;
+    await prisma.publicCheckDay.createMany({
+      data: [{ day: agencyKey, count: 0 }],
+      skipDuplicates: true,
+    });
+    const claimed = await prisma.publicCheckDay.updateMany({
+      where: { day: agencyKey, count: { lt: 15 } },
+      data: { count: { increment: 1 } },
+    });
+    if (claimed.count === 0) {
+      return json({ ok: false, intent: "prospect_audit" as const, message: "Hourly prospecting limit reached (15/hr). Try again next hour." }, { status: 429 });
+    }
+
+    try {
+      const live = await checkLiveAiRank({
+        query: keyword,
+        brandOrDomain: rawDomain,
+        engine: "perplexity",
+      });
+      return json({
+        ok: true,
+        intent: "prospect_audit" as const,
+        prospectReport: {
+          domain: rawDomain,
+          keyword,
+          checkedAt: new Date().toISOString(),
+          yourRank: live.yourRank,
+          engineLabel: live.engineLabel,
+          summary: live.summary,
+          rawAnswer: live.rawAnswer,
+          citations: live.citations,
+          topResults: live.topResults.slice(0, 5),
+          competitorGaps: live.competitorGaps.slice(0, 4),
+        },
+      });
+    } catch (err) {
+      await prisma.publicCheckDay
+        .updateMany({ where: { day: agencyKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+        .catch(() => {});
+      console.error("[/agency] prospect_audit failed:", err);
+      return json({ ok: false, intent: "prospect_audit" as const, message: "Live AI engine temporarily unavailable. Please retry." }, { status: 503 });
+    }
   }
 
   return json({ ok: false, message: "Unsupported action" }, { status: 400 });
@@ -290,6 +356,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export default function AgencyPortal() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const isSubmitting = navigation.state === "submitting";
+  const submittingIntent = String(navigation.formData?.get("intent") || "");
+  const [onlyAlerts, setOnlyAlerts] = useState(false);
+  const [showBranding, setShowBranding] = useState(false);
 
   if (!data.authorized) {
     return (
@@ -298,7 +369,7 @@ export default function AgencyPortal() {
         <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
           Multi-store AI Price Error Guard &amp; white-label client audit reports for Shopify agencies. Enter your Agency Key to sign in:
         </p>
-        {actionData?.message && (
+        {actionData && "message" in actionData && actionData.message && (
           <div style={{ color: "#991b1b", background: "#fef2f2", padding: "8px 10px", borderRadius: 8, fontSize: 12, marginBottom: 12 }}>
             {actionData.message}
           </div>
@@ -604,23 +675,194 @@ export default function AgencyPortal() {
   }
 
   const totalOpenAlerts = stores.reduce((sum, s) => sum + s.openAlerts, 0);
+  const visibleStores = onlyAlerts ? stores.filter((s) => s.openAlerts > 0) : stores;
+  const prospectReport =
+    actionData && "prospectReport" in actionData ? actionData.prospectReport : null;
 
   return (
     <div style={{ fontFamily: "system-ui, sans-serif", background: "#f8fafc", minHeight: "100vh", padding: "28px 32px", color: "#0f172a" }}>
+      <style>{`
+        @media print {
+          body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          .no-print { display: none !important; }
+          .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+        }
+      `}</style>
       <div style={{ maxWidth: 1120, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: 22 }}>🏢 {agency.name} — Multi-Store Price Error Guard</h1>
-            <div style={{ fontSize: 13, color: "#64748b", marginTop: 4 }}>
-              Managing {stores.length} Shopify client store(s) ·{" "}
-              <strong style={{ color: totalOpenAlerts > 0 ? "#dc2626" : "#059669" }}>{totalOpenAlerts} open</strong>{" "}
-              AI price/currency alert(s)
+        <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {agency.brandLogoUrl ? (
+              <img src={agency.brandLogoUrl} alt={agency.name} style={{ height: 36, maxWidth: 140, objectFit: "contain" }} />
+            ) : (
+              <div style={{ width: 36, height: 36, borderRadius: 8, background: "linear-gradient(135deg, #4f46e5, #0ea5e9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900 }}>
+                {agency.name.slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <div>
+              <h1 style={{ margin: 0, fontSize: 22 }}>{agency.name} — Multi-Store Price Error Guard</h1>
+              <div style={{ fontSize: 13, color: "#64748b", marginTop: 2 }}>
+                Managing {stores.length} Shopify client store(s) ·{" "}
+                <strong style={{ color: totalOpenAlerts > 0 ? "#dc2626" : "#059669" }}>{totalOpenAlerts} open</strong>{" "}
+                AI price/currency alert(s)
+              </div>
             </div>
           </div>
+          {!data.isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowBranding((v) => !v)}
+              style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", color: "#0f172a", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+            >
+              🎨 {showBranding ? "Hide Branding Settings" : "White-Label Branding"}
+            </button>
+          )}
         </div>
+
+        {/* 白标品牌自助配置面板（Agency 账号可自定义名称与 HTTPS Logo） */}
+        {showBranding && !data.isSuperAdmin && (
+          <div className="no-print" style={{ background: "#fff", border: "1px solid #c7d2fe", borderRadius: 12, padding: 16 }}>
+            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>🎨 White-Label Report Branding</div>
+            <Form method="post" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <input type="hidden" name="intent" value="save_branding" />
+              <input
+                type="text"
+                name="name"
+                defaultValue={agency.name}
+                placeholder="Your Agency Name"
+                required
+                style={{ flex: "1 1 200px", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+              />
+              <input
+                type="url"
+                name="brandLogoUrl"
+                defaultValue={agency.brandLogoUrl}
+                placeholder="Logo URL (https://youragency.com/logo.png)"
+                style={{ flex: "2 1 300px", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+              />
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#4f46e5", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+              >
+                Save Branding
+              </button>
+            </Form>
+          </div>
+        )}
+
+        {actionData && "message" in actionData && actionData.message && (
+          <div
+            className="no-print"
+            style={{
+              padding: "10px 14px",
+              borderRadius: 10,
+              background: actionData.ok ? "#ecfdf5" : "#fef2f2",
+              border: actionData.ok ? "1px solid #a7f3d0" : "1px solid #fecaca",
+              color: actionData.ok ? "#065f46" : "#991b1b",
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            {actionData.ok ? "✓ " : "⚠ "}
+            {actionData.message}
+          </div>
+        )}
+
+        {/* 售前谈单体检器（Prospecting Mode：无需对方装 App，输入域名 10 秒出白标 PDF 谈单报告） */}
+        <div className="no-print" style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>
+            🚀 Prospect Audit Generator (Win New Clients Without Installing the App)
+          </div>
+          <div style={{ fontSize: 12, color: "#64748b", marginBottom: 12 }}>
+            Enter any prospective Shopify brand&apos;s domain and a buyer query to generate a white-label Perplexity visibility &amp; gap report you can print as PDF for sales pitches.
+          </div>
+          <Form method="post" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <input type="hidden" name="intent" value="prospect_audit" />
+            <input
+              type="text"
+              name="prospectDomain"
+              placeholder="Prospect domain (e.g. allbirds.com)"
+              required
+              style={{ flex: "1 1 200px", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <input
+              type="text"
+              name="prospectKeyword"
+              placeholder="Buyer query (e.g. best minimalist running shoes under $150)"
+              required
+              style={{ flex: "2 1 300px", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: "linear-gradient(135deg, #4f46e5, #0ea5e9)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+            >
+              {isSubmitting && submittingIntent === "prospect_audit"
+                ? "Running Live Audit..."
+                : "Generate White-Label Prospect Audit →"}
+            </button>
+          </Form>
+        </div>
+
+        {/* 售前体检白标可打印报告卡片 */}
+        {prospectReport && (
+          <div className="avoid-break" style={{ background: "#fff", border: "2px solid #4f46e5", borderRadius: 14, overflow: "hidden" }}>
+            <div style={{ background: "linear-gradient(135deg, #0f172a, #312e81)", color: "#fff", padding: "18px 22px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 11, color: "#a5b4fc", fontWeight: 700, textTransform: "uppercase" }}>
+                  {agency.name} · Prospect AI Visibility Pitch Report
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 900, marginTop: 2 }}>
+                  {prospectReport.domain} — &ldquo;{prospectReport.keyword}&rdquo;
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ padding: "4px 12px", borderRadius: 999, fontSize: 12, fontWeight: 800, background: prospectReport.yourRank ? "#10b981" : "#ef4444", color: "#fff" }}>
+                  {prospectReport.yourRank ? `Position #${prospectReport.yourRank}` : "Not Mentioned in Top Results"}
+                </span>
+                <button
+                  type="button"
+                  className="no-print"
+                  onClick={() => window.print()}
+                  style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "#fff", color: "#0f172a", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                >
+                  🖨 Print / Save PDF
+                </button>
+              </div>
+            </div>
+            <div style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: 14, fontSize: 13 }}>
+              {prospectReport.summary && (
+                <div style={{ background: "#f8fafc", padding: "10px 14px", borderRadius: 8, borderLeft: "3px solid #6366f1", color: "#334155" }}>
+                  <strong>Live Observation ({prospectReport.engineLabel}):</strong> {prospectReport.summary}
+                </div>
+              )}
+              <div>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>Top Brands Winning This Prompt:</div>
+                <div style={{ display: "grid", gap: 6 }}>
+                  {prospectReport.topResults.slice(0, 3).map((b) => (
+                    <div key={b.rank} style={{ padding: "8px 10px", borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                      <strong>#{b.rank} {b.brand}</strong> — <span style={{ color: "#475569" }}>{b.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {prospectReport.competitorGaps.length > 0 && (
+                <div>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>Model-Inferred Signal Gaps (Pitch Talking Points):</div>
+                  <ul style={{ margin: 0, paddingLeft: 18, color: "#475569", lineHeight: 1.65 }}>
+                    {prospectReport.competitorGaps.map((g, i) => (
+                      <li key={i}>{g}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Agency 按店铺数阶梯计费与扩容条 */}
         <div
+          className="no-print"
           style={{
             background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)",
             color: "#f8fafc",
@@ -657,7 +899,14 @@ export default function AgencyPortal() {
           </a>
         </div>
 
-        <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, overflowX: "auto" }}>
+        <div className="no-print" style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, overflowX: "auto" }}>
+          <div style={{ padding: "12px 14px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>Client Stores ({visibleStores.length})</div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#475569", cursor: "pointer" }}>
+              <input type="checkbox" checked={onlyAlerts} onChange={(e) => setOnlyAlerts(e.target.checked)} />
+              <span>Only show stores with open price alerts</span>
+            </label>
+          </div>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ background: "#f1f5f9", textAlign: "left", color: "#475569" }}>
@@ -670,7 +919,7 @@ export default function AgencyPortal() {
               </tr>
             </thead>
             <tbody>
-              {stores.map((s) => (
+              {visibleStores.map((s) => (
                 <tr key={s.shop} style={{ borderTop: "1px solid #e2e8f0" }}>
                   <td style={{ padding: "12px 14px", fontWeight: 600 }}>
                     <div>{s.primaryDomain}</div>
