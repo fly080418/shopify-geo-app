@@ -95,6 +95,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const productId = String(formData.get("productId") || "");
 
   if (intent === "buy_image_pack") {
+    const isStaging = (process.env.SHOPIFY_APP_URL || "").includes("staging");
+    // Shopify 仅允许 Public App 调用 Billing API；Staging 测试 App 直接模拟加购到账方便验货
+    if (isStaging) {
+      await prisma.shopSettings.upsert({
+        where: { shop },
+        update: { extraImageCredits: { increment: IMAGE_PACK_CREDITS } },
+        create: { shop, extraImageCredits: IMAGE_PACK_CREDITS },
+      });
+      return json({
+        ok: true,
+        message: `[Staging Test] Simulated $19 checkout — added +${IMAGE_PACK_CREDITS} AI Image Studio credits (never expire)!`,
+      });
+    }
+
     const appUrl =
       process.env.SHOPIFY_APP_URL ||
       new URL(request.url).origin;
