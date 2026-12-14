@@ -404,11 +404,11 @@ export async function checkLiveAiRank(params: {
   }
 
   const storeContext = params.storeCatalogSnippet
-    ? `\nAfter determining the unbiased live web Top 5 above, compare them against the merchant's current store catalog below to identify concrete gaps:\n${params.storeCatalogSnippet}\n`
+    ? `\nAfter determining the unbiased live web Top 10 above, compare them against the merchant's current store catalog below to identify concrete gaps:\n${params.storeCatalogSnippet}\n`
     : "";
 
   const prompt = `A real shopper is searching for: "${params.query}".
-Search the live web and list the top 5 most recommended brands/products you would recommend right now (completely unbiased by the merchant's store).${storeContext}
+Search the live web and list the top 10 most recommended brands/products you would recommend right now (completely unbiased by the merchant's store).${storeContext}
 Return ONLY valid JSON (no markdown fences) with this exact structure:
 {
   "summary": "1-2 sentence overview of what buyers should look for",
@@ -475,7 +475,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
   };
 
   const topResults: LiveRankItem[] = (parsed.topResults || [])
-    .slice(0, 5)
+    .slice(0, 10)
     .map((item, idx) => ({
       rank: Number(item.rank || idx + 1),
       brand: String(item.brand || "Unknown"),
