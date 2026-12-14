@@ -94,7 +94,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
     recentAlerts = await prisma.hallucinationAlert.findMany({
       where: { shop },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
       take: 12,
       select: {
         id: true,
@@ -241,7 +241,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
                 fixed: false,
               },
             })
-            .catch(() => {});
+            .catch((e) => console.error("Batch alert create failed:", e));
         } else if (res.status === "PASS" || res.status === "CURRENCY_AMBIGUOUS") {
           // 复查数值一致（PASS 或仅符号未带 ISO 码）时，关闭同引擎同商品的未解决价格告警
           await prisma.hallucinationAlert
@@ -258,7 +258,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               },
               data: { fixed: true },
             })
-            .catch(() => {});
+            .catch((e) => console.error("Batch alert close failed:", e));
         }
       } catch (err) {
         console.error(`Batch audit failed for ${target.title}:`, err);
@@ -330,7 +330,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               fixed: false,
             },
           })
-          .catch(() => {});
+          .catch((e) => console.error("Single alert create failed:", e));
       } else if (
         hallucinationAudit.status === "PASS" ||
         hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
@@ -352,7 +352,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             },
             data: { fixed: true },
           })
-          .catch(() => {});
+          .catch((e) => console.error("Single alert close failed:", e));
       }
       return json({ hallucinationAudit });
     } catch (err) {
@@ -1476,8 +1476,8 @@ export default function CitationLabPage() {
               <div style={{ marginTop: 8, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
                   {isZh
-                    ? `📋 历史价格/币种告警记录（最近 ${data.recentAlerts.length} 条 · 复查通过后自动关闭）`
-                    : `📋 Recent Price & Currency Alerts (Last ${data.recentAlerts.length} · Auto-closed after verified re-audit)`}
+                    ? `📋 历史价格/币种告警记录（待处理优先 · 最近 ${data.recentAlerts.length} 条）`
+                    : `📋 Recent Price & Currency Alerts (Open first · Last ${data.recentAlerts.length})`}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {data.recentAlerts.map((a) => (
@@ -1498,8 +1498,11 @@ export default function CitationLabPage() {
                     >
                       <div>
                         <strong>{a.productTitle}</strong>{" "}
-                        <span style={{ color: "#64748b" }}>({a.engine})</span> · Shopify:{" "}
-                        <strong>{a.verifiedValue}</strong> vs AI: <strong>{a.aiClaimedValue}</strong>
+                        <span style={{ color: "#64748b" }}>
+                          ({a.engine} · {a.errorType} · {a.createdAt.slice(0, 10)})
+                        </span>{" "}
+                        · Shopify: <strong>{a.verifiedValue}</strong> vs AI:{" "}
+                        <strong>{a.aiClaimedValue}</strong>
                       </div>
                       <Badge tone={a.fixed ? "success" : "critical"}>
                         {a.fixed
