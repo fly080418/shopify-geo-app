@@ -1,5 +1,324 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
+import { lookup } from "node:dns/promises";
+
+export interface StoreCrawlReadiness {
+  crawledOk: boolean;
+  technicalScore: number; // 0-100 vs Baseline 56 / Top Stores 90
+  baselineScore: number;
+  topStoresScore: number;
+  isShopify: boolean;
+  hasJsonLd: boolean;
+  jsonLdTypes: string[];
+  hasNoJsPriceSignal: boolean;
+  hasLlmsTxt: boolean;
+  robotsChecked: boolean;
+  blockedBots: string[];
+  allowedBots: string[];
+  pageTitle: string;
+  suggestedKeyword: string;
+  findings: Array<{ label: string; status: "pass" | "warn" | "fail"; effort: "low effort" | "medium effort" | "ok"; detail: string }>;
+}
+
+const PRIVATE_IP_PATTERNS = [
+  /^127\./,
+  /^10\./,
+  /^192\.168\./,
+  /^169\.254\./,
+  /^0\./,
+  /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /^::1$/,
+  /^fc/i,
+  /^fd/i,
+  /^fe80:/i,
+];
+
+function isPublicIp(ip: string): boolean {
+  if (!ip) return false;
+  return !PRIVATE_IP_PATTERNS.some((re) => re.test(ip));
+}
+
+async function isSafePublicHost(hostname: string): Promise<boolean> {
+  const h = hostname.trim().toLowerCase();
+  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || isIP(h) !== 0) {
+    return false;
+  }
+  try {
+    const records = await lookup(h, { all: true });
+    if (!records || records.length === 0) return false;
+    return records.every((r) => isPublicIp(r.address));
+  } catch {
+    return false;
+  }
+}
+
+async function fetchTextLimited(url: string, timeoutMs = 4500, maxBytes = 350_000): Promise<{ ok: boolean; status: number; text: string }> {
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: {
+        "User-Agent": "RankPulseBot/1.0 (+https://rankpulse-geo-staging-585472031705.europe-west1.run.app/check)",
+        Accept: "text/html,text/plain;q=0.9,*/*;q=0.8",
+      },
+    });
+    if (!res.ok) return { ok: false, status: res.status, text: "" };
+    const reader = res.body?.getReader();
+    if (!reader) {
+      const txt = await res.text();
+      return { ok: true, status: res.status, text: txt.slice(0, maxBytes) };
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (total < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      total += value.byteLength;
+    }
+    reader.cancel().catch(() => {});
+    const merged = Buffer.concat(chunks).toString("utf8").slice(0, maxBytes);
+    return { ok: true, status: res.status, text: merged };
+  } catch {
+    return { ok: false, status: 0, text: "" };
+  }
+}
+
+function parseBlockedAiBots(robotsTxt: string): { blocked: string[]; allowed: string[] } {
+  const bots = ["GPTBot", "PerplexityBot", "ClaudeBot", "CCBot"];
+  const lines = robotsTxt.split(/\r?\n/).map((l) => l.replace(/#.*$/, "").trim());
+  const blocked: string[] = [];
+  const allowed: string[] = [];
+
+  for (const bot of bots) {
+    const botLower = bot.toLowerCase();
+    let inTargetBlock = false;
+    let inWildcardBlock = false;
+    let specificDisallowRoot = false;
+    let specificAllowRoot = false;
+    let wildcardDisallowRoot = false;
+
+    for (const line of lines) {
+      if (!line) continue;
+      const uaMatch = line.match(/^user-agent:\s*(.+)$/i);
+      if (uaMatch) {
+        const ua = uaMatch[1].trim().toLowerCase();
+        inTargetBlock = ua === botLower;
+        inWildcardBlock = ua === "*";
+        continue;
+      }
+      const disallowMatch = line.match(/^disallow:\s*(.*)$/i);
+      if (disallowMatch) {
+        const path = disallowMatch[1].trim();
+        if (path === "/") {
+          if (inTargetBlock) specificDisallowRoot = true;
+          if (inWildcardBlock) wildcardDisallowRoot = true;
+        }
+      }
+      const allowMatch = line.match(/^allow:\s*(.*)$/i);
+      if (allowMatch && allowMatch[1].trim() === "/" && inTargetBlock) {
+        specificAllowRoot = true;
+      }
+    }
+
+    const isBlocked = specificDisallowRoot || (!specificAllowRoot && wildcardDisallowRoot);
+    if (isBlocked) blocked.push(bot);
+    else allowed.push(bot);
+  }
+  return { blocked, allowed };
+}
+
+function deriveKeywordFromHtml(domain: string, title: string, metaDesc: string): string {
+  const brandRoot = domain.replace(/^www\./, "").split(".")[0].toLowerCase();
+  const raw = `${title} ${metaDesc}`
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, "")
+    .replace(/&#39;/g, "'")
+    .replace(/[|–—·:•]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const stopWords = new Set([
+    brandRoot,
+    "official",
+    "site",
+    "store",
+    "shop",
+    "online",
+    "welcome",
+    "home",
+    "free",
+    "shipping",
+    "the",
+    "and",
+    "for",
+    "with",
+    "your",
+    "our",
+    "from",
+    "com",
+  ]);
+  const tokens = raw
+    .split(" ")
+    .map((w) => w.replace(/[^a-zA-Z0-9-]/g, ""))
+    .filter((w) => w.length >= 3 && !stopWords.has(w.toLowerCase()));
+
+  const unique: string[] = [];
+  for (const t of tokens) {
+    const low = t.toLowerCase();
+    if (!unique.some((u) => u.toLowerCase() === low)) unique.push(t);
+    if (unique.length >= 4) break;
+  }
+  if (unique.length >= 2) {
+    return `best ${unique.join(" ").toLowerCase()}`.slice(0, 75);
+  }
+  return `best ${brandRoot} products online`.slice(0, 75);
+}
+
+export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlReadiness> {
+  const cleanHost = domain.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
+  const fallback: StoreCrawlReadiness = {
+    crawledOk: false,
+    technicalScore: 45,
+    baselineScore: 56,
+    topStoresScore: 90,
+    isShopify: cleanHost.endsWith(".myshopify.com"),
+    hasJsonLd: false,
+    jsonLdTypes: [],
+    hasNoJsPriceSignal: false,
+    hasLlmsTxt: false,
+    robotsChecked: false,
+    blockedBots: [],
+    allowedBots: ["GPTBot", "PerplexityBot", "ClaudeBot", "CCBot"],
+    pageTitle: "",
+    suggestedKeyword: `best ${cleanHost.replace(/^www\./, "").split(".")[0]} products`,
+    findings: [
+      {
+        label: "Direct Store Crawl",
+        status: "warn",
+        effort: "low effort",
+        detail: "Storefront blocked or timed out on direct HTML fetch; relying on live AI observation.",
+      },
+    ],
+  };
+
+  if (!(await isSafePublicHost(cleanHost))) {
+    return fallback;
+  }
+
+  const origin = `https://${cleanHost}`;
+  const [homeRes, robotsRes, llmsRes] = await Promise.all([
+    fetchTextLimited(origin, 4500, 350_000),
+    fetchTextLimited(`${origin}/robots.txt`, 3500, 40_000),
+    fetchTextLimited(`${origin}/llms.txt`, 3500, 20_000),
+  ]);
+
+  if (!homeRes.ok && !robotsRes.ok) {
+    return fallback;
+  }
+
+  const html = homeRes.text || "";
+  const isShopify =
+    cleanHost.endsWith(".myshopify.com") ||
+    /cdn\.shopify\.com|Shopify\.theme|shopify-section/i.test(html);
+
+  const titleMatch = html.match(/<title[^>]*>([^<]{2,140})<\/title>/i);
+  const pageTitle = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : "";
+  const descMatch =
+    html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{5,220})["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']{5,220})["'][^>]+name=["']description["']/i);
+  const metaDesc = descMatch ? descMatch[1].trim() : "";
+
+  // 解析 JSON-LD 类型
+  const jsonLdBlocks = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const jsonLdTypesSet = new Set<string>();
+  for (const m of jsonLdBlocks.slice(0, 10)) {
+    const body = m[1] || "";
+    const typeMatches = [...body.matchAll(/"@type"\s*:\s*"([A-Za-z0-9_]+)"/g)];
+    for (const tm of typeMatches) {
+      if (tm[1]) jsonLdTypesSet.add(tm[1]);
+    }
+  }
+  const jsonLdTypes = Array.from(jsonLdTypesSet).slice(0, 6);
+  const hasJsonLd = jsonLdBlocks.length > 0;
+
+  // 无 JS Raw HTML 价格可读性检测
+  const hasNoJsPriceSignal =
+    /"price"\s*:\s*["']?\d+(?:\.\d{1,2})?["']?/i.test(html) ||
+    /(?:\$|£|€|USD|EUR|GBP)\s?\d{1,4}(?:[.,]\d{2})/.test(html);
+
+  const hasLlmsTxt = llmsRes.ok && llmsRes.text.trim().length > 30 && !/<html/i.test(llmsRes.text.slice(0, 200));
+
+  const robotsChecked = robotsRes.ok;
+  const botStatus = robotsChecked
+    ? parseBlockedAiBots(robotsRes.text)
+    : { blocked: [], allowed: ["GPTBot", "PerplexityBot", "ClaudeBot", "CCBot"] };
+
+  // 计算 0-100 技术就绪分（对标 Baseline 56 / Top Stores 90）
+  let score = 20;
+  if (homeRes.ok) score += 15;
+  if (botStatus.blocked.length === 0) score += 20;
+  else if (botStatus.blocked.length <= 1) score += 10;
+  if (hasJsonLd) score += 20;
+  if (hasNoJsPriceSignal) score += 15;
+  if (hasLlmsTxt) score += 10;
+  score = Math.max(15, Math.min(100, score));
+
+  const findings: StoreCrawlReadiness["findings"] = [
+    {
+      label: "AI Crawler Access (robots.txt)",
+      status: botStatus.blocked.length === 0 ? "pass" : "fail",
+      effort: botStatus.blocked.length === 0 ? "ok" : "low effort",
+      detail:
+        botStatus.blocked.length === 0
+          ? `GPTBot, PerplexityBot, ClaudeBot & CCBot are allowed.`
+          : `Blocked in robots.txt: ${botStatus.blocked.join(", ")}. AI engines cannot index your catalog.`,
+    },
+    {
+      label: "Structured Data (JSON-LD)",
+      status: hasJsonLd ? "pass" : "fail",
+      effort: hasJsonLd ? "ok" : "low effort",
+      detail: hasJsonLd
+        ? `Detected ${jsonLdBlocks.length} JSON-LD block(s): ${jsonLdTypes.join(", ") || "Schema"}.`
+        : "No JSON-LD structured data detected in raw HTML. AI engines must guess your product facts.",
+    },
+    {
+      label: "No-JS Price Readability",
+      status: hasNoJsPriceSignal ? "pass" : "warn",
+      effort: hasNoJsPriceSignal ? "ok" : "medium effort",
+      detail: hasNoJsPriceSignal
+        ? "Price signals are visible in raw server-rendered HTML without running JavaScript."
+        : "No clear price markup found in raw HTML. Most AI crawlers do not execute client-side JS.",
+    },
+    {
+      label: "Hosted /llms.txt Directory",
+      status: hasLlmsTxt ? "pass" : "warn",
+      effort: hasLlmsTxt ? "ok" : "low effort",
+      detail: hasLlmsTxt
+        ? "Active /llms.txt detected for AI catalog discovery."
+        : "Missing /llms.txt. Adding a structured catalog index helps AI agents discover top SKUs.",
+    },
+  ];
+
+  return {
+    crawledOk: homeRes.ok,
+    technicalScore: score,
+    baselineScore: 56,
+    topStoresScore: 90,
+    isShopify,
+    hasJsonLd,
+    jsonLdTypes,
+    hasNoJsPriceSignal,
+    hasLlmsTxt,
+    robotsChecked,
+    blockedBots: botStatus.blocked,
+    allowedBots: botStatus.allowed,
+    pageTitle,
+    suggestedKeyword: deriveKeywordFromHtml(cleanHost, pageTitle, metaDesc),
+    findings,
+  };
+}
 
 let lastUnknownIpWarnAt = 0;
 

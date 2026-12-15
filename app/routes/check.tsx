@@ -3,7 +3,12 @@ import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Form, useActionData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
-import { getTrustedClientIp, hashIpForDay } from "../services/check.server";
+import {
+  crawlStoreAiReadiness,
+  getTrustedClientIp,
+  hashIpForDay,
+  type StoreCrawlReadiness,
+} from "../services/check.server";
 import { checkLiveAiRank } from "../services/llm-optimizer.server";
 
 export const meta: MetaFunction = () => [
@@ -210,9 +215,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 400 }
       );
     }
-    if (!keyword || keyword.length < 3) {
+    if (keyword && keyword.length < 3) {
       return json(
-        { ok: false, step: "error" as const, error: "Please enter a buyer search query (3-80 characters)." },
+        { ok: false, step: "error" as const, error: "Buyer search query must be 3-80 characters (or leave blank to auto-detect)." },
         { status: 400 }
       );
     }
@@ -300,8 +305,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     try {
+      const crawl = await crawlStoreAiReadiness(storeDomain);
+      const effectiveKeyword = keyword || crawl.suggestedKeyword;
+      const keywordAutoDetected = !keyword;
+
       const result = await checkLiveAiRank({
-        query: keyword,
+        query: effectiveKeyword,
         brandOrDomain: storeDomain,
         engine: "perplexity",
       });
@@ -321,7 +330,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const saved = await prisma.publicReport.create({
           data: {
             storeDomain,
-            keyword,
+            keyword: effectiveKeyword,
             rank: result.yourRank,
             engineLabel: result.engineLabel,
             summary: result.summary,
@@ -342,14 +351,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         console.error("[/check] PublicReport save skipped:", saveErr);
       }
 
-      // 未留邮箱前仅下发 Top 3 预览 + 1 条缺口摘要，完整优化清单留待留邮箱后解锁
       return json({
         ok: true,
         step: "checked" as const,
         storeDomain,
-        keyword,
+        keyword: effectiveKeyword,
+        keywordAutoDetected,
         checkedAt: new Date().toISOString(),
         reportId,
+        crawl,
         report: {
           rank: result.yourRank,
           totalListed: result.topResults.length,
@@ -392,11 +402,17 @@ export default function PublicAiVisibilityCheck() {
   const isSubmitting = navigation.state === "submitting";
   const submittingIntent = navigation.formData?.get("intent");
 
+  const [domainInput, setDomainInput] = useState("");
+  const [keywordInput, setKeywordInput] = useState("");
+  const [badgeCopied, setBadgeCopied] = useState(false);
+
   const [lastChecked, setLastChecked] = useState<{
     storeDomain: string;
     keyword: string;
+    keywordAutoDetected?: boolean;
     checkedAt: string;
     reportId?: string;
+    crawl?: StoreCrawlReadiness;
     report: {
       rank: number | null;
       totalListed: number;
@@ -418,11 +434,16 @@ export default function PublicAiVisibilityCheck() {
       setLastChecked({
         storeDomain: actionData.storeDomain,
         keyword: actionData.keyword,
+        keywordAutoDetected: actionData.keywordAutoDetected,
         checkedAt: actionData.checkedAt,
         reportId: actionData.reportId,
+        crawl: actionData.crawl,
         report: actionData.report,
       });
+      setDomainInput(actionData.storeDomain);
+      setKeywordInput(actionData.keyword);
       setUnlockedChecklist(null);
+      setBadgeCopied(false);
     } else if (actionData.ok && actionData.step === "waitlist_joined") {
       setUnlockedChecklist(actionData.actionChecklist);
       setJoinedEmail(actionData.email);
@@ -518,7 +539,8 @@ export default function PublicAiVisibilityCheck() {
                 name="storeDomain"
                 required
                 maxLength={100}
-                defaultValue={lastChecked?.storeDomain || ""}
+                value={domainInput}
+                onChange={(e) => setDomainInput(e.target.value)}
                 placeholder="e.g. allbirds.com or yourstore.myshopify.com"
                 style={{
                   width: "100%",
@@ -534,15 +556,15 @@ export default function PublicAiVisibilityCheck() {
             </div>
             <div>
               <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginBottom: 6, fontWeight: 600 }}>
-                What Buyers Ask AI
+                What Buyers Ask AI <span style={{ color: "#64748b", fontWeight: 400 }}>(Optional — auto-detected if blank)</span>
               </label>
               <input
                 type="text"
                 name="keyword"
-                required
                 maxLength={80}
-                defaultValue={lastChecked?.keyword || ""}
-                placeholder="e.g. best minimalist running shoes under $150"
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+                placeholder="Leave blank to auto-detect, or type a buyer prompt"
                 style={{
                   width: "100%",
                   boxSizing: "border-box",
@@ -556,9 +578,45 @@ export default function PublicAiVisibilityCheck() {
               />
             </div>
             <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginTop: 4 }}>
-              <span style={{ fontSize: 12, color: "#94a3b8" }}>
-                Runs a real-time Perplexity web observation (~5-10 seconds).
-              </span>
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <span style={{ fontSize: 12, color: "#94a3b8" }}>Quick examples:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDomainInput("allbirds.com");
+                    setKeywordInput("best merino wool running shoes");
+                  }}
+                  style={{
+                    fontSize: 11,
+                    padding: "4px 10px",
+                    borderRadius: 999,
+                    border: "1px solid rgba(56, 189, 248, 0.35)",
+                    background: "rgba(56, 189, 248, 0.1)",
+                    color: "#7dd3fc",
+                    cursor: "pointer",
+                  }}
+                >
+                  Try allbirds.com
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDomainInput("gymshark.com");
+                    setKeywordInput("");
+                  }}
+                  style={{
+                    fontSize: 11,
+                    padding: "4px 10px",
+                    borderRadius: 999,
+                    border: "1px solid rgba(56, 189, 248, 0.35)",
+                    background: "rgba(56, 189, 248, 0.1)",
+                    color: "#7dd3fc",
+                    cursor: "pointer",
+                  }}
+                >
+                  Try gymshark.com (auto-prompt)
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={isSubmitting}
@@ -655,6 +713,121 @@ export default function PublicAiVisibilityCheck() {
                   : "Not Mentioned in This Live Observation"}
               </div>
             </div>
+
+            {/* Live Technical Storefront Crawl Report */}
+            {lastChecked.crawl && (
+              <div
+                style={{
+                  marginBottom: 20,
+                  padding: 16,
+                  borderRadius: 12,
+                  background: "rgba(30, 41, 59, 0.78)",
+                  border: "1px solid rgba(56, 189, 248, 0.3)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: "#e2e8f0", display: "flex", alignItems: "center", gap: 8 }}>
+                      <span>Direct Storefront Technical Crawl</span>
+                      {lastChecked.crawl.isShopify && (
+                        <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(16, 185, 129, 0.2)", color: "#6ee7b7", border: "1px solid rgba(16, 185, 129, 0.4)" }}>
+                          Shopify Store Detected
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                      Real HTTP check of robots.txt, raw no-JS HTML, JSON-LD &amp; /llms.txt
+                      {lastChecked.keywordAutoDetected ? ` · Auto-generated buyer query: "${lastChecked.keyword}"` : ""}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12 }}>
+                    <span style={{ fontWeight: 800, fontSize: 15, color: lastChecked.crawl.technicalScore >= 70 ? "#6ee7b7" : "#fcd34d" }}>
+                      {lastChecked.crawl.technicalScore}/100 You
+                    </span>
+                    <span style={{ color: "#94a3b8" }}>· {lastChecked.crawl.baselineScore} Baseline</span>
+                    <span style={{ color: "#7dd3fc" }}>· {lastChecked.crawl.topStoresScore} Top Stores</span>
+                  </div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
+                  {lastChecked.crawl.findings.map((f, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: 9,
+                        background: "rgba(15, 23, 42, 0.75)",
+                        border:
+                          f.status === "pass"
+                            ? "1px solid rgba(16, 185, 129, 0.35)"
+                            : f.status === "fail"
+                              ? "1px solid rgba(239, 68, 68, 0.35)"
+                              : "1px solid rgba(245, 158, 11, 0.35)",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: f.status === "pass" ? "#6ee7b7" : f.status === "fail" ? "#fca5a5" : "#fcd34d" }}>
+                          {f.status === "pass" ? "✓" : f.status === "fail" ? "✕" : "⚠"} {f.label}
+                        </span>
+                        {f.effort !== "ok" && (
+                          <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 6, background: "rgba(148, 163, 184, 0.15)", color: "#cbd5e1" }}>
+                            {f.effort}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: 11, color: "#cbd5e1", lineHeight: 1.5 }}>{f.detail}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* AI-Ready Badge (Unlocked when technicalScore >= 70 or mentioned in AI answer) */}
+            {lastChecked.crawl && (lastChecked.crawl.technicalScore >= 70 || lastChecked.report.rank !== null) && (
+              <div
+                style={{
+                  marginBottom: 20,
+                  padding: "12px 14px",
+                  borderRadius: 10,
+                  background: "rgba(16, 185, 129, 0.1)",
+                  border: "1px solid rgba(16, 185, 129, 0.35)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: "#6ee7b7" }}>
+                    🏅 You Earned the RankPulse AI-Ready Store Badge ({lastChecked.crawl.technicalScore}/100)
+                  </div>
+                  <div style={{ fontSize: 11, color: "#cbd5e1", marginTop: 2 }}>
+                    Embed this verified badge in your Shopify footer to signal structured AI readiness to shoppers.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const snippet = `<a href="https://rankpulse-geo-staging-585472031705.europe-west1.run.app/check" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#0f172a;color:#6ee7b7;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid #10b981;">✓ Verified AI-Ready Store (${lastChecked.crawl?.technicalScore}/100) · RankPulse</a>`;
+                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      navigator.clipboard.writeText(snippet).then(() => setBadgeCopied(true)).catch(() => {});
+                    }
+                  }}
+                  style={{
+                    padding: "7px 14px",
+                    borderRadius: 8,
+                    border: "1px solid rgba(16, 185, 129, 0.5)",
+                    background: badgeCopied ? "#10b981" : "rgba(16, 185, 129, 0.2)",
+                    color: badgeCopied ? "#052e16" : "#6ee7b7",
+                    fontWeight: 700,
+                    fontSize: 12,
+                    cursor: "pointer",
+                  }}
+                >
+                  {badgeCopied ? "✓ HTML Badge Copied" : "Copy Embed HTML"}
+                </button>
+              </div>
+            )}
 
             {/* Top 3 Competitors */}
             <div style={{ marginBottom: 20 }}>
