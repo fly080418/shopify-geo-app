@@ -405,6 +405,8 @@ export default function PublicAiVisibilityCheck() {
   const [domainInput, setDomainInput] = useState("");
   const [keywordInput, setKeywordInput] = useState("");
   const [badgeCopied, setBadgeCopied] = useState(false);
+  const [contentTab, setContentTab] = useState<"blog" | "medium" | "youtube">("blog");
+  const [contentCopied, setContentCopied] = useState(false);
 
   const [lastChecked, setLastChecked] = useState<{
     storeDomain: string;
@@ -453,24 +455,36 @@ export default function PublicAiVisibilityCheck() {
   return (
     <div
       style={{
-        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-        background: "linear-gradient(180deg, #0f172a 0%, #1e1b4b 45%, #0f172a 100%)",
+        fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        background: "#FAFAFA",
         minHeight: "100vh",
-        color: "#f8fafc",
-        padding: "40px 20px 80px",
+        color: "#0F172A",
+        padding: "32px 20px 84px",
       }}
     >
-      <div style={{ maxWidth: 820, margin: "0 auto" }}>
+      <div style={{ maxWidth: 880, margin: "0 auto" }}>
         {/* Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 40 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+            marginBottom: 48,
+            paddingBottom: 18,
+            borderBottom: "1px solid #E2E8F0",
+          }}
+        >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span
               style={{
                 display: "inline-flex",
                 width: 32,
                 height: 32,
-                borderRadius: 8,
-                background: "linear-gradient(135deg, #6366f1, #22d3ee)",
+                borderRadius: 9,
+                background: "#0F172A",
+                color: "#FFFFFF",
                 alignItems: "center",
                 justifyContent: "center",
                 fontWeight: 900,
@@ -479,59 +493,79 @@ export default function PublicAiVisibilityCheck() {
             >
               R
             </span>
-            <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: "-0.02em" }}>
-              RankPulse <span style={{ color: "#38bdf8", fontWeight: 600, fontSize: 13 }}>AI Visibility</span>
+            <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: "-0.02em", color: "#0F172A" }}>
+              RankPulse{" "}
+              <span style={{ color: "#10B981", fontWeight: 700, fontSize: 12, marginLeft: 4 }}>
+                AI Search &amp; Price Guard
+              </span>
             </span>
           </div>
           <span
             style={{
               fontSize: 12,
-              background: "rgba(56, 189, 248, 0.15)",
-              border: "1px solid rgba(56, 189, 248, 0.35)",
-              color: "#7dd3fc",
+              background: "#ECFDF5",
+              border: "1px solid #A7F3D0",
+              color: "#047857",
               padding: "5px 12px",
               borderRadius: 999,
-              fontWeight: 600,
+              fontWeight: 700,
             }}
           >
-            Free Live Perplexity Check · No Login Required
+            FREE · NO LOGIN · NO CREDIT CARD
           </span>
         </div>
 
         {/* Hero */}
-        <div style={{ textAlign: "center", marginBottom: 36 }}>
-          <h1
+        <div style={{ textAlign: "center", marginBottom: 34 }}>
+          <div
             style={{
-              fontSize: "clamp(28px, 5vw, 44px)",
-              fontWeight: 900,
-              lineHeight: 1.15,
-              margin: "0 0 14px",
-              letterSpacing: "-0.03em",
+              display: "inline-block",
+              fontSize: 12,
+              fontWeight: 700,
+              color: "#475569",
+              background: "#FFFFFF",
+              border: "1px solid #E2E8F0",
+              padding: "4px 12px",
+              borderRadius: 999,
+              marginBottom: 14,
             }}
           >
-            Can Perplexity AI actually find your Shopify store?
+            Built for Shopify Stores &amp; Agencies
+          </div>
+          <h1
+            style={{
+              fontSize: "clamp(30px, 5vw, 48px)",
+              fontWeight: 900,
+              lineHeight: 1.12,
+              margin: "0 0 14px",
+              letterSpacing: "-0.035em",
+              color: "#0F172A",
+            }}
+          >
+            Does AI recommend your Shopify store—or your competitors?
           </h1>
-          <p style={{ fontSize: 16, color: "#cbd5e1", maxWidth: 620, margin: "0 auto", lineHeight: 1.6 }}>
-            Enter your store domain and a real buyer question. We run a live Perplexity web search to see if your
-            brand appears, who is taking the top 3 spots, and what structured signals you are missing.
+          <p style={{ fontSize: 16, color: "#475569", maxWidth: 650, margin: "0 auto", lineHeight: 1.65 }}>
+            Enter your store domain for a free 15-second live audit. We crawl your{" "}
+            <strong style={{ color: "#0F172A" }}>robots.txt, no-JS price markup &amp; JSON-LD</strong>, then run a live
+            Perplexity search to show who takes the top 5 slots and which sources AI cites.
           </p>
         </div>
 
         {/* Input Card */}
         <div
           style={{
-            background: "rgba(30, 41, 59, 0.85)",
-            border: "1px solid rgba(148, 163, 184, 0.25)",
+            background: "#FFFFFF",
+            border: "1px solid #E2E8F0",
             borderRadius: 16,
             padding: 24,
-            boxShadow: "0 20px 50px rgba(0, 0, 0, 0.35)",
+            boxShadow: "0 10px 30px rgba(15, 23, 42, 0.06)",
             marginBottom: 28,
           }}
         >
-          <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+          <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
             <input type="hidden" name="intent" value="check_rank" />
             <div>
-              <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginBottom: 6, fontWeight: 600 }}>
+              <label style={{ display: "block", fontSize: 12, color: "#334155", marginBottom: 6, fontWeight: 700 }}>
                 Your Store Domain
               </label>
               <input
@@ -547,16 +581,16 @@ export default function PublicAiVisibilityCheck() {
                   boxSizing: "border-box",
                   padding: "12px 14px",
                   borderRadius: 10,
-                  border: "1px solid #475569",
-                  background: "#0f172a",
-                  color: "#f8fafc",
+                  border: "1px solid #CBD5E1",
+                  background: "#FFFFFF",
+                  color: "#0F172A",
                   fontSize: 14,
                 }}
               />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginBottom: 6, fontWeight: 600 }}>
-                What Buyers Ask AI <span style={{ color: "#64748b", fontWeight: 400 }}>(Optional — auto-detected if blank)</span>
+              <label style={{ display: "block", fontSize: 12, color: "#334155", marginBottom: 6, fontWeight: 700 }}>
+                What Buyers Ask AI <span style={{ color: "#64748B", fontWeight: 400 }}>(Optional — auto-detected)</span>
               </label>
               <input
                 type="text"
@@ -570,16 +604,16 @@ export default function PublicAiVisibilityCheck() {
                   boxSizing: "border-box",
                   padding: "12px 14px",
                   borderRadius: 10,
-                  border: "1px solid #475569",
-                  background: "#0f172a",
-                  color: "#f8fafc",
+                  border: "1px solid #CBD5E1",
+                  background: "#FFFFFF",
+                  color: "#0F172A",
                   fontSize: 14,
                 }}
               />
             </div>
             <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginTop: 4 }}>
               <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                <span style={{ fontSize: 12, color: "#94a3b8" }}>Quick examples:</span>
+                <span style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>Try an example:</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -587,16 +621,17 @@ export default function PublicAiVisibilityCheck() {
                     setKeywordInput("best merino wool running shoes");
                   }}
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     padding: "4px 10px",
                     borderRadius: 999,
-                    border: "1px solid rgba(56, 189, 248, 0.35)",
-                    background: "rgba(56, 189, 248, 0.1)",
-                    color: "#7dd3fc",
+                    border: "1px solid #CBD5E1",
+                    background: "#F8FAFC",
+                    color: "#0F172A",
+                    fontWeight: 600,
                     cursor: "pointer",
                   }}
                 >
-                  Try allbirds.com
+                  allbirds.com
                 </button>
                 <button
                   type="button"
@@ -605,16 +640,17 @@ export default function PublicAiVisibilityCheck() {
                     setKeywordInput("");
                   }}
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     padding: "4px 10px",
                     borderRadius: 999,
-                    border: "1px solid rgba(56, 189, 248, 0.35)",
-                    background: "rgba(56, 189, 248, 0.1)",
-                    color: "#7dd3fc",
+                    border: "1px solid #CBD5E1",
+                    background: "#F8FAFC",
+                    color: "#0F172A",
+                    fontWeight: 600,
                     cursor: "pointer",
                   }}
                 >
-                  Try gymshark.com (auto-prompt)
+                  gymshark.com (auto-prompt)
                 </button>
               </div>
               <button
@@ -624,16 +660,17 @@ export default function PublicAiVisibilityCheck() {
                   padding: "12px 24px",
                   borderRadius: 10,
                   border: "none",
-                  background: isSubmitting ? "#475569" : "linear-gradient(135deg, #6366f1, #0ea5e9)",
-                  color: "#fff",
+                  background: isSubmitting ? "#64748B" : "#0F172A",
+                  color: "#FFFFFF",
                   fontWeight: 700,
-                  fontSize: 15,
+                  fontSize: 14,
                   cursor: isSubmitting ? "wait" : "pointer",
+                  boxShadow: "0 4px 12px rgba(15, 23, 42, 0.15)",
                 }}
               >
                 {isSubmitting && submittingIntent === "check_rank"
-                  ? "Scanning Live AI Answers..."
-                  : "Check My AI Visibility Free →"}
+                  ? "Crawling Store & Live AI..."
+                  : "Run Free AI Audit →"}
               </button>
             </div>
           </Form>
@@ -644,10 +681,11 @@ export default function PublicAiVisibilityCheck() {
                 marginTop: 14,
                 padding: "10px 14px",
                 borderRadius: 10,
-                background: "rgba(239, 68, 68, 0.15)",
-                border: "1px solid rgba(239, 68, 68, 0.4)",
-                color: "#fca5a5",
+                background: "#FEF2F2",
+                border: "1px solid #FECACA",
+                color: "#B91C1C",
                 fontSize: 13,
+                fontWeight: 600,
               }}
             >
               ⚠ {actionData.error}
@@ -659,23 +697,24 @@ export default function PublicAiVisibilityCheck() {
         {lastChecked && (
           <div
             style={{
-              background: "rgba(15, 23, 42, 0.9)",
-              border: "1px solid rgba(99, 102, 241, 0.4)",
+              background: "#FFFFFF",
+              border: "1px solid #E2E8F0",
               borderRadius: 16,
-              padding: 24,
+              padding: 28,
+              boxShadow: "0 12px 32px rgba(15, 23, 42, 0.06)",
               marginBottom: 28,
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 18 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid #F1F5F9" }}>
               <div>
-                <div style={{ fontSize: 12, color: "#94a3b8" }}>
+                <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>
                   Live Observation · {lastChecked.report.engineLabel} · {lastChecked.checkedAt.slice(0, 16).replace("T", " ")} UTC
                 </div>
-                <h2 style={{ margin: "4px 0 0", fontSize: 20 }}>
-                  {lastChecked.storeDomain} for &ldquo;{lastChecked.keyword}&rdquo;
+                <h2 style={{ margin: "4px 0 0", fontSize: 22, fontWeight: 900, color: "#0F172A", letterSpacing: "-0.02em" }}>
+                  {lastChecked.storeDomain} <span style={{ color: "#64748B", fontWeight: 500, fontSize: 16 }}>for &ldquo;{lastChecked.keyword}&rdquo;</span>
                 </h2>
                 {lastChecked.reportId && (
-                  <div style={{ marginTop: 8 }}>
+                  <div style={{ marginTop: 10 }}>
                     <a
                       href={`/report/${lastChecked.reportId}`}
                       target="_blank"
@@ -684,10 +723,10 @@ export default function PublicAiVisibilityCheck() {
                         display: "inline-block",
                         fontSize: 12,
                         fontWeight: 700,
-                        color: "#7dd3fc",
-                        background: "rgba(14, 165, 233, 0.15)",
-                        border: "1px solid rgba(14, 165, 233, 0.4)",
-                        padding: "4px 10px",
+                        color: "#0F172A",
+                        background: "#F1F5F9",
+                        border: "1px solid #CBD5E1",
+                        padding: "5px 12px",
                         borderRadius: 8,
                         textDecoration: "none",
                       }}
@@ -702,15 +741,15 @@ export default function PublicAiVisibilityCheck() {
                   padding: "8px 16px",
                   borderRadius: 999,
                   fontWeight: 800,
-                  fontSize: 15,
-                  background: lastChecked.report.rank ? "rgba(16, 185, 129, 0.2)" : "rgba(239, 68, 68, 0.2)",
-                  color: lastChecked.report.rank ? "#6ee7b7" : "#fca5a5",
-                  border: lastChecked.report.rank ? "1px solid rgba(16, 185, 129, 0.4)" : "1px solid rgba(239, 68, 68, 0.4)",
+                  fontSize: 14,
+                  background: lastChecked.report.rank ? "#ECFDF5" : "#FEF2F2",
+                  color: lastChecked.report.rank ? "#047857" : "#B91C1C",
+                  border: lastChecked.report.rank ? "1px solid #A7F3D0" : "1px solid #FECACA",
                 }}
               >
                 {lastChecked.report.rank
-                  ? `Position #${lastChecked.report.rank} in This Live Observation`
-                  : "Not Mentioned in This Live Observation"}
+                  ? `✓ Position #${lastChecked.report.rank} in Live Answer`
+                  : "✕ Not Mentioned in Live Answer"}
               </div>
             </div>
 
@@ -718,34 +757,34 @@ export default function PublicAiVisibilityCheck() {
             {lastChecked.crawl && (
               <div
                 style={{
-                  marginBottom: 20,
-                  padding: 16,
+                  marginBottom: 22,
+                  padding: 18,
                   borderRadius: 12,
-                  background: "rgba(30, 41, 59, 0.78)",
-                  border: "1px solid rgba(56, 189, 248, 0.3)",
+                  background: "#F8FAFC",
+                  border: "1px solid #E2E8F0",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "#e2e8f0", display: "flex", alignItems: "center", gap: 8 }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A", display: "flex", alignItems: "center", gap: 8 }}>
                       <span>Direct Storefront Technical Crawl</span>
                       {lastChecked.crawl.isShopify && (
-                        <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(16, 185, 129, 0.2)", color: "#6ee7b7", border: "1px solid rgba(16, 185, 129, 0.4)" }}>
-                          Shopify Store Detected
+                        <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "#ECFDF5", color: "#047857", border: "1px solid #A7F3D0", fontWeight: 700 }}>
+                          Shopify Store
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
                       Real HTTP check of robots.txt, raw no-JS HTML, JSON-LD &amp; /llms.txt
-                      {lastChecked.keywordAutoDetected ? ` · Auto-generated buyer query: "${lastChecked.keyword}"` : ""}
+                      {lastChecked.keywordAutoDetected ? ` · Auto-detected buyer query: "${lastChecked.keyword}"` : ""}
                     </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12 }}>
-                    <span style={{ fontWeight: 800, fontSize: 15, color: lastChecked.crawl.technicalScore >= 70 ? "#6ee7b7" : "#fcd34d" }}>
+                    <span style={{ fontWeight: 900, fontSize: 16, color: lastChecked.crawl.technicalScore >= 70 ? "#059669" : "#D97706" }}>
                       {lastChecked.crawl.technicalScore}/100 You
                     </span>
-                    <span style={{ color: "#94a3b8" }}>· {lastChecked.crawl.baselineScore} Baseline</span>
-                    <span style={{ color: "#7dd3fc" }}>· {lastChecked.crawl.topStoresScore} Top Stores</span>
+                    <span style={{ color: "#64748B" }}>· {lastChecked.crawl.baselineScore} Baseline</span>
+                    <span style={{ color: "#0F172A", fontWeight: 700 }}>· {lastChecked.crawl.topStoresScore} Top Stores</span>
                   </div>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
@@ -753,43 +792,43 @@ export default function PublicAiVisibilityCheck() {
                     <div
                       key={idx}
                       style={{
-                        padding: "10px 12px",
-                        borderRadius: 9,
-                        background: "rgba(15, 23, 42, 0.75)",
+                        padding: "12px 14px",
+                        borderRadius: 10,
+                        background: "#FFFFFF",
                         border:
                           f.status === "pass"
-                            ? "1px solid rgba(16, 185, 129, 0.35)"
+                            ? "1px solid #A7F3D0"
                             : f.status === "fail"
-                              ? "1px solid rgba(239, 68, 68, 0.35)"
-                              : "1px solid rgba(245, 158, 11, 0.35)",
+                              ? "1px solid #FECACA"
+                              : "1px solid #FDE68A",
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: f.status === "pass" ? "#6ee7b7" : f.status === "fail" ? "#fca5a5" : "#fcd34d" }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: f.status === "pass" ? "#047857" : f.status === "fail" ? "#B91C1C" : "#B45309" }}>
                           {f.status === "pass" ? "✓" : f.status === "fail" ? "✕" : "⚠"} {f.label}
                         </span>
                         {f.effort !== "ok" && (
-                          <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 6, background: "rgba(148, 163, 184, 0.15)", color: "#cbd5e1" }}>
+                          <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "#F1F5F9", color: "#475569", fontWeight: 600 }}>
                             {f.effort}
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 11, color: "#cbd5e1", lineHeight: 1.5 }}>{f.detail}</div>
+                      <div style={{ fontSize: 12, color: "#475569", lineHeight: 1.5 }}>{f.detail}</div>
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* AI-Ready Badge (Unlocked when technicalScore >= 70 or mentioned in AI answer) */}
+            {/* AI-Ready Badge */}
             {lastChecked.crawl && (lastChecked.crawl.technicalScore >= 70 || lastChecked.report.rank !== null) && (
               <div
                 style={{
-                  marginBottom: 20,
-                  padding: "12px 14px",
-                  borderRadius: 10,
-                  background: "rgba(16, 185, 129, 0.1)",
-                  border: "1px solid rgba(16, 185, 129, 0.35)",
+                  marginBottom: 22,
+                  padding: "14px 16px",
+                  borderRadius: 12,
+                  background: "#ECFDF5",
+                  border: "1px solid #A7F3D0",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
@@ -798,11 +837,11 @@ export default function PublicAiVisibilityCheck() {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#6ee7b7" }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: "#065F46" }}>
                     🏅 You Earned the RankPulse AI-Ready Store Badge ({lastChecked.crawl.technicalScore}/100)
                   </div>
-                  <div style={{ fontSize: 11, color: "#cbd5e1", marginTop: 2 }}>
-                    Embed this verified badge in your Shopify footer to signal structured AI readiness to shoppers.
+                  <div style={{ fontSize: 12, color: "#047857", marginTop: 2 }}>
+                    Embed this verified badge in your Shopify footer to signal structured AI readiness.
                   </div>
                 </div>
                 <button
@@ -814,11 +853,11 @@ export default function PublicAiVisibilityCheck() {
                     }
                   }}
                   style={{
-                    padding: "7px 14px",
+                    padding: "8px 14px",
                     borderRadius: 8,
-                    border: "1px solid rgba(16, 185, 129, 0.5)",
-                    background: badgeCopied ? "#10b981" : "rgba(16, 185, 129, 0.2)",
-                    color: badgeCopied ? "#052e16" : "#6ee7b7",
+                    border: "none",
+                    background: badgeCopied ? "#047857" : "#0F172A",
+                    color: "#FFFFFF",
                     fontWeight: 700,
                     fontSize: 12,
                     cursor: "pointer",
@@ -829,18 +868,18 @@ export default function PublicAiVisibilityCheck() {
               </div>
             )}
 
-            {/* Top 3 Competitors */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#cbd5e1", marginBottom: 10 }}>
-                Top 5 Brands Currently Winning This AI Prompt:
+            {/* Top 5 Competitors */}
+            <div style={{ marginBottom: 22 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 10 }}>
+                Top 5 Brands Currently Winning This AI Prompt
               </div>
-              <div style={{ display: "grid", gap: 10 }}>
+              <div style={{ display: "grid", gap: 8 }}>
                 {lastChecked.report.top3.map((b) => (
                   <div
                     key={b.rank}
                     style={{
-                      background: "rgba(30, 41, 59, 0.7)",
-                      border: "1px solid rgba(148, 163, 184, 0.15)",
+                      background: "#F8FAFC",
+                      border: "1px solid #E2E8F0",
                       borderRadius: 10,
                       padding: "10px 14px",
                       display: "flex",
@@ -850,8 +889,8 @@ export default function PublicAiVisibilityCheck() {
                   >
                     <span
                       style={{
-                        background: "#312e81",
-                        color: "#c7d2fe",
+                        background: "#0F172A",
+                        color: "#FFFFFF",
                         fontWeight: 800,
                         fontSize: 12,
                         padding: "3px 8px",
@@ -861,8 +900,8 @@ export default function PublicAiVisibilityCheck() {
                       #{b.rank}
                     </span>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{b.brand}</div>
-                      <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>{b.reason}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14, color: "#0F172A" }}>{b.brand}</div>
+                      <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{b.reason}</div>
                     </div>
                   </div>
                 ))}
@@ -871,12 +910,12 @@ export default function PublicAiVisibilityCheck() {
 
             {/* Live Answer Evidence & Citations */}
             {(lastChecked.report.summary || lastChecked.report.citations.length > 0) && (
-              <div style={{ marginBottom: 20, padding: "12px 14px", borderRadius: 10, background: "rgba(30, 41, 59, 0.7)", border: "1px solid rgba(148, 163, 184, 0.2)" }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#93c5fd", marginBottom: 6 }}>
-                  Live Observation Summary &amp; Cited Sources:
+              <div style={{ marginBottom: 22, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
+                  Live Observation Summary &amp; Cited Sources
                 </div>
                 {lastChecked.report.summary && (
-                  <div style={{ fontSize: 13, color: "#e2e8f0", lineHeight: 1.6, marginBottom: lastChecked.report.citations.length > 0 ? 10 : 0 }}>
+                  <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: lastChecked.report.citations.length > 0 ? 10 : 0 }}>
                     {lastChecked.report.summary}
                   </div>
                 )}
@@ -897,11 +936,12 @@ export default function PublicAiVisibilityCheck() {
                           rel="noreferrer"
                           style={{
                             fontSize: 11,
-                            color: "#7dd3fc",
-                            background: "rgba(14, 165, 233, 0.12)",
-                            border: "1px solid rgba(14, 165, 233, 0.3)",
+                            fontWeight: 600,
+                            color: "#0F172A",
+                            background: "#FFFFFF",
+                            border: "1px solid #CBD5E1",
                             borderRadius: 6,
-                            padding: "3px 8px",
+                            padding: "4px 9px",
                             textDecoration: "none",
                           }}
                         >
@@ -913,16 +953,16 @@ export default function PublicAiVisibilityCheck() {
                 )}
                 {lastChecked.report.rawAnswer && (
                   <details style={{ marginTop: 6 }}>
-                    <summary style={{ fontSize: 12, color: "#94a3b8", cursor: "pointer", fontWeight: 600 }}>
+                    <summary style={{ fontSize: 12, color: "#475569", cursor: "pointer", fontWeight: 700 }}>
                       View Raw Perplexity Response Payload
                     </summary>
                     <pre
                       style={{
                         marginTop: 8,
-                        padding: 10,
+                        padding: 12,
                         borderRadius: 8,
-                        background: "#0f172a",
-                        color: "#cbd5e1",
+                        background: "#0F172A",
+                        color: "#E2E8F0",
                         fontSize: 11,
                         whiteSpace: "pre-wrap",
                         wordBreak: "break-word",
@@ -937,30 +977,113 @@ export default function PublicAiVisibilityCheck() {
               </div>
             )}
 
-            {/* Teaser Gap */}
-            <div style={{ marginBottom: 20, padding: "12px 14px", borderRadius: 10, background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#fcd34d", marginBottom: 4 }}>
-                Model-Inferred Signal Gap (based on live answer, not a direct crawl of your store):
-              </div>
-              <div style={{ fontSize: 13, color: "#fde68a" }}>{lastChecked.report.gapPreview}</div>
-            </div>
+            {/* AI Mention Content Kit (Shopify Blog / Medium / YouTube Chapters) */}
+            {(() => {
+              const competitors = lastChecked.report.top3.map((b) => b.brand).slice(0, 3).join(", ") || "top category brands";
+              const draftMap: Record<"blog" | "medium" | "youtube", string> = {
+                blog: `# ${lastChecked.keyword}: Complete 2026 Buyer Guide (${lastChecked.storeDomain})\n\nLooking for ${lastChecked.keyword}? ${lastChecked.storeDomain} offers verified pricing, live stock availability, and direct manufacturer specs designed to match real buyer needs.\n\n## Quick Comparison: ${lastChecked.storeDomain} vs. ${competitors}\n- **Verified Price & Availability**: Publish exact USD/local currency prices in server-rendered HTML and Product JSON-LD.\n- **Best Use Case**: State clearly who this product is built for, exact materials/dimensions, and shipping/return policy in the first paragraph.\n\n## Frequently Asked Questions\n**Q: Why choose ${lastChecked.storeDomain} for ${lastChecked.keyword}?**\nA: Direct-to-consumer warranty, verified specs, and transparent pricing with zero middleman markup.`,
+                medium: `# Honest Comparison: ${lastChecked.keyword} in 2026 (${lastChecked.storeDomain} vs ${competitors})\n\nWhen shoppers ask AI assistants for "${lastChecked.keyword}", models currently surface ${competitors}. Here is an objective breakdown of where ${lastChecked.storeDomain} stands out:\n\n1. **Key Differentiator**: [Insert your #1 material, price, or warranty advantage]\n2. **Price-to-Value**: [Insert exact price & what's included]\n3. **Who Should Buy It**: Ideal for shoppers prioritizing [specific niche use case].\n\n*Tip: Publish on Medium or Substack with objective data and a clean canonical link back to ${lastChecked.storeDomain}.*`,
+                youtube: `Title: ${lastChecked.keyword} — Honest 2026 Comparison (${lastChecked.storeDomain} vs ${competitors})\n\nChapters (for Google AI Overview & YouTube Search):\n00:00 What buyers actually need for ${lastChecked.keyword}\n00:08 Side-by-side specs & real pricing (${lastChecked.storeDomain} vs ${competitors})\n00:20 Who should buy ${lastChecked.storeDomain} (and who shouldn't)\n00:28 Direct link & verified price in description\n\nVoiceover Hook (0-5s): "Searching for ${lastChecked.keyword}? Before you buy from ${competitors}, check these 3 real spec and price differences."`,
+              };
+              const activeDraft = draftMap[contentTab];
+              return (
+                <div style={{ marginBottom: 22, padding: 18, borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>
+                        ✍ AI Mention Content Kit (Ready-to-Publish Drafts)
+                      </div>
+                      <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+                        Turn this audit into citations across your Shopify Blog, Medium, and YouTube Chapters.
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {(
+                        [
+                          ["blog", "Shopify Blog"],
+                          ["medium", "Medium / Substack"],
+                          ["youtube", "YouTube Chapters"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            setContentTab(key);
+                            setContentCopied(false);
+                          }}
+                          style={{
+                            padding: "5px 11px",
+                            borderRadius: 8,
+                            border: contentTab === key ? "1px solid #0F172A" : "1px solid #CBD5E1",
+                            background: contentTab === key ? "#0F172A" : "#FFFFFF",
+                            color: contentTab === key ? "#FFFFFF" : "#334155",
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <pre
+                    style={{
+                      margin: "0 0 10px",
+                      padding: 12,
+                      borderRadius: 8,
+                      background: "#FFFFFF",
+                      border: "1px solid #E2E8F0",
+                      color: "#1E293B",
+                      fontSize: 12,
+                      lineHeight: 1.6,
+                      whiteSpace: "pre-wrap",
+                      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                    }}
+                  >
+                    {activeDraft}
+                  </pre>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        navigator.clipboard.writeText(activeDraft).then(() => setContentCopied(true)).catch(() => {});
+                      }
+                    }}
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: 8,
+                      border: "1px solid #CBD5E1",
+                      background: contentCopied ? "#10B981" : "#FFFFFF",
+                      color: contentCopied ? "#FFFFFF" : "#0F172A",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {contentCopied ? "✓ Draft Copied" : "Copy Draft"}
+                  </button>
+                </div>
+              );
+            })()}
 
-            {/* Email Gate for Action Checklist & Waitlist */}
+            {/* Soft Email Capture / Waitlist */}
             {!unlockedChecklist ? (
               <div
                 style={{
-                  background: "linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(14, 165, 233, 0.15))",
-                  border: "1px solid rgba(99, 102, 241, 0.45)",
+                  background: "#F8FAFC",
+                  border: "1px solid #CBD5E1",
                   borderRadius: 12,
                   padding: 20,
                 }}
               >
-                <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>
-                  Unlock Your Shopify Fix Checklist + Early Access Notification
+                <div style={{ fontWeight: 800, fontSize: 16, color: "#0F172A", marginBottom: 6 }}>
+                  Want the full Shopify fix checklist + App Store launch alert?
                 </div>
-                <p style={{ fontSize: 13, color: "#cbd5e1", margin: "0 0 14px", lineHeight: 1.5 }}>
-                  Leave your email to unlock the step-by-step Shopify GEO fix checklist and get notified as soon as
-                  RankPulse launches on the Shopify App Store.
+                <p style={{ fontSize: 13, color: "#475569", margin: "0 0 14px", lineHeight: 1.55 }}>
+                  Free plan available · Nothing changes in your store without your approval. Leave your email to unlock
+                  your tailored fix checklist.
                 </p>
                 <Form method="post" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <input type="hidden" name="intent" value="join_waitlist" />
@@ -980,9 +1103,9 @@ export default function PublicAiVisibilityCheck() {
                         flex: "1 1 240px",
                         padding: "11px 14px",
                         borderRadius: 10,
-                        border: "1px solid #6366f1",
-                        background: "#0f172a",
-                        color: "#f8fafc",
+                        border: "1px solid #CBD5E1",
+                        background: "#FFFFFF",
+                        color: "#0F172A",
                         fontSize: 14,
                       }}
                     />
@@ -993,8 +1116,8 @@ export default function PublicAiVisibilityCheck() {
                         padding: "11px 20px",
                         borderRadius: 10,
                         border: "none",
-                        background: "#22c55e",
-                        color: "#052e16",
+                        background: "#10B981",
+                        color: "#FFFFFF",
                         fontWeight: 800,
                         fontSize: 14,
                         cursor: "pointer",
@@ -1002,14 +1125,14 @@ export default function PublicAiVisibilityCheck() {
                     >
                       {isSubmitting && submittingIntent === "join_waitlist"
                         ? "Unlocking..."
-                        : "Unlock Checklist & Join Waitlist"}
+                        : "Email Me Full Checklist →"}
                     </button>
                   </div>
-                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#cbd5e1", cursor: "pointer" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#475569", cursor: "pointer" }}>
                     <input type="checkbox" name="consent" required />
                     <span>
                       I agree to receive launch updates from RankPulse and accept the{" "}
-                      <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: "#7dd3fc" }}>
+                      <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: "#0F172A", fontWeight: 600 }}>
                         Privacy Policy
                       </a>{" "}
                       (unsubscribe anytime).
@@ -1017,25 +1140,25 @@ export default function PublicAiVisibilityCheck() {
                   </label>
                 </Form>
                 {actionData && !actionData.ok && actionData.step === "waitlist_error" && (
-                  <div style={{ color: "#fca5a5", fontSize: 12, marginTop: 8 }}>⚠ {actionData.error}</div>
+                  <div style={{ color: "#B91C1C", fontSize: 12, marginTop: 8 }}>⚠ {actionData.error}</div>
                 )}
               </div>
             ) : (
               <div
                 style={{
-                  background: "rgba(16, 185, 129, 0.1)",
-                  border: "1px solid rgba(16, 185, 129, 0.35)",
+                  background: "#ECFDF5",
+                  border: "1px solid #A7F3D0",
                   borderRadius: 12,
                   padding: 20,
                 }}
               >
-                <div style={{ fontWeight: 800, fontSize: 15, color: "#6ee7b7", marginBottom: 10 }}>
+                <div style={{ fontWeight: 800, fontSize: 15, color: "#065F46", marginBottom: 10 }}>
                   ✓ You&apos;re on the Waitlist ({joinedEmail}) — Fix Checklist Unlocked
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#e2e8f0", marginBottom: 6 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#0F172A", marginBottom: 6 }}>
                   Recommended Shopify GEO Actions:
                 </div>
-                <ul style={{ margin: 0, paddingLeft: 18, color: "#cbd5e1", fontSize: 13, lineHeight: 1.7 }}>
+                <ul style={{ margin: 0, paddingLeft: 18, color: "#334155", fontSize: 13, lineHeight: 1.7 }}>
                   {unlockedChecklist.map((s, i) => (
                     <li key={i}>{s}</li>
                   ))}
@@ -1046,9 +1169,9 @@ export default function PublicAiVisibilityCheck() {
         )}
 
         {/* Footer */}
-        <div style={{ textAlign: "center", fontSize: 12, color: "#64748b", marginTop: 32 }}>
-          RankPulse Labs · Built for Shopify Merchants ·{" "}
-          <a href="/privacy" style={{ color: "#94a3b8", textDecoration: "underline" }}>
+        <div style={{ textAlign: "center", fontSize: 12, color: "#64748B", marginTop: 32 }}>
+          RankPulse Labs · Built for Shopify Merchants &amp; Agencies ·{" "}
+          <a href="/privacy" style={{ color: "#334155", textDecoration: "underline" }}>
             Privacy Policy
           </a>
         </div>

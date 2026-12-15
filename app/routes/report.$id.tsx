@@ -93,17 +93,17 @@ export default function PublicShareableReport() {
 
   if (!data.found) {
     return (
-      <div style={{ fontFamily: "system-ui, sans-serif", minHeight: "100vh", background: "#0f172a", color: "#f8fafc", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-        <div style={{ textAlign: "center", maxWidth: 460 }}>
-          <h1 style={{ fontSize: 28, marginBottom: 10 }}>Scorecard Not Found</h1>
-          <p style={{ color: "#94a3b8", fontSize: 14, marginBottom: 20 }}>
+      <div style={{ fontFamily: "Inter, system-ui, sans-serif", minHeight: "100vh", background: "#FAFAFA", color: "#0F172A", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div style={{ textAlign: "center", maxWidth: 460, background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 32 }}>
+          <h1 style={{ fontSize: 24, fontWeight: 900, marginBottom: 10 }}>Scorecard Not Found</h1>
+          <p style={{ color: "#64748B", fontSize: 14, marginBottom: 20 }}>
             This AI visibility report link may have expired or does not exist.
           </p>
           <Link
             to="/check"
-            style={{ padding: "10px 20px", borderRadius: 10, background: "linear-gradient(135deg, #6366f1, #0ea5e9)", color: "#fff", textDecoration: "none", fontWeight: 700 }}
+            style={{ display: "inline-block", padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", textDecoration: "none", fontWeight: 700, fontSize: 14 }}
           >
-            Run a Free Live Check →
+            Run a Free Live Audit →
           </Link>
         </div>
       </div>
@@ -129,29 +129,29 @@ export default function PublicShareableReport() {
   return (
     <div
       style={{
-        fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-        background: "linear-gradient(180deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%)",
+        fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif",
+        background: "#FAFAFA",
         minHeight: "100vh",
-        color: "#f8fafc",
-        padding: "36px 20px 72px",
+        color: "#0F172A",
+        padding: "32px 20px 72px",
       }}
     >
-      <div style={{ maxWidth: 820, margin: "0 auto" }}>
+      <div style={{ maxWidth: 840, margin: "0 auto" }}>
         {/* Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28 }}>
-          <Link to="/check" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#f8fafc" }}>
-            <span style={{ display: "inline-flex", width: 32, height: 32, borderRadius: 8, background: "linear-gradient(135deg, #6366f1, #22d3ee)", alignItems: "center", justifyContent: "center", fontWeight: 900 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28, paddingBottom: 16, borderBottom: "1px solid #E2E8F0" }}>
+          <Link to="/check" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#0F172A" }}>
+            <span style={{ display: "inline-flex", width: 32, height: 32, borderRadius: 9, background: "#0F172A", color: "#FFFFFF", alignItems: "center", justifyContent: "center", fontWeight: 900 }}>
               R
             </span>
-            <span style={{ fontWeight: 800, fontSize: 17 }}>
-              RankPulse <span style={{ color: "#38bdf8", fontSize: 12, fontWeight: 600 }}>AI Visibility Scorecard</span>
+            <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: "-0.02em" }}>
+              RankPulse <span style={{ color: "#10B981", fontSize: 12, fontWeight: 700 }}>AI Visibility Scorecard</span>
             </span>
           </Link>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
               onClick={handleCopy}
-              style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.8)", color: "#e2e8f0", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+              style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >
               {copied ? "✓ Copied!" : "🔗 Copy Link"}
             </button>
@@ -159,7 +159,7 @@ export default function PublicShareableReport() {
               href={`https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(shareUrl)}`}
               target="_blank"
               rel="noreferrer"
-              style={{ padding: "7px 12px", borderRadius: 8, background: "#0ea5e9", color: "#0f172a", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#0F172A", color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
             >
               𝕏 X
             </a>
@@ -167,7 +167,7 @@ export default function PublicShareableReport() {
               href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`}
               target="_blank"
               rel="noreferrer"
-              style={{ padding: "7px 12px", borderRadius: 8, background: "#0a66c2", color: "#fff", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#0A66C2", color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
             >
               in LinkedIn
             </a>
@@ -175,7 +175,7 @@ export default function PublicShareableReport() {
               href={`https://www.reddit.com/submit?url=${encodeURIComponent(shareUrl)}&title=${tweetText}`}
               target="_blank"
               rel="noreferrer"
-              style={{ padding: "7px 12px", borderRadius: 8, background: "#ff4500", color: "#fff", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#FF4500", color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
             >
               r/ Reddit
             </a>
@@ -183,46 +183,46 @@ export default function PublicShareableReport() {
         </div>
 
         {/* Main Scorecard */}
-        <div style={{ background: "rgba(15, 23, 42, 0.92)", border: "1px solid rgba(99, 102, 241, 0.45)", borderRadius: 18, padding: 28, boxShadow: "0 20px 50px rgba(0,0,0,0.4)", marginBottom: 24 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14, marginBottom: 22 }}>
+        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 28, boxShadow: "0 12px 32px rgba(15,23,42,0.06)", marginBottom: 24 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14, marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid #F1F5F9" }}>
             <div>
-              <div style={{ fontSize: 12, color: "#94a3b8" }}>
+              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>
                 Live Observation · {report.engineLabel} · {report.createdAt.slice(0, 16).replace("T", " ")} UTC
               </div>
-              <h1 style={{ margin: "6px 0 4px", fontSize: 26, fontWeight: 900 }}>{report.storeDomain}</h1>
-              <div style={{ fontSize: 14, color: "#cbd5e1" }}>
-                Buyer Query: <strong>&ldquo;{report.keyword}&rdquo;</strong>
+              <h1 style={{ margin: "6px 0 4px", fontSize: 28, fontWeight: 900, letterSpacing: "-0.03em", color: "#0F172A" }}>{report.storeDomain}</h1>
+              <div style={{ fontSize: 14, color: "#475569" }}>
+                Buyer Query: <strong style={{ color: "#0F172A" }}>&ldquo;{report.keyword}&rdquo;</strong>
               </div>
             </div>
             <div
               style={{
-                padding: "10px 18px",
-                borderRadius: 12,
-                fontWeight: 900,
-                fontSize: 16,
-                background: report.rank ? "rgba(16, 185, 129, 0.18)" : "rgba(239, 68, 68, 0.18)",
-                color: report.rank ? "#6ee7b7" : "#fca5a5",
-                border: report.rank ? "1px solid rgba(16, 185, 129, 0.45)" : "1px solid rgba(239, 68, 68, 0.45)",
+                padding: "9px 18px",
+                borderRadius: 999,
+                fontWeight: 800,
+                fontSize: 14,
+                background: report.rank ? "#ECFDF5" : "#FEF2F2",
+                color: report.rank ? "#047857" : "#B91C1C",
+                border: report.rank ? "1px solid #A7F3D0" : "1px solid #FECACA",
               }}
             >
-              {report.rank ? `Position #${report.rank} in Live Answer` : "Not Mentioned in Top Results"}
+              {report.rank ? `✓ Position #${report.rank} in Live Answer` : "✕ Not Mentioned in Top Results"}
             </div>
           </div>
 
-          {/* Top 3 Competitors */}
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#cbd5e1", marginBottom: 10 }}>
-              Top 5 Brands Currently Recommended:
+          {/* Top 5 Competitors */}
+          <div style={{ marginBottom: 22 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 10 }}>
+              Top 5 Brands Currently Recommended
             </div>
-            <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gap: 8 }}>
               {report.top3.map((b) => (
-                <div key={b.rank} style={{ background: "rgba(30, 41, 59, 0.75)", border: "1px solid rgba(148, 163, 184, 0.18)", borderRadius: 10, padding: "10px 14px", display: "flex", gap: 12 }}>
-                  <span style={{ background: "#312e81", color: "#c7d2fe", fontWeight: 800, fontSize: 12, padding: "3px 8px", borderRadius: 6, height: "fit-content" }}>
+                <div key={b.rank} style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: "10px 14px", display: "flex", gap: 12 }}>
+                  <span style={{ background: "#0F172A", color: "#FFFFFF", fontWeight: 800, fontSize: 12, padding: "3px 8px", borderRadius: 6, height: "fit-content" }}>
                     #{b.rank}
                   </span>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{b.brand}</div>
-                    <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>{b.reason}</div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: "#0F172A" }}>{b.brand}</div>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{b.reason}</div>
                   </div>
                 </div>
               ))}
@@ -231,12 +231,12 @@ export default function PublicShareableReport() {
 
           {/* Evidence & Citations */}
           {(report.summary || report.citations.length > 0) && (
-            <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 10, background: "rgba(30, 41, 59, 0.65)", border: "1px solid rgba(148, 163, 184, 0.2)" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#93c5fd", marginBottom: 6 }}>
-                Verifiable Live Observation &amp; Cited Sources:
+            <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
+                Verifiable Live Observation &amp; Cited Sources
               </div>
               {report.summary && (
-                <div style={{ fontSize: 13, color: "#e2e8f0", lineHeight: 1.6, marginBottom: report.citations.length > 0 ? 10 : 0 }}>
+                <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: report.citations.length > 0 ? 10 : 0 }}>
                   {report.summary}
                 </div>
               )}
@@ -250,7 +250,7 @@ export default function PublicShareableReport() {
                       // ignore
                     }
                     return (
-                      <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: "#7dd3fc", background: "rgba(14,165,233,0.14)", border: "1px solid rgba(14,165,233,0.3)", borderRadius: 6, padding: "3px 8px", textDecoration: "none" }}>
+                      <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 11, fontWeight: 600, color: "#0F172A", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 6, padding: "4px 9px", textDecoration: "none" }}>
                         {host} ↗
                       </a>
                     );
@@ -261,33 +261,33 @@ export default function PublicShareableReport() {
           )}
 
           {report.gapPreview && (
-            <div style={{ padding: "12px 14px", borderRadius: 10, background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#fcd34d", marginBottom: 4 }}>
-                Model-Inferred Signal Gap (based on live answer, not a direct store crawl):
+            <div style={{ padding: "12px 14px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#B45309", marginBottom: 4 }}>
+                Key Signal Gap to Fix
               </div>
-              <div style={{ fontSize: 13, color: "#fde68a" }}>{report.gapPreview}</div>
+              <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
             </div>
           )}
         </div>
 
         {/* Conversion CTA */}
-        <div style={{ background: "linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(14, 165, 233, 0.18))", border: "1px solid rgba(99, 102, 241, 0.5)", borderRadius: 16, padding: 24, textAlign: "center" }}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 800 }}>
-            Want to check your own Shopify store in 10 seconds?
+        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 26, textAlign: "center", boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
+            Does AI recommend your Shopify store—or your competitors?
           </h2>
-          <p style={{ margin: "0 0 18px", fontSize: 14, color: "#cbd5e1" }}>
-            Run a free live Perplexity check or install RankPulse to continuously guard your Shopify prices &amp; JSON-LD.
+          <p style={{ margin: "0 0 18px", fontSize: 14, color: "#475569" }}>
+            Run a free 15-second live audit (robots.txt, no-JS price markup, JSON-LD &amp; Top 5 AI competitors). No login required.
           </p>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <Link
               to="/check"
-              style={{ padding: "11px 22px", borderRadius: 10, background: "linear-gradient(135deg, #6366f1, #0ea5e9)", color: "#fff", fontWeight: 800, fontSize: 14, textDecoration: "none" }}
+              style={{ padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", fontWeight: 700, fontSize: 14, textDecoration: "none" }}
             >
-              Check My Store Free →
+              Run Free AI Audit →
             </Link>
             <Link
               to="/privacy"
-              style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid rgba(148,163,184,0.35)", color: "#e2e8f0", fontWeight: 600, fontSize: 13, textDecoration: "none" }}
+              style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", fontWeight: 600, fontSize: 13, textDecoration: "none" }}
             >
               Privacy Policy
             </Link>
