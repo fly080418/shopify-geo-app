@@ -10,7 +10,54 @@
 {% endif %}
 {% if block.settings.enabled %}
   <script>
-    (function(){try{if(!document.referrer)return;var h=new URL(document.referrer).hostname.toLowerCase(),s="";if(h==="chatgpt.com"||h.endsWith(".chatgpt.com")||h==="openai.com"||h.endsWith(".openai.com"))s="chatgpt";else if(h==="perplexity.ai"||h.endsWith(".perplexity.ai"))s="perplexity";else if(h==="claude.ai"||h.endsWith(".claude.ai"))s="claude";else if(h==="gemini.google.com")s="gemini";if(s){fetch("/apps/geo?track=1&src="+s+"&path="+encodeURIComponent(location.pathname),{keepalive:true});}}catch(e){}})();
+    (function(){
+      try{
+        var s="",h="";
+        if(document.referrer){
+          h=new URL(document.referrer).hostname.toLowerCase();
+          if(h==="chatgpt.com"||h.endsWith(".chatgpt.com")||h==="openai.com"||h.endsWith(".openai.com"))s="chatgpt";
+          else if(h==="perplexity.ai"||h.endsWith(".perplexity.ai"))s="perplexity";
+          else if(h==="claude.ai"||h.endsWith(".claude.ai"))s="claude";
+          else if(h==="gemini.google.com")s="gemini";
+        }
+        if(!s&&location.search){
+          var u=new URLSearchParams(location.search).get("utm_source");
+          if(u){
+            var ul=u.toLowerCase();
+            if(ul.indexOf("chatgpt")>-1||ul.indexOf("openai")>-1)s="chatgpt";
+            else if(ul.indexOf("perplexity")>-1)s="perplexity";
+            else if(ul.indexOf("claude")>-1)s="claude";
+            else if(ul.indexOf("gemini")>-1)s="gemini";
+          }
+        }
+        if(!s)return;
+        var lp=location.pathname;
+        var k="rp_ai_attr_"+s;
+        var firstHit=!sessionStorage.getItem(k);
+        if(firstHit){try{sessionStorage.setItem(k,"1");}catch(_){}}
+        fetch("/apps/geo?track=1&src="+encodeURIComponent(s)+"&path="+encodeURIComponent(lp),{keepalive:true}).catch(function(){});
+        {% if block.settings.ga4_attribution %}
+        if(firstHit){
+          if(typeof window.gtag==="function"){
+            window.gtag("event","ai_search_referral",{ai_engine:s,landing_page:lp,referrer_host:h||"utm"});
+          }else if(Array.isArray(window.dataLayer)){
+            window.dataLayer.push({event:"ai_search_referral",ai_engine:s,landing_page:lp,referrer_host:h||"utm"});
+          }
+        }
+        {% endif %}
+        {% if block.settings.order_attribution %}
+        if(firstHit){
+          var root=(window.Shopify&&window.Shopify.routes&&window.Shopify.routes.root)||"/";
+          fetch(root+"cart/update.js",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            keepalive:true,
+            body:JSON.stringify({attributes:{"AI Search Source":s,"AI Landing Page":lp}})
+          }).catch(function(){});
+        }
+        {% endif %}
+      }catch(e){}
+    })();
   </script>
 {% endif %}
 
@@ -23,6 +70,18 @@
       "type": "checkbox",
       "id": "enabled",
       "label": "Enable AI Search JSON-LD Injection",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "ga4_attribution",
+      "label": "Auto-push ai_search_referral event to GA4 / GTM",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "order_attribution",
+      "label": "Tag Shopify orders with AI Search Source (cart attributes)",
       "default": true
     }
   ]
