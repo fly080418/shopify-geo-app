@@ -416,28 +416,99 @@
 .rp-analytics-grid,
 .rp-panel,
 .rp-table-card {
-  animation: rpAppFadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: rpAppFadeUp 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .rp-kpi-grid {
-  animation-delay: 0.04s;
+  animation-delay: 0.06s;
 }
 
 .rp-analytics-grid {
-  animation-delay: 0.08s;
-}
-
-.rp-table-card {
   animation-delay: 0.12s;
 }
 
+.rp-table-card {
+  animation-delay: 0.18s;
+}
+
+@keyframes rpAppBtnSweep {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  35%, 100% { transform: translateX(260%) skewX(-22deg); }
+}
+
+@keyframes rpTopBarFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes rpBarGrowX {
+  from { transform: scaleX(0); transform-origin: left center; }
+  to { transform: scaleX(1); transform-origin: left center; }
+}
+
+@keyframes rpRadarPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  50% { transform: scale(1.18); box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+}
+
+.rp-shell {
+  background-color: #fafafa;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 100% 0%, rgba(37, 99, 235, 0.07) 0%, transparent 42%),
+    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.rp-btn-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.rp-btn-primary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  animation: rpAppBtnSweep 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.rp-btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.01);
+  box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.24), 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+.rp-metric-card::before {
+  background: linear-gradient(90deg, #2563eb 0%, #10b981 50%, #2563eb 100%);
+  background-size: 200% 100%;
+  animation: rpTopBarFlow 5s ease infinite;
+}
+
+.rp-metric-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 18px 34px -8px rgba(15, 23, 42, 0.11), 0 0 0 1px rgba(16, 185, 129, 0.12);
+}
+
 .rp-panel {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+  backdrop-filter: blur(8px);
 }
 
 .rp-panel:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+  border-color: rgba(16, 185, 129, 0.35);
+  box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.09);
+}
+
+.rp-progress-fill,
+.rp-bar-fill {
+  animation: rpBarGrowX 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .rp-btn-primary:active:not(:disabled),
@@ -446,15 +517,15 @@
 }
 
 .rp-table tbody tr {
-  transition: background-color 0.14s ease;
+  transition: background-color 0.16s ease, transform 0.16s ease;
 }
 
 .rp-table tbody tr:hover {
-  background-color: #f8fafc;
+  background-color: #f0fdf4;
 }
 
 .rp-live-dot {
-  animation: rpLivePulse 1.8s ease-in-out infinite;
+  animation: rpRadarPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -463,7 +534,11 @@
   .rp-analytics-grid,
   .rp-panel,
   .rp-table-card,
-  .rp-live-dot {
+  .rp-live-dot,
+  .rp-btn-primary::after,
+  .rp-metric-card::before,
+  .rp-progress-fill,
+  .rp-bar-fill {
     animation: none !important;
     transition: none !important;
   }

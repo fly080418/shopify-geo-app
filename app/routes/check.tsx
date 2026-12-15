@@ -486,43 +486,168 @@ export default function PublicAiVisibilityCheck() {
 
   return (
     <div
+      className="rp-check-bg"
       style={{
         fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-        background: "#FAFAFA",
         minHeight: "100vh",
         color: "#0F172A",
         padding: "32px 20px 84px",
+        position: "relative",
+        overflowX: "hidden",
       }}
     >
       <style>{`
+        @keyframes rpAurora1 {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          50% { transform: translate(40px, 24px) scale(1.08); }
+        }
+        @keyframes rpAurora2 {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          50% { transform: translate(-36px, -20px) scale(1.06); }
+        }
         @keyframes rpFadeUp {
-          from { opacity: 0; transform: translateY(12px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; transform: translateY(18px) scale(0.985); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
         @keyframes rpPulse {
-          0%, 100% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.45); opacity: 0.45; }
+          0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+          50% { transform: scale(1.2); opacity: 0.85; box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
         }
         @keyframes rpShimmer {
           0% { background-position: -200% 0; }
           100% { background-position: 200% 0; }
         }
-        .rp-fade-up { animation: rpFadeUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
-        .rp-pulse-dot { animation: rpPulse 1.8s ease-in-out infinite; }
-        .rp-btn { transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease; }
-        .rp-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14); }
-        .rp-btn:active:not(:disabled) { transform: translateY(0); }
-        .rp-card-hover { transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; }
-        .rp-card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06); }
-        .rp-chip { transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease; }
-        .rp-chip:hover { background-color: #F1F5F9 !important; border-color: #94A3B8 !important; transform: translateY(-1px); }
+        @keyframes rpBtnSweep {
+          0% { transform: translateX(-140%) skewX(-22deg); }
+          35%, 100% { transform: translateX(260%) skewX(-22deg); }
+        }
+        @keyframes rpMarquee {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        @keyframes rpGradientShift {
+          0%, 100% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+        }
+        .rp-check-bg {
+          background-color: #FAFAFA;
+          background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+          background-size: 24px 24px;
+        }
+        .rp-aurora-1 {
+          position: fixed;
+          top: -140px;
+          left: -120px;
+          width: 520px;
+          height: 520px;
+          border-radius: 50%;
+          background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0) 70%);
+          pointer-events: none;
+          z-index: 0;
+          animation: rpAurora1 14s ease-in-out infinite;
+        }
+        .rp-aurora-2 {
+          position: fixed;
+          top: 80px;
+          right: -140px;
+          width: 560px;
+          height: 560px;
+          border-radius: 50%;
+          background: radial-gradient(circle, rgba(37, 99, 235, 0.11) 0%, rgba(37, 99, 235, 0) 70%);
+          pointer-events: none;
+          z-index: 0;
+          animation: rpAurora2 16s ease-in-out infinite;
+        }
+        .rp-fade-up { animation: rpFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .rp-pulse-dot { animation: rpPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .rp-btn {
+          position: relative;
+          overflow: hidden;
+          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .rp-btn::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 42%;
+          height: 100%;
+          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+          animation: rpBtnSweep 3.8s ease-in-out infinite;
+          pointer-events: none;
+        }
+        .rp-btn:hover:not(:disabled) {
+          transform: translateY(-2px) scale(1.01);
+          box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.25), 0 0 0 3px rgba(16, 185, 129, 0.14);
+        }
+        .rp-btn:active:not(:disabled) { transform: translateY(0) scale(0.99); }
+        .rp-card-hover {
+          transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+          backdrop-filter: blur(8px);
+        }
+        .rp-card-hover:hover {
+          transform: translateY(-4px);
+          border-color: rgba(16, 185, 129, 0.45) !important;
+          box-shadow: 0 18px 36px -10px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(16, 185, 129, 0.12);
+        }
+        .rp-chip { transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+        .rp-chip:hover {
+          background-color: #ECFDF5 !important;
+          border-color: #10B981 !important;
+          color: #047857 !important;
+          transform: translateY(-1.5px);
+          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.14);
+        }
         .rp-shimmer-bar {
-          background: linear-gradient(90deg, #10B981 0%, #34D399 45%, #0F172A 50%, #34D399 55%, #10B981 100%);
+          background: linear-gradient(90deg, #10B981 0%, #34D399 42%, #2563EB 50%, #34D399 58%, #10B981 100%);
           background-size: 200% 100%;
-          animation: rpShimmer 1.8s linear infinite;
+          animation: rpShimmer 1.6s linear infinite;
+        }
+        .rp-marquee-wrap {
+          overflow: hidden;
+          position: relative;
+          mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+          -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+          margin: 0 auto 28px;
+        }
+        .rp-marquee-track {
+          display: flex;
+          gap: 12px;
+          width: max-content;
+          animation: rpMarquee 26s linear infinite;
+        }
+        .rp-marquee-wrap:hover .rp-marquee-track { animation-play-state: paused; }
+        .rp-marquee-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 14px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.9);
+          border: 1px solid #E2E8F0;
+          font-size: 12px;
+          font-weight: 600;
+          color: #334155;
+          white-space: nowrap;
+          box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+        }
+        .rp-gradient-text {
+          background: linear-gradient(90deg, #0F172A 0%, #10B981 50%, #2563EB 100%);
+          background-size: 200% auto;
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          animation: rpGradientShift 6s ease infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rp-aurora-1, .rp-aurora-2, .rp-fade-up, .rp-pulse-dot, .rp-btn::after, .rp-marquee-track, .rp-shimmer-bar {
+            animation: none !important;
+          }
         }
       `}</style>
-      <div style={{ maxWidth: 880, margin: "0 auto" }}>
+      <div className="rp-aurora-1" />
+      <div className="rp-aurora-2" />
+      <div style={{ maxWidth: 880, margin: "0 auto", position: "relative", zIndex: 1 }}>
         {/* Header */}
         <div
           style={{
@@ -600,6 +725,7 @@ export default function PublicAiVisibilityCheck() {
             Built for Shopify Stores &amp; Agencies
           </div>
           <h1
+            className="rp-fade-up"
             style={{
               fontSize: "clamp(30px, 5vw, 48px)",
               fontWeight: 900,
@@ -609,13 +735,42 @@ export default function PublicAiVisibilityCheck() {
               color: "#0F172A",
             }}
           >
-            Does AI recommend your Shopify store—or your competitors?
+            Does AI recommend your Shopify store—or{" "}
+            <span className="rp-gradient-text">your competitors?</span>
           </h1>
-          <p style={{ fontSize: 16, color: "#475569", maxWidth: 650, margin: "0 auto", lineHeight: 1.65 }}>
+          <p className="rp-fade-up" style={{ fontSize: 16, color: "#475569", maxWidth: 650, margin: "0 auto", lineHeight: 1.65 }}>
             Enter your store domain for a free 15-second live audit. We crawl your{" "}
             <strong style={{ color: "#0F172A" }}>robots.txt, no-JS price markup &amp; JSON-LD</strong>, then run a live
             Perplexity search to show who takes the top 5 slots and which sources AI cites.
           </p>
+        </div>
+
+        {/* Live AI Engines & Signals Marquee */}
+        <div className="rp-marquee-wrap" aria-hidden="true">
+          <div className="rp-marquee-track">
+            {[
+              "⚡ ChatGPT Shopping",
+              "🔍 Perplexity Sonar",
+              "🛡️ Price Error Guard",
+              "🤖 GPTBot & ClaudeBot",
+              "🧩 Product JSON-LD",
+              "📄 /llms.txt Endpoint",
+              "✨ Google AI Overview",
+              "🖼️ 2K AI Image Studio",
+              "⚡ ChatGPT Shopping",
+              "🔍 Perplexity Sonar",
+              "🛡️ Price Error Guard",
+              "🤖 GPTBot & ClaudeBot",
+              "🧩 Product JSON-LD",
+              "📄 /llms.txt Endpoint",
+              "✨ Google AI Overview",
+              "🖼️ 2K AI Image Studio",
+            ].map((item, idx) => (
+              <span key={idx} className="rp-marquee-pill">
+                {item}
+              </span>
+            ))}
+          </div>
         </div>
 
         {/* Input Card */}
