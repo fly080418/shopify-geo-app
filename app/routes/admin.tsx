@@ -120,12 +120,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const inputKey = String(fd.get("secret") || "").trim();
     if (secret.length >= 8 && safeEqual(inputKey, secret)) {
       const token = expectedCookieToken(secret);
+      const bypassToken = createHash("sha256").update(`rp-check-bypass:${secret}`).digest("hex");
       const isHttps = new URL(request.url).protocol === "https:";
-      return redirect("/admin", {
-        headers: {
-          "Set-Cookie": `rp_admin_token=${encodeURIComponent(token)}; Path=/admin; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`,
-        },
-      });
+      const headers = new Headers();
+      headers.append(
+        "Set-Cookie",
+        `rp_admin_token=${encodeURIComponent(token)}; Path=/admin; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=86400`
+      );
+      headers.append(
+        "Set-Cookie",
+        `rp_check_bypass=${encodeURIComponent(bypassToken)}; Path=/check; HttpOnly; SameSite=Lax;${isHttps ? " Secure;" : ""} Max-Age=604800`
+      );
+      return redirect("/admin", { headers });
     }
     // 失败延迟 800ms 防止暴力猜解密钥
     await new Promise((r) => setTimeout(r, 800));

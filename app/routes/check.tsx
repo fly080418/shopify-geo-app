@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
@@ -73,6 +74,18 @@ function sanitizeInput(raw: string, maxLen: number): string {
     .replace(/[^\x20-\x7E\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af.,\-_/ ]/g, "")
     .trim()
     .slice(0, maxLen);
+}
+
+function isAdminCheckBypass(request: Request): boolean {
+  const secret = (process.env.ADMIN_SECRET || "").trim();
+  if (secret.length < 8) return false;
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader.match(/(?:^|;\s*)rp_check_bypass=([^;]+)/);
+  const token = match ? decodeURIComponent(match[1]) : "";
+  if (!token) return false;
+  const expected = createHash("sha256").update(`rp-check-bypass:${secret}`).digest("hex");
+  if (token.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(token), Buffer.from(expected));
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -254,19 +267,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       skipDuplicates: true,
     });
 
-    const ipClaimed = await prisma.publicCheckDay.updateMany({
-      where: { day: ipHourKey, count: { lt: 5 } },
-      data: { count: { increment: 1 } },
-    });
-    if (ipClaimed.count === 0) {
-      return json(
-        {
-          ok: false,
-          step: "error" as const,
-          error: "Rate limit reached (5 free checks per hour per IP). Join the waitlist below for unlimited store tracking.",
-        },
-        { status: 429 }
-      );
+    const bypassLimit = isAdminCheckBypass(request);
+
+    if (!bypassLimit) {
+      const ipClaimed = await prisma.publicCheckDay.updateMany({
+        where: { day: ipHourKey, count: { lt: 5 } },
+        data: { count: { increment: 1 } },
+      });
+      if (ipClaimed.count === 0) {
+        return json(
+          {
+            ok: false,
+            step: "error" as const,
+            error: "Rate limit reached (5 free checks per hour per IP). Join the waitlist below for unlimited store tracking.",
+          },
+          { status: 429 }
+        );
+      }
     }
 
     let budgetClaimed: { count: number };
