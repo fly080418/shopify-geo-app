@@ -125,7 +125,29 @@ async function main() {
         await prisma.$executeRawUnsafe(sql);
       }
     }
-    console.log(`Ensured all columns and tables in schema ${s}.`);
+
+    // 开启全表 Row Level Security（防 Supabase Data API / anon key 未授权扫库；Prisma 服务端直连不受影响）
+    const rlsTables = [
+      "Session",
+      "ShopSettings",
+      "ProductGeoRecord",
+      "RankHistory",
+      "AiTrafficEvent",
+      "HallucinationAlert",
+      "ProcessedCharge",
+      "WaitlistLead",
+      "PublicCheckDay",
+      "AgencyAccount",
+      "PublicReport",
+    ];
+    for (const table of rlsTables) {
+      try {
+        await prisma.$executeRawUnsafe(`ALTER TABLE IF EXISTS ${s}."${table}" ENABLE ROW LEVEL SECURITY`);
+      } catch (rlsErr) {
+        console.warn(`Non-fatal RLS enable skipped for ${table}:`, rlsErr instanceof Error ? rlsErr.message : rlsErr);
+      }
+    }
+    console.log(`Ensured all columns, tables, and RLS in schema ${s}.`);
   } catch (err) {
     console.error("init-db fatal error:", err);
     process.exitCode = 1;
