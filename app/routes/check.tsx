@@ -407,6 +407,21 @@ export default function PublicAiVisibilityCheck() {
   const [badgeCopied, setBadgeCopied] = useState(false);
   const [contentTab, setContentTab] = useState<"blog" | "medium" | "youtube">("blog");
   const [contentCopied, setContentCopied] = useState(false);
+  const [scanElapsed, setScanElapsed] = useState(0);
+
+  const isScanning = isSubmitting && submittingIntent === "check_rank";
+
+  useEffect(() => {
+    if (!isScanning) {
+      setScanElapsed(0);
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setScanElapsed(Math.min(30, (Date.now() - start) / 1000));
+    }, 100);
+    return () => clearInterval(timer);
+  }, [isScanning]);
 
   const [lastChecked, setLastChecked] = useState<{
     storeDomain: string;
@@ -462,6 +477,34 @@ export default function PublicAiVisibilityCheck() {
         padding: "32px 20px 84px",
       }}
     >
+      <style>{`
+        @keyframes rpFadeUp {
+          from { opacity: 0; transform: translateY(12px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes rpPulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.45); opacity: 0.45; }
+        }
+        @keyframes rpShimmer {
+          0% { background-position: -200% 0; }
+          100% { background-position: 200% 0; }
+        }
+        .rp-fade-up { animation: rpFadeUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .rp-pulse-dot { animation: rpPulse 1.8s ease-in-out infinite; }
+        .rp-btn { transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease; }
+        .rp-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14); }
+        .rp-btn:active:not(:disabled) { transform: translateY(0); }
+        .rp-card-hover { transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; }
+        .rp-card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06); }
+        .rp-chip { transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease; }
+        .rp-chip:hover { background-color: #F1F5F9 !important; border-color: #94A3B8 !important; transform: translateY(-1px); }
+        .rp-shimmer-bar {
+          background: linear-gradient(90deg, #10B981 0%, #34D399 45%, #0F172A 50%, #34D399 55%, #10B981 100%);
+          background-size: 200% 100%;
+          animation: rpShimmer 1.8s linear infinite;
+        }
+      `}</style>
       <div style={{ maxWidth: 880, margin: "0 auto" }}>
         {/* Header */}
         <div
@@ -502,6 +545,9 @@ export default function PublicAiVisibilityCheck() {
           </div>
           <span
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
               fontSize: 12,
               background: "#ECFDF5",
               border: "1px solid #A7F3D0",
@@ -511,6 +557,10 @@ export default function PublicAiVisibilityCheck() {
               fontWeight: 700,
             }}
           >
+            <span
+              className="rp-pulse-dot"
+              style={{ width: 7, height: 7, borderRadius: 999, background: "#10B981", display: "inline-block" }}
+            />
             FREE · NO LOGIN · NO CREDIT CARD
           </span>
         </div>
@@ -660,6 +710,7 @@ export default function PublicAiVisibilityCheck() {
               <button
                 type="submit"
                 disabled={isSubmitting}
+                className="rp-btn"
                 style={{
                   padding: "12px 24px",
                   borderRadius: 10,
@@ -672,12 +723,58 @@ export default function PublicAiVisibilityCheck() {
                   boxShadow: "0 4px 12px rgba(15, 23, 42, 0.15)",
                 }}
               >
-                {isSubmitting && submittingIntent === "check_rank"
-                  ? "Crawling Store & Live AI..."
+                {isScanning
+                  ? `Scanning (${scanElapsed.toFixed(1)}s)...`
                   : "Run Free AI Audit →"}
               </button>
             </div>
           </Form>
+
+          {/* Live Multi-Step Scanning Progress Card (Vosaire/Kedra style) */}
+          {isScanning && (
+            <div
+              className="rp-fade-up"
+              style={{
+                marginTop: 18,
+                padding: "16px 18px",
+                borderRadius: 12,
+                background: "#F8FAFC",
+                border: "1px solid #E2E8F0",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", display: "flex", alignItems: "center", gap: 8 }}>
+                  <span className="rp-pulse-dot" style={{ width: 8, height: 8, borderRadius: 999, background: "#10B981", display: "inline-block" }} />
+                  Live AI &amp; Storefront Audit in Progress
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#047857", fontVariantNumeric: "tabular-nums" }}>
+                  {scanElapsed.toFixed(1)}s
+                </span>
+              </div>
+              <div style={{ height: 6, borderRadius: 999, background: "#E2E8F0", overflow: "hidden", marginBottom: 12 }}>
+                <div
+                  className="rp-shimmer-bar"
+                  style={{
+                    height: "100%",
+                    width: `${Math.min(94, Math.max(12, scanElapsed * 9))}%`,
+                    borderRadius: 999,
+                    transition: "width 0.2s ease",
+                  }}
+                />
+              </div>
+              <div style={{ display: "grid", gap: 6, fontSize: 12 }}>
+                <div style={{ color: scanElapsed >= 2.2 ? "#047857" : "#0F172A", fontWeight: scanElapsed >= 2.2 ? 700 : 600 }}>
+                  {scanElapsed >= 2.2 ? "✓" : "●"} Reading robots.txt &amp; raw no-JS storefront HTML…
+                </div>
+                <div style={{ color: scanElapsed >= 4.5 ? "#047857" : scanElapsed >= 2.2 ? "#0F172A" : "#94A3B8", fontWeight: scanElapsed >= 4.5 ? 700 : 500 }}>
+                  {scanElapsed >= 4.5 ? "✓" : scanElapsed >= 2.2 ? "●" : "○"} Inspecting JSON-LD price signals &amp; /llms.txt…
+                </div>
+                <div style={{ color: scanElapsed >= 4.5 ? "#0F172A" : "#94A3B8", fontWeight: scanElapsed >= 4.5 ? 600 : 400 }}>
+                  {scanElapsed >= 4.5 ? "●" : "○"} Querying live Perplexity web search &amp; extracting Top 5 competitors…
+                </div>
+              </div>
+            </div>
+          )}
 
           {actionData && !actionData.ok && actionData.step === "error" && (
             <div
@@ -700,6 +797,7 @@ export default function PublicAiVisibilityCheck() {
         {/* Live Result Preview */}
         {lastChecked && (
           <div
+            className="rp-fade-up"
             style={{
               background: "#FFFFFF",
               border: "1px solid #E2E8F0",
@@ -783,18 +881,53 @@ export default function PublicAiVisibilityCheck() {
                       {lastChecked.keywordAutoDetected ? ` · Auto-detected buyer query: "${lastChecked.keyword}"` : ""}
                     </div>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12 }}>
-                    <span style={{ fontWeight: 900, fontSize: 16, color: lastChecked.crawl.technicalScore >= 70 ? "#059669" : "#D97706" }}>
-                      {lastChecked.crawl.technicalScore}/100 You
-                    </span>
-                    <span style={{ color: "#64748B" }}>· {lastChecked.crawl.baselineScore} Baseline</span>
-                    <span style={{ color: "#0F172A", fontWeight: 700 }}>· {lastChecked.crawl.topStoresScore} Top Stores</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                    <div style={{ position: "relative", width: 54, height: 54, flexShrink: 0 }}>
+                      <svg width="54" height="54" viewBox="0 0 54 54" style={{ transform: "rotate(-90deg)" }}>
+                        <circle cx="27" cy="27" r="22" fill="none" stroke="#E2E8F0" strokeWidth="5" />
+                        <circle
+                          cx="27"
+                          cy="27"
+                          r="22"
+                          fill="none"
+                          stroke={lastChecked.crawl.technicalScore >= 70 ? "#10B981" : "#F59E0B"}
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 22}
+                          strokeDashoffset={2 * Math.PI * 22 * (1 - lastChecked.crawl.technicalScore / 100)}
+                          style={{ transition: "stroke-dashoffset 0.8s cubic-bezier(0.16, 1, 0.3, 1)" }}
+                        />
+                      </svg>
+                      <span
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 14,
+                          fontWeight: 900,
+                          color: "#0F172A",
+                        }}
+                      >
+                        {lastChecked.crawl.technicalScore}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, lineHeight: 1.55 }}>
+                      <div style={{ fontWeight: 800, color: lastChecked.crawl.technicalScore >= 70 ? "#059669" : "#D97706" }}>
+                        {lastChecked.crawl.technicalScore}/100 Your Store
+                      </div>
+                      <div style={{ color: "#64748B" }}>
+                        {lastChecked.crawl.baselineScore} Baseline · <strong style={{ color: "#0F172A" }}>{lastChecked.crawl.topStoresScore} Top Stores</strong>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
                   {lastChecked.crawl.findings.map((f, idx) => (
                     <div
                       key={idx}
+                      className="rp-card-hover"
                       style={{
                         padding: "12px 14px",
                         borderRadius: 10,
