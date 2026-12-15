@@ -27,7 +27,10 @@ const PRIVATE_IP_PATTERNS = [
   /^169\.254\./,
   /^0\./,
   /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, // CGNAT 100.64.0.0/10
+  /^198\.1[89]\./, // Benchmark 198.18.0.0/15
   /^::1$/,
+  /^::$/,
   /^fc/i,
   /^fd/i,
   /^fe80:/i,
@@ -35,7 +38,11 @@ const PRIVATE_IP_PATTERNS = [
 
 function isPublicIp(ip: string): boolean {
   if (!ip) return false;
-  return !PRIVATE_IP_PATTERNS.some((re) => re.test(ip));
+  const normalized = ip.trim().toLowerCase();
+  if (normalized.startsWith("::ffff:")) {
+    return isPublicIp(normalized.slice(7));
+  }
+  return !PRIVATE_IP_PATTERNS.some((re) => re.test(normalized));
 }
 
 async function isSafePublicHost(hostname: string): Promise<boolean> {
@@ -52,34 +59,70 @@ async function isSafePublicHost(hostname: string): Promise<boolean> {
   }
 }
 
-async function fetchTextLimited(url: string, timeoutMs = 4500, maxBytes = 350_000): Promise<{ ok: boolean; status: number; text: string }> {
+async function fetchTextLimited(
+  initialUrl: string,
+  timeoutMs = 4500,
+  maxBytes = 350_000,
+  maxRedirects = 3
+): Promise<{ ok: boolean; status: number; text: string }> {
+  const appBaseUrl = (process.env.SHOPIFY_APP_URL || "https://rankpulse.app").replace(/\/$/, "");
+  const ua = `RankPulseBot/1.0 (+${appBaseUrl}/check)`;
+  let currentUrl = initialUrl;
+
   try {
-    const res = await fetch(url, {
-      method: "GET",
-      redirect: "follow",
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        "User-Agent": "RankPulseBot/1.0 (+https://rankpulse-geo-staging-585472031705.europe-west1.run.app/check)",
-        Accept: "text/html,text/plain;q=0.9,*/*;q=0.8",
-      },
-    });
-    if (!res.ok) return { ok: false, status: res.status, text: "" };
-    const reader = res.body?.getReader();
-    if (!reader) {
-      const txt = await res.text();
-      return { ok: true, status: res.status, text: txt.slice(0, maxBytes) };
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      let parsed: URL;
+      try {
+        parsed = new URL(currentUrl);
+      } catch {
+        return { ok: false, status: 0, text: "" };
+      }
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+        return { ok: false, status: 0, text: "" };
+      }
+      if (!(await isSafePublicHost(parsed.hostname))) {
+        return { ok: false, status: 0, text: "" };
+      }
+
+      const res = await fetch(currentUrl, {
+        method: "GET",
+        redirect: "manual",
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: {
+          "User-Agent": ua,
+          Accept: "text/html,text/plain;q=0.9,*/*;q=0.8",
+        },
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get("location");
+        res.body?.cancel().catch(() => {});
+        if (!location || hop === maxRedirects) {
+          return { ok: false, status: res.status, text: "" };
+        }
+        currentUrl = new URL(location, currentUrl).toString();
+        continue;
+      }
+
+      if (!res.ok) return { ok: false, status: res.status, text: "" };
+      const reader = res.body?.getReader();
+      if (!reader) {
+        const txt = await res.text();
+        return { ok: true, status: res.status, text: txt.slice(0, maxBytes) };
+      }
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (total < maxBytes) {
+        const { done, value } = await reader.read();
+        if (done || !value) break;
+        chunks.push(value);
+        total += value.byteLength;
+      }
+      reader.cancel().catch(() => {});
+      const merged = Buffer.concat(chunks).toString("utf8").slice(0, maxBytes);
+      return { ok: true, status: res.status, text: merged };
     }
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (total < maxBytes) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      chunks.push(value);
-      total += value.byteLength;
-    }
-    reader.cancel().catch(() => {});
-    const merged = Buffer.concat(chunks).toString("utf8").slice(0, maxBytes);
-    return { ok: true, status: res.status, text: merged };
+    return { ok: false, status: 0, text: "" };
   } catch {
     return { ok: false, status: 0, text: "" };
   }

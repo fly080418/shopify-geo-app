@@ -293,9 +293,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         data: { count: { increment: 1 } },
       });
     } catch (dbErr) {
-      await prisma.publicCheckDay
-        .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
-        .catch(() => {});
+      if (!bypassLimit) {
+        await prisma.publicCheckDay
+          .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+          .catch(() => {});
+      }
       console.error("[/check] daily budget DB error:", dbErr);
       return json(
         {
@@ -308,9 +310,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     if (budgetClaimed.count === 0) {
       // 退还刚扣的单 IP 计数
-      await prisma.publicCheckDay
-        .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
-        .catch(() => {});
+      if (!bypassLimit) {
+        await prisma.publicCheckDay
+          .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+          .catch(() => {});
+      }
       return json(
         {
           ok: false,
@@ -390,14 +394,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     } catch (err) {
       // 上游失败时原子退还单 IP 计数与全局日预算
-      await Promise.all([
-        prisma.publicCheckDay
-          .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
-          .catch(() => {}),
+      const refunds: Promise<unknown>[] = [
         prisma.publicCheckDay
           .updateMany({ where: { day: dailyKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
           .catch(() => {}),
-      ]);
+      ];
+      if (!bypassLimit) {
+        refunds.push(
+          prisma.publicCheckDay
+            .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+            .catch(() => {})
+        );
+      }
+      await Promise.all(refunds);
       console.error("[/check] live AI check failed:", err);
       return json(
         {
@@ -680,8 +689,11 @@ export default function PublicAiVisibilityCheck() {
           animation: rpGradientShift 6s ease infinite;
         }
         @media (prefers-reduced-motion: reduce) {
-          .rp-aurora-1, .rp-aurora-2, .rp-fade-up, .rp-pulse-dot, .rp-btn::after, .rp-marquee-track, .rp-shimmer-bar {
+          .rp-aurora-1, .rp-aurora-2, .rp-fade-up, .rp-pulse-dot, .rp-btn::after, .rp-marquee-track, .rp-shimmer-bar, .rp-glow-border, .rp-scan-line, .rp-gradient-text {
             animation: none !important;
+          }
+          .rp-sim-panel, .rp-card-hover, .rp-btn, .rp-chip {
+            transition: none !important;
           }
         }
       `}</style>
@@ -1041,12 +1053,13 @@ export default function PublicAiVisibilityCheck() {
                   }}
                 />
                 <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: demoAfter ? "#6EE7B7" : "#FCA5A5" }}>
-                  {demoAfter ? "LIVE DEMO · AFTER RANKPULSE 1-CLICK FIX" : "LIVE DEMO · WHAT AI SEES WITHOUT RANKPULSE"}
+                  {demoAfter ? "ILLUSTRATIVE EXAMPLE · AFTER 1-CLICK FIX (SAMPLE DATA)" : "ILLUSTRATIVE EXAMPLE · SAMPLE SCENARIO (NOT LIVE DATA)"}
                 </span>
               </div>
               <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.08)", padding: 4, borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)" }}>
                 <button
                   type="button"
+                  aria-pressed={!demoAfter}
                   onClick={() => { setDemoPaused(true); setDemoAfter(false); }}
                   style={{
                     padding: "5px 14px",
@@ -1064,6 +1077,7 @@ export default function PublicAiVisibilityCheck() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={demoAfter}
                   onClick={() => { setDemoPaused(true); setDemoAfter(true); }}
                   style={{
                     padding: "5px 14px",
@@ -1331,7 +1345,8 @@ export default function PublicAiVisibilityCheck() {
                 <button
                   type="button"
                   onClick={() => {
-                    const snippet = `<a href="https://rankpulse-geo-staging-585472031705.europe-west1.run.app/check" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#0f172a;color:#6ee7b7;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid #10b981;">✓ Verified AI-Ready Store (${lastChecked.crawl?.technicalScore}/100) · RankPulse</a>`;
+                    const origin = typeof window !== "undefined" ? window.location.origin : "https://rankpulse.app";
+                    const snippet = `<a href="${origin}/check" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#0f172a;color:#6ee7b7;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid #10b981;">✓ Verified AI-Ready Store (${lastChecked.crawl?.technicalScore}/100) · RankPulse</a>`;
                     if (typeof navigator !== "undefined" && navigator.clipboard) {
                       navigator.clipboard.writeText(snippet).then(() => setBadgeCopied(true)).catch(() => {});
                     }
