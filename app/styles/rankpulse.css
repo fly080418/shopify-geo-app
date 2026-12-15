@@ -387,3 +387,84 @@
   gap: 10px;
   font-size: 13px;
 }
+
+/* === Stripe / Kedra / Linear 级全局微交互与入场动效 === */
+@keyframes rpAppFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rpLivePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.45;
+  }
+}
+
+.rp-topbar,
+.rp-kpi-grid,
+.rp-analytics-grid,
+.rp-panel,
+.rp-table-card {
+  animation: rpAppFadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rp-kpi-grid {
+  animation-delay: 0.04s;
+}
+
+.rp-analytics-grid {
+  animation-delay: 0.08s;
+}
+
+.rp-table-card {
+  animation-delay: 0.12s;
+}
+
+.rp-panel {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rp-panel:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.08);
+}
+
+.rp-btn-primary:active:not(:disabled),
+.rp-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.rp-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.rp-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.rp-live-dot {
+  animation: rpLivePulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-topbar,
+  .rp-kpi-grid,
+  .rp-analytics-grid,
+  .rp-panel,
+  .rp-table-card,
+  .rp-live-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}
