@@ -425,6 +425,14 @@ export default function PublicAiVisibilityCheck() {
   const [contentTab, setContentTab] = useState<"blog" | "medium" | "youtube">("blog");
   const [contentCopied, setContentCopied] = useState(false);
   const [scanElapsed, setScanElapsed] = useState(0);
+  const [demoAfter, setDemoAfter] = useState(false);
+  const [demoPaused, setDemoPaused] = useState(false);
+
+  useEffect(() => {
+    if (demoPaused) return;
+    const t = setInterval(() => setDemoAfter((prev) => !prev), 3600);
+    return () => clearInterval(t);
+  }, [demoPaused]);
 
   const isScanning = isSubmitting && submittingIntent === "check_rank";
 
@@ -528,6 +536,38 @@ export default function PublicAiVisibilityCheck() {
         @keyframes rpGradientShift {
           0%, 100% { background-position: 0% 50%; }
           50% { background-position: 100% 50%; }
+        }
+        @keyframes rpBorderSpin {
+          0% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        @keyframes rpScanLine {
+          0% { transform: translateY(-100%); opacity: 0; }
+          20% { opacity: 0.7; }
+          80% { opacity: 0.7; }
+          100% { transform: translateY(420%); opacity: 0; }
+        }
+        .rp-glow-border {
+          position: relative;
+          padding: 2px;
+          border-radius: 18px;
+          background: linear-gradient(120deg, #10B981, #2563EB, #8B5CF6, #10B981);
+          background-size: 300% 300%;
+          animation: rpBorderSpin 6s ease infinite;
+          box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.14), 0 0 30px -6px rgba(16, 185, 129, 0.18);
+        }
+        .rp-scan-line {
+          position: absolute;
+          left: 0;
+          right: 0;
+          height: 54px;
+          background: linear-gradient(180deg, transparent, rgba(16, 185, 129, 0.14), transparent);
+          pointer-events: none;
+          animation: rpScanLine 3.6s ease-in-out infinite;
+        }
+        .rp-sim-panel {
+          transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .rp-check-bg {
           background-color: #FAFAFA;
@@ -773,15 +813,13 @@ export default function PublicAiVisibilityCheck() {
           </div>
         </div>
 
-        {/* Input Card */}
+        {/* Input Card with Animated Conic/Gradient Glow Border */}
+        <div className="rp-glow-border" style={{ marginBottom: 32 }}>
         <div
           style={{
             background: "#FFFFFF",
-            border: "1px solid #E2E8F0",
             borderRadius: 16,
             padding: 24,
-            boxShadow: "0 10px 30px rgba(15, 23, 42, 0.06)",
-            marginBottom: 28,
           }}
         >
           <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
@@ -965,6 +1003,143 @@ export default function PublicAiVisibilityCheck() {
             </div>
           )}
         </div>
+        </div>
+
+        {/* Interactive Live AI Shopping Simulator (Before vs After Auto-Animating Showcase) */}
+        {!lastChecked && !isScanning && (
+          <div
+            className="rp-fade-up rp-sim-panel"
+            onMouseEnter={() => setDemoPaused(true)}
+            onMouseLeave={() => setDemoPaused(false)}
+            style={{
+              position: "relative",
+              overflow: "hidden",
+              background: demoAfter
+                ? "linear-gradient(135deg, #064E3B 0%, #0F172A 55%, #0F172A 100%)"
+                : "linear-gradient(135deg, #1E1B4B 0%, #0F172A 55%, #1F2937 100%)",
+              borderRadius: 20,
+              padding: 26,
+              marginBottom: 32,
+              color: "#F8FAFC",
+              border: demoAfter ? "1px solid rgba(16, 185, 129, 0.45)" : "1px solid rgba(248, 113, 113, 0.35)",
+              boxShadow: demoAfter
+                ? "0 24px 60px -15px rgba(16, 185, 129, 0.25)"
+                : "0 24px 60px -15px rgba(15, 23, 42, 0.35)",
+            }}
+          >
+            <div className="rp-scan-line" />
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 20, position: "relative", zIndex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span
+                  className="rp-pulse-dot"
+                  style={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: 999,
+                    background: demoAfter ? "#10B981" : "#F87171",
+                    display: "inline-block",
+                  }}
+                />
+                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: demoAfter ? "#6EE7B7" : "#FCA5A5" }}>
+                  {demoAfter ? "LIVE DEMO · AFTER RANKPULSE 1-CLICK FIX" : "LIVE DEMO · WHAT AI SEES WITHOUT RANKPULSE"}
+                </span>
+              </div>
+              <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.08)", padding: 4, borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)" }}>
+                <button
+                  type="button"
+                  onClick={() => { setDemoPaused(true); setDemoAfter(false); }}
+                  style={{
+                    padding: "5px 14px",
+                    borderRadius: 999,
+                    border: "none",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    background: !demoAfter ? "#EF4444" : "transparent",
+                    color: !demoAfter ? "#FFFFFF" : "#CBD5E1",
+                    transition: "all 0.25s ease",
+                  }}
+                >
+                  Before
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setDemoPaused(true); setDemoAfter(true); }}
+                  style={{
+                    padding: "5px 14px",
+                    borderRadius: 999,
+                    border: "none",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    background: demoAfter ? "#10B981" : "transparent",
+                    color: demoAfter ? "#FFFFFF" : "#CBD5E1",
+                    transition: "all 0.25s ease",
+                  }}
+                >
+                  After RankPulse ✨
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18, position: "relative", zIndex: 1 }}>
+              {/* Left: Simulated AI Answer */}
+              <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 14, padding: 18, border: "1px solid rgba(255,255,255,0.1)" }}>
+                <div style={{ fontSize: 11, color: "#94A3B8", fontWeight: 600, marginBottom: 8 }}>
+                  Perplexity / ChatGPT Shopping Answer
+                </div>
+                <div style={{ fontSize: 14, lineHeight: 1.6, color: "#F1F5F9", marginBottom: 12 }}>
+                  {demoAfter ? (
+                    <>
+                      &ldquo;Top pick: <strong style={{ color: "#34D399" }}>Your Shopify Store</strong> — verified live price{" "}
+                      <strong style={{ color: "#34D399" }}>$2,629.95 USD</strong> with full specs &amp; in-stock JSON-LD.&rdquo;
+                    </>
+                  ) : (
+                    <>
+                      &ldquo;Recommended: <strong style={{ color: "#FCA5A5" }}>Competitor Brand</strong>. Note: Your store is listed at{" "}
+                      <strong style={{ color: "#F87171", textDecoration: "line-through" }}>$449.95</strong> (stale price hallucination).&rdquo;
+                    </>
+                  )}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: demoAfter ? "rgba(16,185,129,0.2)" : "rgba(239,68,68,0.2)", color: demoAfter ? "#6EE7B7" : "#FCA5A5" }}>
+                    {demoAfter ? "✓ Price Verified ($2,629.95)" : "⚠ Price Error: $449 vs $2,629"}
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: demoAfter ? "rgba(59,130,246,0.22)" : "rgba(148,163,184,0.18)", color: demoAfter ? "#93C5FD" : "#CBD5E1" }}>
+                    {demoAfter ? "★ Cited #1" : "Not in Top 5"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Right: Animated Store GEO Score */}
+              <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 14, padding: 18, border: "1px solid rgba(255,255,255,0.1)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                  <span style={{ fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>Store GEO Readiness</span>
+                  <span style={{ fontSize: 32, fontWeight: 900, color: demoAfter ? "#34D399" : "#F87171", transition: "color 0.35s ease", fontVariantNumeric: "tabular-nums" }}>
+                    {demoAfter ? "94" : "54"}
+                    <span style={{ fontSize: 14, color: "#94A3B8", fontWeight: 500 }}> / 100</span>
+                  </span>
+                </div>
+                <div style={{ height: 8, borderRadius: 999, background: "rgba(255,255,255,0.12)", overflow: "hidden", margin: "12px 0" }}>
+                  <div
+                    style={{
+                      height: "100%",
+                      width: demoAfter ? "94%" : "54%",
+                      borderRadius: 999,
+                      background: demoAfter ? "linear-gradient(90deg, #10B981, #34D399)" : "linear-gradient(90deg, #EF4444, #F97316)",
+                      transition: "width 0.65s cubic-bezier(0.16, 1, 0.3, 1), background 0.35s ease",
+                    }}
+                  />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#CBD5E1" }}>
+                  <span>{demoAfter ? "✓ JSON-LD 100%" : "✕ Missing JSON-LD"}</span>
+                  <span>{demoAfter ? "✓ /llms.txt Active" : "✕ No /llms.txt"}</span>
+                  <span>{demoAfter ? "✓ 2K Studio Images" : "✕ Raw Photos"}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Live Result Preview */}
         {lastChecked && (
