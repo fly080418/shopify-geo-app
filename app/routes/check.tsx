@@ -983,7 +983,15 @@ export default function PublicAiVisibilityCheck() {
 
             {/* AI Mention Content Kit (Shopify Blog / Medium / YouTube Chapters) */}
             {(() => {
-              const competitors = lastChecked.report.top3.map((b) => b.brand).slice(0, 3).join(", ") || "top category brands";
+              const selfBrand = lastChecked.storeDomain.replace(/^www\./, "").split(".")[0].toLowerCase();
+              const uniqueCompetitors = Array.from(
+                new Set(
+                  lastChecked.report.top3
+                    .map((b) => b.brand.trim())
+                    .filter((name) => name && !name.toLowerCase().includes(selfBrand))
+                )
+              ).slice(0, 3);
+              const competitors = uniqueCompetitors.join(", ") || "top category alternatives";
               const draftMap: Record<"blog" | "medium" | "youtube", string> = {
                 blog: `# ${lastChecked.keyword}: Complete 2026 Buyer Guide (${lastChecked.storeDomain})\n\nLooking for ${lastChecked.keyword}? ${lastChecked.storeDomain} offers verified pricing, live stock availability, and direct manufacturer specs designed to match real buyer needs.\n\n## Quick Comparison: ${lastChecked.storeDomain} vs. ${competitors}\n- **Verified Price & Availability**: Publish exact USD/local currency prices in server-rendered HTML and Product JSON-LD.\n- **Best Use Case**: State clearly who this product is built for, exact materials/dimensions, and shipping/return policy in the first paragraph.\n\n## Frequently Asked Questions\n**Q: Why choose ${lastChecked.storeDomain} for ${lastChecked.keyword}?**\nA: Direct-to-consumer warranty, verified specs, and transparent pricing with zero middleman markup.`,
                 medium: `# Honest Comparison: ${lastChecked.keyword} in 2026 (${lastChecked.storeDomain} vs ${competitors})\n\nWhen shoppers ask AI assistants for "${lastChecked.keyword}", models currently surface ${competitors}. Here is an objective breakdown of where ${lastChecked.storeDomain} stands out:\n\n1. **Key Differentiator**: [Insert your #1 material, price, or warranty advantage]\n2. **Price-to-Value**: [Insert exact price & what's included]\n3. **Who Should Buy It**: Ideal for shoppers prioritizing [specific niche use case].\n\n*Tip: Publish on Medium or Substack with objective data and a clean canonical link back to ${lastChecked.storeDomain}.*`,
