@@ -1163,6 +1163,16 @@ export default function GeoDashboard() {
             🤖 {uiLocale === "zh" ? "AI 爬虫抓取 (30天)" : "AI Crawler Hits (30d)"}:{" "}
             {data.aiTraffic.botTotal}
           </span>
+          <span
+            className="rp-pill rp-pill-green"
+            title={
+              uiLocale === "zh"
+                ? "开启 Theme App Embed 后自动推送 GA4 ai_search_referral 事件并在 Shopify 订单中标记 AI 来源"
+                : "Auto-pushes GA4 ai_search_referral events & tags Shopify orders with AI Search Source via App Embed"
+            }
+          >
+            📊 {uiLocale === "zh" ? "GA4 与订单级 AI 归因已就绪" : "GA4 & Order Attribution Ready"}
+          </span>
           {data.plan !== "FREE" ? (
             <span style={{ fontSize: 12, color: "#334155", fontWeight: 600 }}>
               {uiLocale === "zh" ? "真人" : "Human"}: ChatGPT {data.aiTraffic.chatgpt} · Perplexity{" "}
