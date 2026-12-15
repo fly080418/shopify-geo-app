@@ -564,8 +564,8 @@ export default function PublicAiVisibilityCheck() {
         >
           <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
             <input type="hidden" name="intent" value="check_rank" />
-            <div>
-              <label style={{ display: "block", fontSize: 12, color: "#334155", marginBottom: 6, fontWeight: 700 }}>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+              <label style={{ display: "block", fontSize: 12, lineHeight: "18px", minHeight: 18, color: "#334155", marginBottom: 6, fontWeight: 700, whiteSpace: "nowrap" }}>
                 Your Store Domain
               </label>
               <input
@@ -578,8 +578,10 @@ export default function PublicAiVisibilityCheck() {
                 placeholder="e.g. allbirds.com or yourstore.myshopify.com"
                 style={{
                   width: "100%",
+                  height: 44,
+                  lineHeight: "20px",
                   boxSizing: "border-box",
-                  padding: "12px 14px",
+                  padding: "11px 14px",
                   borderRadius: 10,
                   border: "1px solid #CBD5E1",
                   background: "#FFFFFF",
@@ -588,9 +590,9 @@ export default function PublicAiVisibilityCheck() {
                 }}
               />
             </div>
-            <div>
-              <label style={{ display: "block", fontSize: 12, color: "#334155", marginBottom: 6, fontWeight: 700 }}>
-                What Buyers Ask AI <span style={{ color: "#64748B", fontWeight: 400 }}>(Optional — auto-detected)</span>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+              <label style={{ display: "block", fontSize: 12, lineHeight: "18px", minHeight: 18, color: "#334155", marginBottom: 6, fontWeight: 700, whiteSpace: "nowrap" }}>
+                What Buyers Ask AI <span style={{ color: "#64748B", fontWeight: 400 }}>(Optional)</span>
               </label>
               <input
                 type="text"
@@ -601,8 +603,10 @@ export default function PublicAiVisibilityCheck() {
                 placeholder="Leave blank to auto-detect, or type a buyer prompt"
                 style={{
                   width: "100%",
+                  height: 44,
+                  lineHeight: "20px",
                   boxSizing: "border-box",
-                  padding: "12px 14px",
+                  padding: "11px 14px",
                   borderRadius: 10,
                   border: "1px solid #CBD5E1",
                   background: "#FFFFFF",
