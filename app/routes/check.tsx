@@ -1418,38 +1418,86 @@ export default function PublicAiVisibilityCheck() {
                     {lastChecked.report.summary}
                   </div>
                 )}
-                {lastChecked.report.citations.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: lastChecked.report.rawAnswer ? 10 : 0 }}>
-                    {lastChecked.report.citations.map((url, idx) => {
-                      let hostLabel = `Source #${idx + 1}`;
-                      try {
-                        hostLabel = new URL(url).hostname.replace(/^www\./, "");
-                      } catch {
-                        // keep fallback
-                      }
-                      return (
-                        <a
-                          key={idx}
-                          href={url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: "#0F172A",
-                            background: "#FFFFFF",
-                            border: "1px solid #CBD5E1",
-                            borderRadius: 6,
-                            padding: "4px 9px",
-                            textDecoration: "none",
-                          }}
-                        >
-                          {hostLabel} ↗
-                        </a>
-                      );
-                    })}
-                  </div>
-                )}
+                {lastChecked.report.citations.length > 0 && (() => {
+                  const storeHost = lastChecked.storeDomain.replace(/^www\./, "").toLowerCase();
+                  const classified = lastChecked.report.citations.map((url, idx) => {
+                    let host = `Source #${idx + 1}`;
+                    let pathname = "";
+                    try {
+                      const u = new URL(url);
+                      host = u.hostname.replace(/^www\./, "").toLowerCase();
+                      pathname = u.pathname.toLowerCase();
+                    } catch {
+                      // keep fallback
+                    }
+                    let kind: "self" | "reddit" | "review" | "brand" = "brand";
+                    if (storeHost && (host === storeHost || host.endsWith(`.${storeHost}`))) {
+                      kind = "self";
+                    } else if (host.includes("reddit.com") || host.includes("quora.com")) {
+                      kind = "reddit";
+                    } else if (
+                      /(youtube\.com|youtu\.be|medium\.com|substack\.com|forbes\.com|nytimes\.com|wirecutter|outdoorgearlab|runnersworld|gearjunkie|gq\.com|trustpilot|g2\.com|capterra|techradar|tomsguide)/.test(host) ||
+                      /\/(best|review|reviews|top-|vs-|guide|compare)/.test(pathname)
+                    ) {
+                      kind = "review";
+                    }
+                    return { url, host, kind };
+                  });
+                  const cReddit = classified.filter((c) => c.kind === "reddit").length;
+                  const cReview = classified.filter((c) => c.kind === "review").length;
+                  const cSelf = classified.filter((c) => c.kind === "self").length;
+                  const cBrand = classified.filter((c) => c.kind === "brand").length;
+                  const badgeStyle = (kind: "self" | "reddit" | "review" | "brand") => {
+                    if (kind === "self") return { bg: "#ECFDF5", border: "#A7F3D0", fg: "#047857", tag: "Your Store ✓", tip: "Already cited" };
+                    if (kind === "reddit") return { bg: "#FFF7ED", border: "#FDBA74", fg: "#C2410C", tag: "Reddit / Community", tip: "Join thread" };
+                    if (kind === "review") return { bg: "#F5F3FF", border: "#C4B5FD", fg: "#6D28D9", tag: "Best-of / Review", tip: "Pitch review" };
+                    return { bg: "#EFF6FF", border: "#BFDBFE", fg: "#1D4ED8", tag: "Brand / Competitor", tip: "Outrank specs" };
+                  };
+                  return (
+                    <div style={{ marginBottom: lastChecked.report.rawAnswer ? 10 : 0 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 8, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                        <span>🎯 Off-Page AI Citation Radar:</span>
+                        <span style={{ color: "#C2410C" }}>{cReddit} Reddit/Community</span>
+                        <span>·</span>
+                        <span style={{ color: "#6D28D9" }}>{cReview} Best-of/Review</span>
+                        <span>·</span>
+                        <span style={{ color: "#1D4ED8" }}>{cBrand} Competitor/Brand</span>
+                        <span>·</span>
+                        <span style={{ color: "#047857" }}>{cSelf} Your Store</span>
+                      </div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        {classified.map((c, idx) => {
+                          const st = badgeStyle(c.kind);
+                          return (
+                            <a
+                              key={idx}
+                              href={c.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`Action: ${st.tip}`}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: st.fg,
+                                background: st.bg,
+                                border: `1px solid ${st.border}`,
+                                borderRadius: 8,
+                                padding: "5px 10px",
+                                textDecoration: "none",
+                              }}
+                            >
+                              <span style={{ fontSize: 10, fontWeight: 800, opacity: 0.85 }}>[{st.tag}]</span>
+                              <span>{c.host} ↗</span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {lastChecked.report.rawAnswer && (
                   <details style={{ marginTop: 6 }}>
                     <summary style={{ fontSize: 12, color: "#475569", cursor: "pointer", fontWeight: 700 }}>
