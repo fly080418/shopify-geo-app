@@ -622,12 +622,30 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
   }
 
   const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{
+      message?: {
+        content?: string;
+        annotations?: Array<{ url_citation?: { url?: string }; url?: string }>;
+      };
+    }>;
     citations?: string[];
+    search_results?: Array<{ url?: string }>;
   };
-  const citations = Array.isArray(data.citations)
-    ? data.citations.filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u)).slice(0, 8)
-    : [];
+  const citationSet = new Set<string>();
+  const addCite = (u: unknown) => {
+    if (typeof u === "string" && /^https?:\/\//i.test(u.trim())) {
+      citationSet.add(u.trim());
+    }
+  };
+  if (Array.isArray(data.citations)) data.citations.forEach(addCite);
+  if (Array.isArray(data.search_results)) data.search_results.forEach((r) => addCite(r?.url));
+  const msgAnnotations = data.choices?.[0]?.message?.annotations;
+  if (Array.isArray(msgAnnotations)) {
+    msgAnnotations.forEach((a) => {
+      addCite(a?.url_citation?.url);
+      addCite(a?.url);
+    });
+  }
   const raw = (data.choices?.[0]?.message?.content || "{}")
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
@@ -650,6 +668,17 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
       domain: String(item.domain || ""),
       reason: String(item.reason || ""),
     }));
+
+  // 若上游未返回显式 citations/annotations，用 topResults 中出现的真实域名补全，避免空数组
+  if (citationSet.size === 0) {
+    for (const tr of topResults) {
+      const dom = tr.domain.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+      if (dom && dom.includes(".") && !/\s/.test(dom)) {
+        citationSet.add(`https://${dom}`);
+      }
+    }
+  }
+  const citations = Array.from(citationSet).slice(0, 8);
 
   // 自动匹配商家品牌名或域名，计算本次回答位置（按词边界或精确域名匹配，避免短词误命中）
   const target = params.brandOrDomain
