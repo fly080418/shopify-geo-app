@@ -251,10 +251,12 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   }
 
   const origin = `https://${cleanHost}`;
-  const [homeRes, robotsRes, llmsRes] = await Promise.all([
+  const [homeRes, robotsRes, llmsRes, refundRes, shippingRes] = await Promise.all([
     fetchTextLimited(origin, 4500, 350_000),
     fetchTextLimited(`${origin}/robots.txt`, 3500, 40_000),
     fetchTextLimited(`${origin}/llms.txt`, 3500, 20_000),
+    fetchTextLimited(`${origin}/policies/refund-policy`, 3000, 60_000),
+    fetchTextLimited(`${origin}/policies/shipping-policy`, 3000, 60_000),
   ]);
 
   if (!homeRes.ok && !robotsRes.ok) {
@@ -273,9 +275,10 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
     html.match(/<meta[^>]+content=["']([^"']{5,220})["'][^>]+name=["']description["']/i);
   const metaDesc = descMatch ? descMatch[1].trim() : "";
 
-  // 解析 JSON-LD 类型
+  // 解析 JSON-LD 类型与商品规格事实（size / color / material / sku / brand）
   const jsonLdBlocks = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   const jsonLdTypesSet = new Set<string>();
+  const allJsonLdText = jsonLdBlocks.slice(0, 10).map((m) => m[1] || "").join("\n");
   for (const m of jsonLdBlocks.slice(0, 10)) {
     const body = m[1] || "";
     const typeMatches = [...body.matchAll(/"@type"\s*:\s*"([A-Za-z0-9_]+)"/g)];
@@ -285,6 +288,18 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   }
   const jsonLdTypes = Array.from(jsonLdTypesSet).slice(0, 6);
   const hasJsonLd = jsonLdBlocks.length > 0;
+
+  // B. 商品规格事实完整性检测（防 AI 瞎编拉高退货率）
+  const specFields = ["material", "size", "color", "sku", "brand"] as const;
+  const presentSpecs = specFields.filter((f) => new RegExp(`"${f}"\\s*:`, "i").test(allJsonLdText));
+  const missingSpecs = specFields.filter((f) => !presentSpecs.includes(f));
+
+  // A. 政策事实核验（退货 / 发货政策 + 过期年份检测）
+  const hasRefundPolicy = refundRes.ok && refundRes.text.length > 300;
+  const hasShippingPolicy = shippingRes.ok && shippingRes.text.length > 300;
+  const policyText = `${refundRes.text || ""}\n${shippingRes.text || ""}`;
+  const staleYearMatch = policyText.match(/\b(202[0-5])\b/);
+  const returnDaysMatch = (refundRes.text || "").match(/\b(\d{1,3})\s*(?:-\s*day|days?)\b/i);
 
   // 无 JS Raw HTML 价格可读性检测
   const hasNoJsPriceSignal =
@@ -333,6 +348,26 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
       detail: hasNoJsPriceSignal
         ? "Price signals are visible in raw server-rendered HTML without running JavaScript."
         : "No clear price markup found in raw HTML. Most AI crawlers do not execute client-side JS.",
+    },
+    {
+      label: "Policy Facts (Return & Shipping)",
+      status: hasRefundPolicy && hasShippingPolicy && !staleYearMatch ? "pass" : hasRefundPolicy || hasShippingPolicy ? "warn" : "fail",
+      effort: hasRefundPolicy && hasShippingPolicy && !staleYearMatch ? "ok" : "low effort",
+      detail:
+        hasRefundPolicy && hasShippingPolicy
+          ? staleYearMatch
+            ? `Policies found (${returnDaysMatch ? `${returnDaysMatch[1]}-day return window detected` : "return & shipping active"}), but contains outdated year reference (${staleYearMatch[1]}) — risk of AI quoting expired holiday/return terms.`
+            : `Both /policies/refund-policy (${returnDaysMatch ? `${returnDaysMatch[1]}-day window` : "active"}) & /policies/shipping-policy are readable by AI.`
+          : `Missing standard Shopify policy endpoints (${[!hasRefundPolicy && "/policies/refund-policy", !hasShippingPolicy && "/policies/shipping-policy"].filter(Boolean).join(", ")}). AI may hallucinate your return/shipping rules.`,
+    },
+    {
+      label: "Product Spec Facts (Return-Risk Check)",
+      status: presentSpecs.length >= 3 ? "pass" : "warn",
+      effort: presentSpecs.length >= 3 ? "ok" : "medium effort",
+      detail:
+        presentSpecs.length >= 3
+          ? `Structured product attributes found (${presentSpecs.join(", ")}), lowering AI misdescription & return risk.`
+          : `Thin structured specs in JSON-LD (missing: ${missingSpecs.join(", ")}). Thin PDP facts increase AI misdescription & return rates.`,
     },
     {
       label: "Hosted /llms.txt Directory",
