@@ -493,6 +493,37 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
+  if (intent === "undo_fix") {
+    const productId = String(formData.get("productId") || "").trim();
+    const productTitle = String(formData.get("productTitle") || "").trim();
+    const prevSummary = String(formData.get("aiSummary") || "");
+    const prevFaqJson = String(formData.get("faqJson") || "[]");
+    const prevSchemaJsonLd = String(formData.get("schemaJsonLd") || "");
+    if (!productId || !prevSchemaJsonLd) {
+      return json({ error: "Missing undo snapshot data." }, { status: 400 });
+    }
+    try {
+      const parsedFaqs = JSON.parse(prevFaqJson || "[]") as Array<{ question: string; answer: string }>;
+      await saveGeoSchemaMetafield(admin, productId, prevSchemaJsonLd, Array.isArray(parsedFaqs) ? parsedFaqs : []);
+      await prisma.productGeoRecord.updateMany({
+        where: { shop, productId },
+        data: {
+          aiSummary: prevSummary,
+          faqJson: prevFaqJson,
+          schemaJsonLd: prevSchemaJsonLd,
+        },
+      });
+      return json({
+        fixMessage: `Reverted "${productTitle || productId}" back to its previous JSON-LD & FAQ snapshot.`,
+      });
+    } catch (err) {
+      return json(
+        { error: `Undo failed: ${err instanceof Error ? err.message : "Unknown error"}` },
+        { status: 500 }
+      );
+    }
+  }
+
   if (intent === "apply_fix") {
     const productId = String(formData.get("productId") || "").trim();
     const productTitle = String(formData.get("productTitle") || "").trim();
@@ -588,11 +619,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     });
 
+    const undoSnapshot = existingRec?.schemaJsonLd
+      ? {
+          productId: target.id,
+          productTitle: target.title,
+          aiSummary: existingRec.aiSummary || "",
+          faqJson: existingRec.faqJson || "[]",
+          schemaJsonLd: existingRec.schemaJsonLd,
+        }
+      : null;
+
     // 诚实状态：此处仅应用了 Shopify Metafield 修复，不提前标为 fixed=true；需等待真实联网复查 PASS 后才自动标记已验证解决
     const skipSim = formData.get("skipSim") === "true";
     if (skipSim) {
       return json({
         fixMessage: `Applied fix: synced verified price (${target.price} ${target.currencyCode}) & grounded JSON-LD/FAQs for "${target.title}". Run a live re-audit after search engines re-crawl to verify the external discrepancy is resolved.`,
+        undoSnapshot,
       });
     }
 
@@ -629,6 +671,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         query,
         result: updatedSim,
         fixMessage: `Applied targeted AI GEO fix to "${target.title}" and re-verified citation readiness!`,
+        undoSnapshot,
       });
     } catch (fixErr) {
       await prisma.shopSettings
@@ -791,6 +834,26 @@ export default function CitationLabPage() {
           typeof actionData.fixMessage === "string" && (
             <Banner tone="success" title={isZh ? "AI 自动修复已生效" : "AI Fix Applied"}>
               <p>{actionData.fixMessage}</p>
+              {"undoSnapshot" in actionData && Boolean(actionData.undoSnapshot) && (
+                <div style={{ marginTop: 8 }}>
+                  <Button
+                    size="slim"
+                    onClick={() => {
+                      const snap = (actionData as { undoSnapshot: { productId: string; productTitle: string; aiSummary: string; faqJson: string; schemaJsonLd: string } }).undoSnapshot;
+                      const fd = new FormData();
+                      fd.append("intent", "undo_fix");
+                      fd.append("productId", snap.productId);
+                      fd.append("productTitle", snap.productTitle);
+                      fd.append("aiSummary", snap.aiSummary);
+                      fd.append("faqJson", snap.faqJson);
+                      fd.append("schemaJsonLd", snap.schemaJsonLd);
+                      submit(fd, { method: "post" });
+                    }}
+                  >
+                    {isZh ? "↩ 一键撤销本次修改" : "↩ 1-Click Undo Last Fix"}
+                  </Button>
+                </div>
+              )}
             </Banner>
           )}
 
