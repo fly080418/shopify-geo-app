@@ -27,6 +27,7 @@ const shopify = shopifyApp({
     "read_products",
     "write_products",
     "write_app_proxy",
+    "read_metaobjects",
   ],
   appUrl:
     process.env.SHOPIFY_APP_URL ||

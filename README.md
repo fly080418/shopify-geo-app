@@ -83,7 +83,7 @@
 | Tier | Price | Monthly GEO Optimizations | Image Credits (1K=1 / 2K=2) | Live AI Queries | Rank History |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Free** | `$0/mo` | 5 | 4 | 5 | 3 |
-| **Starter** | `$19/mo` | 100 | 60 | 50 | 25 |
+| **Starter** | `$19/mo` | 200 | 60 | 50 | 25 |
 | **Pro** | `$49/mo` | Unlimited | 200 | 300 | 200 |
 | **Scale** | `$99/mo` | Unlimited | 500 | 1,000 | 500 |
 
