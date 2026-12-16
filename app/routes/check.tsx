@@ -359,6 +359,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           query: effectiveKeyword,
           brandOrDomain: storeDomain,
           engine: selectedEngine,
+        }).catch(async (primaryErr) => {
+          if (selectedEngine === "chatgpt") {
+            console.warn("[/check] chatgpt engine failed, falling back to perplexity:", primaryErr);
+            return checkLiveAiRank({
+              query: effectiveKeyword,
+              brandOrDomain: storeDomain,
+              engine: "perplexity",
+            });
+          }
+          throw primaryErr;
         }),
         parsedSampleTitle && parsedSamplePrice
           ? auditAiHallucination({
@@ -450,11 +460,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
       await Promise.all(refunds);
       console.error("[/check] live AI check failed:", err);
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      const codeHint = rawMsg.match(/HTTP \d{3}/i)?.[0] || (rawMsg.includes("Timeout") || rawMsg.includes("abort") ? "Upstream Timeout" : rawMsg.includes("JSON") ? "Parse Error" : "");
       return json(
         {
           ok: false,
           step: "error" as const,
-          error: "Live AI search is temporarily unavailable. Please try again in a few minutes.",
+          error: `Live AI search is temporarily unavailable${codeHint ? ` (${codeHint})` : ""}. Please try again in a few minutes.`,
         },
         { status: 503 }
       );
