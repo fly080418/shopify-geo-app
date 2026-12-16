@@ -10,7 +10,7 @@ import {
   hashIpForDay,
   type StoreCrawlReadiness,
 } from "../services/check.server";
-import { checkLiveAiRank } from "../services/llm-optimizer.server";
+import { auditAiHallucination, checkLiveAiRank, type CitationEngine } from "../services/llm-optimizer.server";
 import { sendCheckChecklistEmail } from "../services/mailer.server";
 
 export const meta: MetaFunction = () => [
@@ -335,15 +335,47 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     try {
+      const selectedEngineRaw = String(fd.get("engine") || "perplexity").toLowerCase();
+      const selectedEngine: CitationEngine = selectedEngineRaw === "chatgpt" ? "chatgpt" : "perplexity";
+      const sampleProductRaw = sanitizeInput(String(fd.get("sampleProduct") || ""), 100);
+
       const crawl = await crawlStoreAiReadiness(storeDomain);
       const effectiveKeyword = keyword || crawl.suggestedKeyword;
       const keywordAutoDetected = !keyword;
 
-      const result = await checkLiveAiRank({
-        query: effectiveKeyword,
-        brandOrDomain: storeDomain,
-        engine: "perplexity",
-      });
+      // 解析可选单品与价格（如 "Wool Runner $98"）做门外免费 Price Error Guard 盲测
+      let parsedSampleTitle = "";
+      let parsedSamplePrice = "";
+      if (sampleProductRaw) {
+        const pm = sampleProductRaw.match(/(?:\$|USD\s*)?(\d+(?:\.\d{1,2})?)/i);
+        if (pm) {
+          parsedSamplePrice = pm[1];
+          parsedSampleTitle = sampleProductRaw.replace(/(?:\$|USD\s*)?\d+(?:\.\d{1,2})?/i, "").trim() || sampleProductRaw;
+        }
+      }
+
+      const [result, priceAudit] = await Promise.all([
+        checkLiveAiRank({
+          query: effectiveKeyword,
+          brandOrDomain: storeDomain,
+          engine: selectedEngine,
+        }),
+        parsedSampleTitle && parsedSamplePrice
+          ? auditAiHallucination({
+              shopDomain: storeDomain,
+              engine: selectedEngine,
+              product: {
+                title: parsedSampleTitle,
+                price: parsedSamplePrice,
+                currencyCode: "USD",
+                vendor: storeDomain.replace(/^www\./i, "").split(".")[0] || storeDomain,
+                productType: "",
+                description: "",
+                hasGeoMetafield: crawl.hasJsonLd,
+              },
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
 
       const top3 = result.topResults.slice(0, 5).map((b) => ({
         rank: b.rank,
@@ -390,6 +422,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         checkedAt: new Date().toISOString(),
         reportId,
         crawl,
+        priceAudit,
         report: {
           rank: result.yourRank,
           totalListed: result.topResults.length,
@@ -445,6 +478,8 @@ export default function PublicAiVisibilityCheck() {
   const [scanElapsed, setScanElapsed] = useState(0);
   const [demoAfter, setDemoAfter] = useState(false);
   const [demoPaused, setDemoPaused] = useState(false);
+  const [engineInput, setEngineInput] = useState<"perplexity" | "chatgpt">("perplexity");
+  const [sampleProductInput, setSampleProductInput] = useState("");
 
   useEffect(() => {
     if (demoPaused) return;
@@ -473,6 +508,14 @@ export default function PublicAiVisibilityCheck() {
     checkedAt: string;
     reportId?: string;
     crawl?: StoreCrawlReadiness;
+    priceAudit?: {
+      productTitle: string;
+      actualPrice: string;
+      aiClaimedPrice: string;
+      status: string;
+      engineLabel: string;
+      discrepancies: string[];
+    } | null;
     report: {
       rank: number | null;
       totalListed: number;
@@ -498,6 +541,7 @@ export default function PublicAiVisibilityCheck() {
         checkedAt: actionData.checkedAt,
         reportId: actionData.reportId,
         crawl: actionData.crawl,
+        priceAudit: (actionData as { priceAudit?: typeof lastChecked extends null ? never : NonNullable<typeof lastChecked>["priceAudit"] }).priceAudit ?? null,
         report: actionData.report,
       });
       setDomainInput(actionData.storeDomain);
@@ -845,6 +889,32 @@ export default function PublicAiVisibilityCheck() {
         >
           <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
             <input type="hidden" name="intent" value="check_rank" />
+            <input type="hidden" name="engine" value={engineInput} />
+            <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "#334155" }}>AI Engine to Audit:</span>
+              <div style={{ display: "inline-flex", background: "#F1F5F9", padding: 3, borderRadius: 10, border: "1px solid #E2E8F0" }}>
+                {(["perplexity", "chatgpt"] as const).map((eng) => (
+                  <button
+                    key={eng}
+                    type="button"
+                    onClick={() => setEngineInput(eng)}
+                    style={{
+                      padding: "6px 14px",
+                      borderRadius: 8,
+                      border: "none",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      background: engineInput === eng ? "#0F172A" : "transparent",
+                      color: engineInput === eng ? "#FFFFFF" : "#475569",
+                      transition: "all 0.18s ease",
+                    }}
+                  >
+                    {eng === "perplexity" ? "Perplexity (Web Sonar)" : "ChatGPT (OpenAI Search)"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
               <label style={{ display: "block", fontSize: 12, lineHeight: "18px", minHeight: 18, color: "#334155", marginBottom: 6, fontWeight: 700, whiteSpace: "nowrap" }}>
                 Your Store Domain
@@ -882,6 +952,31 @@ export default function PublicAiVisibilityCheck() {
                 value={keywordInput}
                 onChange={(e) => setKeywordInput(e.target.value)}
                 placeholder="Leave blank to auto-detect, or type a buyer prompt"
+                style={{
+                  width: "100%",
+                  height: 44,
+                  lineHeight: "20px",
+                  boxSizing: "border-box",
+                  padding: "11px 14px",
+                  borderRadius: 10,
+                  border: "1px solid #CBD5E1",
+                  background: "#FFFFFF",
+                  color: "#0F172A",
+                  fontSize: 14,
+                }}
+              />
+            </div>
+            <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column" }}>
+              <label style={{ display: "block", fontSize: 12, lineHeight: "18px", color: "#334155", marginBottom: 6, fontWeight: 700 }}>
+                🛡️ Optional Price Error Guard Check <span style={{ color: "#64748B", fontWeight: 400 }}>(Flagship product name + live USD price, e.g. Wool Runner $98)</span>
+              </label>
+              <input
+                type="text"
+                name="sampleProduct"
+                maxLength={100}
+                value={sampleProductInput}
+                onChange={(e) => setSampleProductInput(e.target.value)}
+                placeholder="e.g. Wool Runner $98 — check if AI quotes the wrong price"
                 style={{
                   width: "100%",
                   height: 44,
@@ -1415,6 +1510,53 @@ export default function PublicAiVisibilityCheck() {
                 ))}
               </div>
             </div>
+
+            {/* Free Price Error Guard Result Banner (if user supplied a flagship SKU + price) */}
+            {lastChecked.priceAudit && (
+              <div
+                style={{
+                  marginBottom: 22,
+                  padding: "16px 18px",
+                  borderRadius: 12,
+                  background:
+                    lastChecked.priceAudit.status === "PASS"
+                      ? "#ECFDF5"
+                      : lastChecked.priceAudit.status === "PRICE_MISMATCH" || lastChecked.priceAudit.status === "CURRENCY_MISMATCH"
+                      ? "#FEF2F2"
+                      : "#FFFBEB",
+                  border:
+                    lastChecked.priceAudit.status === "PASS"
+                      ? "1px solid #A7F3D0"
+                      : lastChecked.priceAudit.status === "PRICE_MISMATCH" || lastChecked.priceAudit.status === "CURRENCY_MISMATCH"
+                      ? "1px solid #FECACA"
+                      : "1px solid #FDE68A",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: "#0F172A" }}>
+                    🛡️ Free AI Price Error Guard · {lastChecked.priceAudit.productTitle}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      padding: "3px 10px",
+                      borderRadius: 999,
+                      background: lastChecked.priceAudit.status === "PASS" ? "#10B981" : "#EF4444",
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    {lastChecked.priceAudit.status === "PASS" ? "✓ Price Verified" : `⚠ ${lastChecked.priceAudit.status}`}
+                  </span>
+                </div>
+                <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.6 }}>
+                  Your Live Price: <strong>{lastChecked.priceAudit.actualPrice}</strong> · AI ({lastChecked.priceAudit.engineLabel}) Quoted:{" "}
+                  <strong style={{ color: lastChecked.priceAudit.status === "PASS" ? "#047857" : "#DC2626" }}>
+                    {lastChecked.priceAudit.aiClaimedPrice || "Not quoted"}
+                  </strong>
+                </div>
+              </div>
+            )}
 
             {/* Live Answer Evidence & Citations */}
             {(lastChecked.report.summary || lastChecked.report.citations.length > 0) && (
