@@ -32,6 +32,10 @@ api_version = "2026-10"
   topics = [ "app_subscriptions/update" ]
 
   [[webhooks.subscriptions]]
+  uri = "/webhooks/app/purchases_one_time"
+  topics = [ "app_purchases_one_time/update" ]
+
+  [[webhooks.subscriptions]]
   uri = "/webhooks/products/update"
   topics = [ "products/update" ]
 

@@ -11,6 +11,7 @@ import {
   type StoreCrawlReadiness,
 } from "../services/check.server";
 import { checkLiveAiRank } from "../services/llm-optimizer.server";
+import { sendCheckChecklistEmail } from "../services/mailer.server";
 
 export const meta: MetaFunction = () => [
   { title: "Free AI Search Visibility Checker for Shopify Stores | RankPulse" },
@@ -192,6 +193,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         : `Ensure your canonical product URLs on ${storeDomain} are publicly crawlable with verified pricing and descriptive ImageObject alt-text.`,
       `After updating your Shopify storefront, run a live blind re-audit on "${keyword}" to verify whether external AI engines reflect your updated product facts.`,
     ];
+
+    // 异步发送真实修复清单邮件（需配置 RESEND_API_KEY；未配置时安全跳过）
+    sendCheckChecklistEmail({
+      to: email,
+      storeDomain,
+      keyword: keyword || storeDomain,
+      checklist: tailoredChecklist,
+    }).catch(() => {});
 
     return json({
       ok: true,
