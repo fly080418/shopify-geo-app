@@ -1,6 +1,6 @@
 # RankPulse: AI SEO & GEO (Price Error Guard)
 
-**RankPulse** is a Shopify Embedded App & Agency SaaS built to **detect, fix, and verify AI shopping hallucinations** (wrong prices, mismatched currencies, missing structured signals) across **Perplexity, ChatGPT Shopping, Claude, and Google AI Overviews**.
+**RankPulse** is a Shopify Embedded App & Agency SaaS built to **detect, fix, and verify AI shopping hallucinations** (wrong prices, mismatched currencies, missing structured signals) across live web-grounded AI engines: **Perplexity Sonar, ChatGPT Search (OpenAI Search Preview), and Gemini with Google Search grounding** (Gemini runs through OpenRouter's `:online` variant).
 
 ---
 
@@ -8,7 +8,7 @@
 
 ### 1. 🛡 Price Error Guard (Primary Entry)
 - **Blind Live Price & Currency Audits** (`app/routes/app.citation.tsx`, `app/services/llm-optimizer.server.ts`):
-  - Queries live web-connected AI search engines (**Perplexity Sonar** / **ChatGPT Search** via OpenRouter) **without leaking Shopify prices** in the prompt.
+  - Queries live web-connected AI search engines (**Perplexity Sonar** / **ChatGPT Search** / **Gemini + Google Search** via OpenRouter) **without leaking Shopify prices** in the prompt.
   - Runs deterministic backend comparison on both numeric price and ISO currency, accurately classifying results into:
     - `PASS` (verified price & currency match)
     - `PRICE_MISMATCH` (AI quotes wrong amount)
@@ -31,8 +31,7 @@
   - Safely serializes JSON metafields (`| json | replace: '</', '<\/'`) and escapes FAQ HTML (`| escape`) to prevent XSS.
   - Real-time `products/update` webhook rebuilds structured `Offer` / `AggregateOffer` (accurate `InStock`/`OutOfStock` & `minVariantPrice`/`maxVariantPrice`) and flags `priceStale` when prices change so merchants know to refresh AI summaries.
   - `products/create` webhook supports Auto-Pilot with idempotency protection.
-- **`llms.txt` & `llms-full.txt` App Proxy** (`app/routes/proxy.llms.tsx`):
-  - HMAC-verified Shopify App Proxy serving store knowledge bases with primary custom domain support and AI crawler analytics.
+- **Agent discovery file (`/agents.md`)**: Since May 2026 Shopify serves `/agents.md` natively on every store and `/llms.txt` / `/llms-full.txt` mirror it, so `/check` audits `/agents.md` instead of `/llms.txt`. Custom agent-facing content can still be hosted through the HMAC-verified App Proxy (`/apps/geo/...`, `app/routes/proxy.llms.tsx`), which also records AI crawler hits.
 
 ### 4. 🎨 AI Image Studio (Powered by Seedream 5.5)
 - **Shape-Locked 1K / 2K Product Visuals** (`app/routes/app.studio.tsx`, `app/services/image-studio.server.ts`):
@@ -56,7 +55,12 @@
   - **Commercial PDF Client Audit Reports**: Print-ready white-label reports featuring Executive Summary, 4 KPIs, verifiable Raw AI Answer evidence cards, citation links, live visibility observations, and next-step action plans.
   - **Prospect Audit Generator**: Run live Perplexity pitch audits for prospective clients without installing the app, printable as white-label PDFs.
 
-### 7. 🛡 Admin Risk & Usage Console (`/admin`)
+### 7. Scheduled AI Rank Monitor (`/cron/monitor`)
+- Stateless endpoint for Cloud Scheduler / external cron: re-runs `checkLiveAiRank` for every `(shop, keyword, engine)` pair seen in recent history that is older than `CRON_MIN_INTERVAL_HOURS` (default 24h), appends `RankHistory`, and returns a compact JSON summary.
+- Auth via `x-cron-secret` header (or `?secret=`) matched against `CRON_SECRET`; capped at `CRON_MAX_CHECKS` (default 10, max 50) checks per invocation.
+- Example Cloud Scheduler job: `gcloud scheduler jobs create http rankpulse-monitor --schedule="0 6 * * *" --uri="https://<app-url>/cron/monitor" --headers="x-cron-secret=..." --http-method=POST`.
+
+### 8. 🛡 Admin Risk & Usage Console (`/admin`)
 - Cookie-authenticated owner dashboard (`HttpOnly; SameSite=Lax; Secure`, SHA-256 + `timingSafeEqual`) to monitor cross-store API usage, estimated costs, Waitlist leads, and provision/revoke SHA-256 hashed Agency Keys.
 
 ---

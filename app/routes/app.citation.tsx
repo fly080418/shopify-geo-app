@@ -163,6 +163,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     })),
     hasOpenAi: Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
     hasPerplexity: Boolean(process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY),
+    hasGemini: Boolean(process.env.OPENROUTER_API_KEY),
     rankHistory: rankHistory.map((h) => ({
       id: h.id,
       keyword: h.keyword,
@@ -183,9 +184,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const query = String(formData.get("query") || "").trim();
   const actionSettings = await getMonthlyShopSettings(shop);
   const primaryDomain = actionSettings.primaryDomain || shop;
-  const engine = (String(formData.get("engine") || "chatgpt") === "perplexity"
-    ? "perplexity"
-    : "chatgpt") as CitationEngine;
+  const engineRaw = String(formData.get("engine") || "chatgpt");
+  const engine = (engineRaw === "perplexity" || engineRaw === "gemini" ? engineRaw : "chatgpt") as CitationEngine;
 
   // 原子条件扣减 AI 联网查询额度（防止并发连点绕过限流）
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
@@ -834,6 +834,14 @@ export default function CitationLabPage() {
               >
                 {isZh ? "ChatGPT 联网搜索" : "ChatGPT (OpenAI Search)"}
                 {data.hasOpenAi ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 模拟兜底" : " · Fallback")}
+              </button>
+              <button
+                type="button"
+                className={engine === "gemini" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
+                onClick={() => setEngine("gemini")}
+              >
+                {isZh ? "Gemini 联网搜索" : "Gemini (Google Search)"}
+                {data.hasGemini ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 需配置 OpenRouter" : " · Needs OpenRouter")}
               </button>
             </InlineStack>
             <InlineStack gap="300" blockAlign="end" wrap={false}>

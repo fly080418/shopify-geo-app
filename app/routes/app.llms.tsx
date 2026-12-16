@@ -166,6 +166,13 @@ export default function LlmsTxtPage() {
       backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
+        <Banner tone="info">
+          <p>
+            {isZh
+              ? "注意：自 2026 年 5 月起，Shopify 已为每个店铺原生提供 /agents.md，/llms.txt 默认镜像它。本页发布的是自定义端点（/apps/geo），用于补充品牌与政策信息；主发现文件请以 Shopify 原生的 /agents.md 为准。"
+              : "Note: since May 2026 Shopify serves /agents.md natively on every store and /llms.txt mirrors it. This page publishes a custom endpoint (/apps/geo) that supplements extra brand & policy content; the canonical discovery file remains Shopify's /agents.md."}
+          </p>
+        </Banner>
         {actionData?.saved && (
           <Banner tone="success" title={isZh ? "llms.txt 已发布更新" : "llms.txt published"}>
             <p>

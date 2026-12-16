@@ -11,7 +11,7 @@ export interface StoreCrawlReadiness {
   hasJsonLd: boolean;
   jsonLdTypes: string[];
   hasNoJsPriceSignal: boolean;
-  hasLlmsTxt: boolean;
+  hasAgentDiscovery: boolean;
   robotsChecked: boolean;
   blockedBots: string[];
   allowedBots: string[];
@@ -190,8 +190,68 @@ function resolveFirstProductUrl(html: string, origin: string, cleanHost: string)
   return null;
 }
 
-function deriveKeywordFromHtml(domain: string, title: string, metaDesc: string): string {
-  const brandRoot = domain.replace(/^www\./, "").split(".")[0].toLowerCase();
+const SPEC_KEYS = ["material", "size", "color", "sku", "brand"] as const;
+
+/**
+ * Walk parsed JSON-LD blocks and collect spec keys that exist on real Product nodes.
+ * Returns productNodes so callers can tell "no Product schema at all" (fall back to regex)
+ * apart from "Product schema present but thin" (accurate warn).
+ */
+export function collectProductSpecKeys(blocks: string[]): { keys: Set<string>; productNodes: number } {
+  const keys = new Set<string>();
+  let productNodes = 0;
+  const visit = (node: unknown, depth: number) => {
+    if (depth > 8 || node == null) return;
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child, depth + 1);
+      return;
+    }
+    if (typeof node !== "object") return;
+    const obj = node as Record<string, unknown>;
+    const type = obj["@type"];
+    const types = Array.isArray(type) ? type : [type];
+    if (types.some((t) => typeof t === "string" && /^product$/i.test(t))) {
+      productNodes++;
+      for (const key of SPEC_KEYS) {
+        const value = obj[key];
+        const present =
+          typeof value === "string"
+            ? value.trim().length > 0
+            : value != null && typeof value !== "boolean";
+        if (present) keys.add(key);
+      }
+    }
+    for (const value of Object.values(obj)) visit(value, depth + 1);
+  };
+  for (const raw of blocks) {
+    try {
+      visit(JSON.parse(raw.trim()), 0);
+    } catch {
+      // Ignore malformed JSON-LD blocks; raw text fallback still covers them.
+    }
+  }
+  return { keys, productNodes };
+}
+
+/**
+ * A stale policy year only matters when it is close to policy/offer wording.
+ * Avoids false positives such as "family-owned since 2023" on a policy page.
+ */
+export function findStalePolicyYear(text: string): string | null {
+  const re = /\b(202[0-5])\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const year = m[1];
+    const before = text.slice(Math.max(0, m.index - 45), m.index).toLowerCase();
+    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 28).toLowerCase();
+    const deadlineBefore = /(until|till|through|thru|before|by|expires?|expiring|valid|extended?|holiday|effective|deadline|ends?)\b/.test(before);
+    const policyHeadingAfter = /^\s*(return|refund|shipping|holiday|policy|window)/.test(after);
+    if (deadlineBefore || policyHeadingAfter) return year;
+  }
+  return null;
+}
+
+function deriveKeywordFromHtml(domain: string, title: string, metaDesc: string): string {  const brandRoot = domain.replace(/^www\./, "").split(".")[0].toLowerCase();
   const raw = `${title} ${metaDesc}`
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, "")
@@ -248,7 +308,7 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
     hasJsonLd: false,
     jsonLdTypes: [],
     hasNoJsPriceSignal: false,
-    hasLlmsTxt: false,
+    hasAgentDiscovery: false,
     robotsChecked: false,
     blockedBots: [],
     allowedBots: ["GPTBot", "PerplexityBot", "ClaudeBot", "CCBot"],
@@ -269,10 +329,11 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   }
 
   const origin = `https://${cleanHost}`;
-  const [homeRes, robotsRes, llmsRes, refundRes, shippingRes] = await Promise.all([
+  const [homeRes, robotsRes, agentRes, refundRes, shippingRes] = await Promise.all([
     fetchTextLimited(origin, 4500, 350_000),
     fetchTextLimited(`${origin}/robots.txt`, 3500, 40_000),
-    fetchTextLimited(`${origin}/llms.txt`, 3500, 20_000),
+    // Shopify serves /agents.md natively on every store (and /llms.txt mirrors it since May 2026).
+    fetchTextLimited(`${origin}/agents.md`, 3500, 40_000),
     fetchTextLimited(`${origin}/policies/refund-policy`, 3000, 60_000),
     fetchTextLimited(`${origin}/policies/shipping-policy`, 3000, 60_000),
   ]);
@@ -310,31 +371,35 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   // Product JSON-LD only lives on product pages; crawl the first one found on the homepage so
   // Product Spec Facts doesn't falsely warn just because the homepage has no Product schema.
   const productUrl = resolveFirstProductUrl(html, origin, cleanHost);
-  let productPageJsonLdText = "";
+  const productPageBlocks: string[] = [];
   if (productUrl) {
     const productRes = await fetchTextLimited(productUrl, 4500, 250_000, 1);
     if (productRes.ok) {
       const productBlocks = [
         ...productRes.text.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi),
       ];
-      productPageJsonLdText = productBlocks
-        .slice(0, 10)
-        .map((m) => m[1] || "")
-        .join("\n");
+      for (const m of productBlocks.slice(0, 10)) productPageBlocks.push(m[1] || "");
     }
   }
-  const specSourceText = `${allJsonLdText}\n${productPageJsonLdText}`;
+  const homepageBlocks = jsonLdBlocks.slice(0, 10).map((m) => m[1] || "");
+  const specSourceText = `${allJsonLdText}\n${productPageBlocks.join("\n")}`;
 
   // B. 商品规格事实完整性检测（防 AI 瞎编拉高退货率）
+  // 先按真正的 Product JSON-LD 节点取字段；只有完全解析不到 Product 节点时才退回正则兜底。
   const specFields = ["material", "size", "color", "sku", "brand"] as const;
-  const presentSpecs = specFields.filter((f) => new RegExp(`"${f}"\\s*:`, "i").test(specSourceText));
+  const parsedSpecNodes = collectProductSpecKeys([...homepageBlocks, ...productPageBlocks]);
+  const presentSpecs = specFields.filter((f) =>
+    parsedSpecNodes.productNodes > 0
+      ? parsedSpecNodes.keys.has(f)
+      : new RegExp(`"${f}"\\s*:`, "i").test(specSourceText)
+  );
   const missingSpecs = specFields.filter((f) => !presentSpecs.includes(f));
 
   // A. 政策事实核验（退货 / 发货政策 + 过期年份检测）
   const hasRefundPolicy = refundRes.ok && refundRes.text.length > 300;
   const hasShippingPolicy = shippingRes.ok && shippingRes.text.length > 300;
   const policyText = `${refundRes.text || ""}\n${shippingRes.text || ""}`;
-  const staleYearMatch = policyText.match(/\b(202[0-5])\b/);
+  const staleYearMatch = findStalePolicyYear(policyText);
   const returnDaysMatch = (refundRes.text || "").match(/\b(\d{1,3})\s*(?:-\s*day|days?)\b/i);
 
   // 无 JS Raw HTML 价格可读性检测
@@ -342,7 +407,8 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
     /"price"\s*:\s*["']?\d+(?:\.\d{1,2})?["']?/i.test(html) ||
     /(?:\$|£|€|USD|EUR|GBP)\s?\d{1,4}(?:[.,]\d{2})/.test(html);
 
-  const hasLlmsTxt = llmsRes.ok && llmsRes.text.trim().length > 30 && !/<html/i.test(llmsRes.text.slice(0, 200));
+  const hasAgentDiscovery =
+    agentRes.ok && agentRes.text.trim().length > 30 && !/<html/i.test(agentRes.text.slice(0, 200));
 
   const robotsChecked = robotsRes.ok;
   const botStatus = robotsChecked
@@ -356,7 +422,7 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   else if (botStatus.blocked.length <= 1) score += 10;
   if (hasJsonLd) score += 20;
   if (hasNoJsPriceSignal) score += 15;
-  if (hasLlmsTxt) score += 10;
+  if (hasAgentDiscovery) score += 10;
   score = Math.max(15, Math.min(100, score));
 
   const findings: StoreCrawlReadiness["findings"] = [
@@ -392,7 +458,7 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
       detail:
         hasRefundPolicy && hasShippingPolicy
           ? staleYearMatch
-            ? `Policies found (${returnDaysMatch ? `${returnDaysMatch[1]}-day return window detected` : "return & shipping active"}), but contains outdated year reference (${staleYearMatch[1]}) — risk of AI quoting expired holiday/return terms.`
+            ? `Policies found (${returnDaysMatch ? `${returnDaysMatch[1]}-day return window detected` : "return & shipping active"}), but contains outdated year reference (${staleYearMatch}) — risk of AI quoting expired holiday/return terms.`
             : `Both /policies/refund-policy (${returnDaysMatch ? `${returnDaysMatch[1]}-day window` : "active"}) & /policies/shipping-policy are readable by AI.`
           : `Missing standard Shopify policy endpoints (${[!hasRefundPolicy && "/policies/refund-policy", !hasShippingPolicy && "/policies/shipping-policy"].filter(Boolean).join(", ")}). AI may hallucinate your return/shipping rules.`,
     },
@@ -406,12 +472,12 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
           : `Thin structured specs in JSON-LD (missing: ${missingSpecs.join(", ")}). Thin PDP facts increase AI misdescription & return rates.`,
     },
     {
-      label: "Hosted /llms.txt Directory",
-      status: hasLlmsTxt ? "pass" : "warn",
-      effort: hasLlmsTxt ? "ok" : "low effort",
-      detail: hasLlmsTxt
-        ? "Active /llms.txt detected for AI catalog discovery."
-        : "Missing /llms.txt. Adding a structured catalog index helps AI agents discover top SKUs.",
+      label: "Agent Discovery File (/agents.md)",
+      status: hasAgentDiscovery ? "pass" : "warn",
+      effort: hasAgentDiscovery ? "ok" : "low effort",
+      detail: hasAgentDiscovery
+        ? "Active /agents.md detected. Shopify serves this agent-facing store description natively (and /llms.txt mirrors it)."
+        : "No readable /agents.md found. Shopify stores serve one automatically; custom storefronts should publish an agent-facing store description.",
     },
   ];
 
@@ -424,7 +490,7 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
     hasJsonLd,
     jsonLdTypes,
     hasNoJsPriceSignal,
-    hasLlmsTxt,
+    hasAgentDiscovery,
     robotsChecked,
     blockedBots: botStatus.blocked,
     allowedBots: botStatus.allowed,

@@ -806,7 +806,7 @@ export default function PublicAiVisibilityCheck() {
               "🛡️ Price Error Guard",
               "🤖 GPTBot & ClaudeBot",
               "🧩 Product JSON-LD",
-              "📄 /llms.txt Endpoint",
+              "📄 /agents.md Discovery",
               "✨ Google AI Overview",
               "🖼️ 2K AI Image Studio",
               "⚡ ChatGPT Shopping",
@@ -814,7 +814,7 @@ export default function PublicAiVisibilityCheck() {
               "🛡️ Price Error Guard",
               "🤖 GPTBot & ClaudeBot",
               "🧩 Product JSON-LD",
-              "📄 /llms.txt Endpoint",
+              "📄 /agents.md Discovery",
               "✨ Google AI Overview",
               "🖼️ 2K AI Image Studio",
             ].map((item, idx) => (
@@ -989,7 +989,7 @@ export default function PublicAiVisibilityCheck() {
                   {scanElapsed >= 2.2 ? "✓" : "●"} Reading robots.txt &amp; raw no-JS storefront HTML…
                 </div>
                 <div style={{ color: scanElapsed >= 4.5 ? "#047857" : scanElapsed >= 2.2 ? "#0F172A" : "#94A3B8", fontWeight: scanElapsed >= 4.5 ? 700 : 500 }}>
-                  {scanElapsed >= 4.5 ? "✓" : scanElapsed >= 2.2 ? "●" : "○"} Inspecting JSON-LD price signals &amp; /llms.txt…
+                  {scanElapsed >= 4.5 ? "✓" : scanElapsed >= 2.2 ? "●" : "○"} Inspecting JSON-LD price signals &amp; /agents.md…
                 </div>
                 <div style={{ color: scanElapsed >= 4.5 ? "#0F172A" : "#94A3B8", fontWeight: scanElapsed >= 4.5 ? 600 : 400 }}>
                   {scanElapsed >= 4.5 ? "●" : "○"} Querying live Perplexity web search &amp; extracting Top 5 competitors…
@@ -1147,7 +1147,7 @@ export default function PublicAiVisibilityCheck() {
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#CBD5E1" }}>
                   <span>{demoAfter ? "✓ JSON-LD 100%" : "✕ Missing JSON-LD"}</span>
-                  <span>{demoAfter ? "✓ /llms.txt Active" : "✕ No /llms.txt"}</span>
+                  <span>{demoAfter ? "✓ /agents.md Active" : "✕ No /agents.md"}</span>
                   <span>{demoAfter ? "✓ 2K Studio Images" : "✕ Raw Photos"}</span>
                 </div>
               </div>
@@ -1238,7 +1238,7 @@ export default function PublicAiVisibilityCheck() {
                       )}
                     </div>
                     <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
-                      Real HTTP check of robots.txt, raw no-JS HTML, JSON-LD &amp; /llms.txt
+                      Real HTTP check of robots.txt, raw no-JS HTML, JSON-LD &amp; /agents.md
                       {lastChecked.keywordAutoDetected ? ` · Auto-detected buyer query: "${lastChecked.keyword}"` : ""}
                     </div>
                   </div>

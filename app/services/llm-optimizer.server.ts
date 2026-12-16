@@ -110,7 +110,7 @@ Product:
   }
 }
 
-export type CitationEngine = "chatgpt" | "perplexity";
+export type CitationEngine = "chatgpt" | "perplexity" | "gemini";
 
 export interface CitationSimulationResult {
   matchScore: number;
@@ -188,6 +188,16 @@ export async function simulateAiCitation(params: {
       model = process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar";
       isLiveEngine = true;
       engineLabel = `Live Perplexity Web Search (${model})`;
+      useJsonMode = false;
+    }
+  } else if (requestedEngine === "gemini") {
+    // Gemini + Google Search grounding runs through OpenRouter's ":online" variant.
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_GEMINI_MODEL || "google/gemini-2.5-flash:online";
+      isLiveEngine = true;
+      engineLabel = `Live Gemini Web Search (${model})`;
       useJsonMode = false;
     }
   }
@@ -381,17 +391,25 @@ export async function checkLiveAiRank(params: {
       engineLabel = `Live Perplexity Web Search (${model})`;
       isLiveWebSearch = true;
     }
+  } else if (engine === "gemini") {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_GEMINI_MODEL || "google/gemini-2.5-flash:online";
+      engineLabel = `Live Gemini Web Search (${model})`;
+      isLiveWebSearch = true;
+    }
   } else {
     if (openrouterKey) {
       apiKey = openrouterKey;
       baseUrl = "https://openrouter.ai/api/v1";
-      model = "openai/gpt-4o-mini-search-preview";
+      model = process.env.OPENROUTER_CHATGPT_SEARCH_MODEL || "openai/gpt-4o-mini-search-preview";
       engineLabel = `Live ChatGPT Web Search (${model})`;
       isLiveWebSearch = true;
     } else if (openaiKey) {
       apiKey = openaiKey;
       baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-      model = "gpt-4o-mini-search-preview";
+      model = process.env.OPENAI_SEARCH_MODEL || "gpt-4o-mini-search-preview";
       engineLabel = `Live ChatGPT Web Search (${model})`;
       isLiveWebSearch = true;
     }
@@ -587,16 +605,23 @@ export async function auditAiHallucination(params: {
       model = process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar";
       engineLabel = `Live Perplexity Web Search (${model})`;
     }
+  } else if (engine === "gemini") {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_GEMINI_MODEL || "google/gemini-2.5-flash:online";
+      engineLabel = `Live Gemini Web Search (${model})`;
+    }
   } else {
     if (openrouterKey) {
       apiKey = openrouterKey;
       baseUrl = "https://openrouter.ai/api/v1";
-      model = "openai/gpt-4o-mini-search-preview";
+      model = process.env.OPENROUTER_CHATGPT_SEARCH_MODEL || "openai/gpt-4o-mini-search-preview";
       engineLabel = `Live ChatGPT Web Search (${model})`;
     } else if (openaiKey) {
       apiKey = openaiKey;
       baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-      model = "gpt-4o-mini-search-preview";
+      model = process.env.OPENAI_SEARCH_MODEL || "gpt-4o-mini-search-preview";
       engineLabel = `Live ChatGPT Web Search (${model})`;
     }
   }
