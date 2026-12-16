@@ -646,11 +646,17 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
       addCite(a?.url);
     });
   }
-  const raw = (data.choices?.[0]?.message?.content || "{}")
+  const rawContent = (data.choices?.[0]?.message?.content || "{}")
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
     .replace(/\s*```$/, "")
     .trim();
+  const firstBrace = rawContent.indexOf("{");
+  const lastBrace = rawContent.lastIndexOf("}");
+  const raw =
+    firstBrace !== -1 && lastBrace > firstBrace
+      ? rawContent.slice(firstBrace, lastBrace + 1)
+      : rawContent;
 
   const parsed = JSON.parse(raw) as {
     summary?: string;
