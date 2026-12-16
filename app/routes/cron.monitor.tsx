@@ -11,7 +11,7 @@ import { checkLiveAiRank, type CitationEngine } from "../services/llm-optimizer.
  * web rank check, appends a RankHistory row and returns a compact summary.
  */
 
-const ALLOWED_ENGINES: CitationEngine[] = ["perplexity", "chatgpt", "gemini"];
+const ALLOWED_ENGINES: CitationEngine[] = ["perplexity", "chatgpt", "gemini", "claude", "google_aio"];
 
 function safeEqual(a: string, b: string): boolean {
   const ha = createHash("sha256").update(a).digest();

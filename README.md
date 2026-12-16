@@ -1,6 +1,6 @@
 # RankPulse: AI SEO & GEO (Price Error Guard)
 
-**RankPulse** is a Shopify Embedded App & Agency SaaS built to **detect, fix, and verify AI shopping hallucinations** (wrong prices, mismatched currencies, missing structured signals) across live web-grounded AI engines: **Perplexity Sonar, ChatGPT Search (OpenAI Search Preview), and Gemini with Google Search grounding** (Gemini runs through OpenRouter's `:online` variant).
+**RankPulse** is a Shopify Embedded App & Agency SaaS built to **detect, fix, and verify AI shopping hallucinations** (wrong prices, mismatched currencies, missing structured signals) across live web-grounded AI engines: **Perplexity Sonar, ChatGPT Search (OpenAI Search Preview), Gemini with Google Search grounding, Claude with web search** (the latter two via OpenRouter's `:online` variant), and **Google AI Overview** (real AI Overview block via SerpApi). Microsoft Copilot and the ChatGPT shopping carousel have no public query API and are intentionally not claimed as covered.
 
 ---
 
@@ -8,7 +8,7 @@
 
 ### 1. 🛡 Price Error Guard (Primary Entry)
 - **Blind Live Price & Currency Audits** (`app/routes/app.citation.tsx`, `app/services/llm-optimizer.server.ts`):
-  - Queries live web-connected AI search engines (**Perplexity Sonar** / **ChatGPT Search** / **Gemini + Google Search** via OpenRouter) **without leaking Shopify prices** in the prompt.
+  - Queries live web-connected AI search engines (**Perplexity Sonar** / **ChatGPT Search** / **Gemini + Google Search** / **Claude + web search** via OpenRouter, or **Google AI Overview** via SerpApi) **without leaking Shopify prices** in the prompt.
   - Runs deterministic backend comparison on both numeric price and ISO currency, accurately classifying results into:
     - `PASS` (verified price & currency match)
     - `PRICE_MISMATCH` (AI quotes wrong amount)
@@ -60,7 +60,11 @@
 - Auth via `x-cron-secret` header (or `?secret=`) matched against `CRON_SECRET`; capped at `CRON_MAX_CHECKS` (default 10, max 50) checks per invocation.
 - Example Cloud Scheduler job: `gcloud scheduler jobs create http rankpulse-monitor --schedule="0 6 * * *" --uri="https://<app-url>/cron/monitor" --headers="x-cron-secret=..." --http-method=POST`.
 
-### 8. 🛡 Admin Risk & Usage Console (`/admin`)
+### 8. Knowledge Base Facts Audit (`/app/knowledge`)
+- Reads the store's real Knowledge Base facts (`metaobjects(type: "shopify--knowledge-base-fact")`, requires `read_metaobjects`) and compares them with the live `/policies/refund-policy` and `/policies/shipping-policy` pages.
+- Flags: unpublished Shopify-drafted facts, unaccepted Shopify suggestions (`suggested_*` fields), published facts referencing an expired year, return-window mismatches between a published fact and the policy page, missing coverage of returns / shipping / contact topics, and leftover legacy `shopify--qa-pair` entries before the Jan 15, 2027 standalone-app sunset.
+
+### 9. 🛡 Admin Risk & Usage Console (`/admin`)
 - Cookie-authenticated owner dashboard (`HttpOnly; SameSite=Lax; Secure`, SHA-256 + `timingSafeEqual`) to monitor cross-store API usage, estimated costs, Waitlist leads, and provision/revoke SHA-256 hashed Agency Keys.
 
 ---

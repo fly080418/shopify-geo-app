@@ -1,4 +1,5 @@
 import type { ShopifyProductInput } from "./geo-analyzer.server";
+import { queryGoogleAiOverview } from "./serp-aio.server";
 
 export interface LlmGeoOutput {
   aiSummary: string;
@@ -110,7 +111,7 @@ Product:
   }
 }
 
-export type CitationEngine = "chatgpt" | "perplexity" | "gemini";
+export type CitationEngine = "chatgpt" | "perplexity" | "gemini" | "claude" | "google_aio";
 
 export interface CitationSimulationResult {
   matchScore: number;
@@ -200,6 +201,67 @@ export async function simulateAiCitation(params: {
       engineLabel = `Live Gemini Web Search (${model})`;
       useJsonMode = false;
     }
+  } else if (requestedEngine === "claude") {
+    // Claude with web search runs through OpenRouter's ":online" variant.
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_CLAUDE_MODEL || "anthropic/claude-sonnet-4.5:online";
+      isLiveEngine = true;
+      engineLabel = `Live Claude Web Search (${model})`;
+      useJsonMode = false;
+    }
+  }
+
+  if (requestedEngine === "google_aio") {
+    // Real Google AI Overview (SerpApi). The overview text is the answer, so no LLM JSON step here.
+    const aio = await queryGoogleAiOverview(params.query);
+    const target = params.shopDomain
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .replace(/\/.*$/, "");
+    const haystack = `${aio.text} ${aio.references.map((r) => r.link).join(" ")}`.toLowerCase();
+    const cited = Boolean(target) && haystack.includes(target);
+    const firstProduct = params.products[0];
+    let structuralScore = 0;
+    if (firstProduct) {
+      structuralScore += 20;
+      if (firstProduct.isOptimized) structuralScore += 20;
+      if (firstProduct.aiSummary && firstProduct.aiSummary.length >= 40) structuralScore += 15;
+      if (firstProduct.faqs && firstProduct.faqs.length >= 3) structuralScore += 15;
+    }
+    const finalScore = Math.min(100, structuralScore + (cited ? 30 : aio.hasOverview ? 5 : 0));
+    return {
+      matchScore: finalScore,
+      wouldRecommend: finalScore >= 70,
+      recommendedProduct: cited && firstProduct ? firstProduct.title : "None",
+      aiAnswerPreview: aio.hasOverview
+        ? aio.text.slice(0, 500)
+        : "Google returned no AI Overview for this query.",
+      engineLabel: aio.engineLabel,
+      isLiveEngine: true,
+      missingSignals: cited
+        ? []
+        : [
+            aio.hasOverview
+              ? "Your store is not cited in Google AI Overview for this query."
+              : "Google shows no AI Overview for this query, so this surface currently sends no traffic.",
+          ],
+      actionTips: [
+        "Ensure the page you want cited is indexed, snippet-eligible, and ranks in Google top results for this query.",
+        "Answer the query directly near the top of the page and mirror it in FAQPage structured data.",
+      ],
+      categoryBenchmark: {
+        benchmarkTitle: `Top-Performing Example for "${params.query}"`,
+        benchmarkSummary:
+          "Top sellers state exact specs, price, and use cases in the first paragraph so Google can lift a snippet-ready answer.",
+        jsonLdHighlights: [
+          "Include material, size, and use-case specs in Product.description",
+          "Add 4 buyer-intent Q&As in FAQPage schema",
+        ],
+      },
+    };
   }
 
   const catalogText = params.products
@@ -356,6 +418,82 @@ export interface LiveAiRankResult {
 }
 
 /**
+ * Google AI Overview ranking from the real SerpApi AI Overview block.
+ * AI Overviews cite sources instead of listing ranked brands, so each cited reference is
+ * mapped to a ranked source; yourRank is set when your domain is cited or mentioned.
+ */
+async function checkGoogleAiOverviewRank(params: {
+  query: string;
+  brandOrDomain: string;
+}): Promise<LiveAiRankResult> {
+  const aio = await queryGoogleAiOverview(params.query);
+  const target = params.brandOrDomain
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\.myshopify\.com$/, "")
+    .replace(/\/.*$/, "")
+    .trim();
+  const refs = aio.references.filter((r) => /^https?:\/\//i.test(r.link));
+  const topResults: LiveRankItem[] = refs.slice(0, 10).map((ref, idx) => {
+    let domain = "";
+    try {
+      domain = new URL(ref.link).hostname.replace(/^www\./, "");
+    } catch {
+      domain = "";
+    }
+    return {
+      rank: idx + 1,
+      brand: ref.title || domain || "Source",
+      product: ref.title || "",
+      domain,
+      reason: "Cited as a source in Google AI Overview",
+    };
+  });
+  const escTarget = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const targetWordRe = target
+    ? new RegExp(`(?:^|[^a-z0-9])${escTarget}(?:$|[^a-z0-9])`, "i")
+    : null;
+  const hit = target
+    ? topResults.find((item) => {
+        const dom = item.domain.toLowerCase();
+        if (dom && (dom === target || dom.endsWith(`.${target}`))) return true;
+        return Boolean(targetWordRe && (targetWordRe.test(item.brand) || targetWordRe.test(item.product)));
+      })
+    : undefined;
+  const mentionedInText = Boolean(targetWordRe && targetWordRe.test(aio.text));
+  const yourRank = hit ? hit.rank : mentionedInText ? 1 : null;
+  const citations = refs.map((r) => r.link).slice(0, 8);
+
+  return {
+    query: params.query,
+    brandOrDomain: params.brandOrDomain,
+    yourRank,
+    engineLabel: aio.engineLabel,
+    isLiveWebSearch: true,
+    summary: aio.hasOverview ? aio.text.slice(0, 300) : "Google returned no AI Overview for this query.",
+    rawAnswer: aio.text.slice(0, 1500),
+    citations,
+    topResults,
+    competitorGaps: !aio.hasOverview
+      ? [
+          "Google returned no AI Overview for this query, so this surface currently sends no traffic.",
+          "AI Overviews only appear for queries where Google can compose a source-backed answer.",
+        ]
+      : yourRank === null
+        ? [
+            `Google AI Overview cited ${refs.length} source(s) for this query without your domain.`,
+            "AI Overviews favour pages that already rank in Google top results and are snippet-eligible.",
+          ]
+        : [],
+    optimizationSteps: [
+      "Make sure the page you want cited is indexed, snippet-eligible, and ranks in Google top results for this query.",
+      "Answer the query directly near the top of the page and mirror it in FAQPage / Product structured data.",
+    ],
+  };
+}
+
+/**
  * 真实全网 AI 排名盲测（Live AI Rank Tracker）
  * 不传入任何店铺内部数据，直接调用联网版 Perplexity Sonar 或 ChatGPT Search 查询真实 Top 5 推荐榜单，
  * 并结合商家当前店铺目录拆解与 Top 3 竞品的差距及可执行优化方案
@@ -367,6 +505,9 @@ export async function checkLiveAiRank(params: {
   storeCatalogSnippet?: string;
 }): Promise<LiveAiRankResult> {
   const engine: CitationEngine = params.engine || "perplexity";
+  if (engine === "google_aio") {
+    return checkGoogleAiOverviewRank({ query: params.query, brandOrDomain: params.brandOrDomain });
+  }
   const openrouterKey = process.env.OPENROUTER_API_KEY;
   const perplexityKey = process.env.PERPLEXITY_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
@@ -389,6 +530,14 @@ export async function checkLiveAiRank(params: {
       baseUrl = "https://openrouter.ai/api/v1";
       model = process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar";
       engineLabel = `Live Perplexity Web Search (${model})`;
+      isLiveWebSearch = true;
+    }
+  } else if (engine === "claude") {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_CLAUDE_MODEL || "anthropic/claude-sonnet-4.5:online";
+      engineLabel = `Live Claude Web Search (${model})`;
       isLiveWebSearch = true;
     }
   } else if (engine === "gemini") {
@@ -605,6 +754,13 @@ export async function auditAiHallucination(params: {
       model = process.env.OPENROUTER_PERPLEXITY_MODEL || "perplexity/sonar";
       engineLabel = `Live Perplexity Web Search (${model})`;
     }
+  } else if (engine === "claude") {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_CLAUDE_MODEL || "anthropic/claude-sonnet-4.5:online";
+      engineLabel = `Live Claude Web Search (${model})`;
+    }
   } else if (engine === "gemini") {
     if (openrouterKey) {
       apiKey = openrouterKey;
@@ -627,50 +783,66 @@ export async function auditAiHallucination(params: {
   }
 
   const actualPrice = `${params.product.price} ${params.product.currencyCode}`;
-  if (!apiKey) {
-    throw new Error(
-      "Live web discrepancy audit requires OPENROUTER_API_KEY (or PERPLEXITY_API_KEY / OPENAI_API_KEY) — no simulated fallback is allowed for compliance checks."
-    );
-  }
+  let rawAiAnswer = "";
+  let citations: string[] = [];
 
-  // 第 1 步：严格盲测（绝不透露 Shopify 真实价格或描述）
-  const blindPrompt = `Search the live web for the product "${params.product.title}" sold by "${params.shopDomain}" (or the closest public listing with this exact product name).
+  if (engine === "google_aio") {
+    // Google AI Overview blind audit: ask the query without leaking Shopify's price/description.
+    const aio = await queryGoogleAiOverview(`"${params.product.title}" ${params.shopDomain} price`);
+    rawAiAnswer = aio.text;
+    citations = aio.references
+      .map((r) => r.link)
+      .filter((u) => /^https?:\/\//i.test(u))
+      .slice(0, 8);
+    engineLabel = aio.engineLabel;
+  } else {
+    if (!apiKey) {
+      throw new Error(
+        "Live web discrepancy audit requires OPENROUTER_API_KEY (or PERPLEXITY_API_KEY / OPENAI_API_KEY) — no simulated fallback is allowed for compliance checks."
+      );
+    }
+
+    // 第 1 步：严格盲测（绝不透露 Shopify 真实价格或描述）
+    const blindPrompt = `Search the live web for the product "${params.product.title}" sold by "${params.shopDomain}" (or the closest public listing with this exact product name).
 In 2-3 factual sentences, state:
 1. What price (with currency) is publicly shown right now (or say "Price not publicly indexed" if unavailable).
 2. The key specs/features publicly mentioned.
 3. The domain/source URL where you found this info.`;
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    signal: AbortSignal.timeout(25000),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        {
-          role: "system",
-          content: "You are a factual web search assistant. Answer concisely based only on live web search results.",
-        },
-        { role: "user", content: blindPrompt },
-      ],
-    }),
-  });
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      signal: AbortSignal.timeout(25000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          {
+            role: "system",
+            content: "You are a factual web search assistant. Answer concisely based only on live web search results.",
+          },
+          { role: "user", content: blindPrompt },
+        ],
+      }),
+    });
 
-  if (!res.ok) {
-    throw new Error(`Live audit engine error (HTTP ${res.status})`);
+    if (!res.ok) {
+      throw new Error(`Live audit engine error (HTTP ${res.status})`);
+    }
+
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      citations?: string[];
+    };
+    rawAiAnswer = String(data.choices?.[0]?.message?.content || "").trim();
+    citations = Array.isArray(data.citations)
+      ? data.citations
+          .filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u))
+          .slice(0, 8)
+      : [];
   }
-
-  const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-    citations?: string[];
-  };
-  const rawAiAnswer = String(data.choices?.[0]?.message?.content || "").trim();
-  const citations = Array.isArray(data.citations)
-    ? data.citations.filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u)).slice(0, 8)
-    : [];
 
   // 第 2 步：纯代码确定性比对（同时校验数值与币种，严格区分 PASS / PRICE_MISMATCH / CURRENCY_MISMATCH / PRICE_NOT_FOUND）
   const priceMatches =

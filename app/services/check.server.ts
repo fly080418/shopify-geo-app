@@ -297,6 +297,29 @@ function deriveKeywordFromHtml(domain: string, title: string, metaDesc: string):
   return `best ${brandRoot} products online`.slice(0, 75);
 }
 
+/**
+ * Fetch the public refund / shipping policy texts for a storefront domain.
+ * Used by the admin-side Knowledge Base audit to compare published facts against policy pages.
+ */
+export async function fetchPolicyTexts(
+  domain: string
+): Promise<{ refund: string; shipping: string }> {
+  const cleanHost = domain
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+  if (!cleanHost || !(await isSafePublicHost(cleanHost))) return { refund: "", shipping: "" };
+  const origin = `https://${cleanHost}`;
+  const [refundRes, shippingRes] = await Promise.all([
+    fetchTextLimited(`${origin}/policies/refund-policy`, 3500, 80_000),
+    fetchTextLimited(`${origin}/policies/shipping-policy`, 3500, 80_000),
+  ]);
+  return {
+    refund: refundRes.ok ? refundRes.text : "",
+    shipping: shippingRes.ok ? shippingRes.text : "",
+  };
+}
+
 export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlReadiness> {
   const cleanHost = domain.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
   const fallback: StoreCrawlReadiness = {
