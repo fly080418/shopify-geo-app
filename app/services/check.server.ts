@@ -172,6 +172,24 @@ function parseBlockedAiBots(robotsTxt: string): { blocked: string[]; allowed: st
   return { blocked, allowed };
 }
 
+function resolveFirstProductUrl(html: string, origin: string, cleanHost: string): string | null {
+  const matches = [...html.matchAll(/href=["']([^"']+)["']/gi)];
+  for (const m of matches) {
+    const raw = (m[1] || "").trim();
+    if (!raw || !/\/products\//i.test(raw)) continue;
+    try {
+      const u = new URL(raw, origin);
+      if (u.protocol !== "https:" && u.protocol !== "http:") continue;
+      if (u.hostname.toLowerCase() !== cleanHost) continue;
+      u.hash = "";
+      return u.toString();
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 function deriveKeywordFromHtml(domain: string, title: string, metaDesc: string): string {
   const brandRoot = domain.replace(/^www\./, "").split(".")[0].toLowerCase();
   const raw = `${title} ${metaDesc}`
@@ -289,9 +307,27 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   const jsonLdTypes = Array.from(jsonLdTypesSet).slice(0, 6);
   const hasJsonLd = jsonLdBlocks.length > 0;
 
+  // Product JSON-LD only lives on product pages; crawl the first one found on the homepage so
+  // Product Spec Facts doesn't falsely warn just because the homepage has no Product schema.
+  const productUrl = resolveFirstProductUrl(html, origin, cleanHost);
+  let productPageJsonLdText = "";
+  if (productUrl) {
+    const productRes = await fetchTextLimited(productUrl, 4500, 250_000, 1);
+    if (productRes.ok) {
+      const productBlocks = [
+        ...productRes.text.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi),
+      ];
+      productPageJsonLdText = productBlocks
+        .slice(0, 10)
+        .map((m) => m[1] || "")
+        .join("\n");
+    }
+  }
+  const specSourceText = `${allJsonLdText}\n${productPageJsonLdText}`;
+
   // B. 商品规格事实完整性检测（防 AI 瞎编拉高退货率）
   const specFields = ["material", "size", "color", "sku", "brand"] as const;
-  const presentSpecs = specFields.filter((f) => new RegExp(`"${f}"\\s*:`, "i").test(allJsonLdText));
+  const presentSpecs = specFields.filter((f) => new RegExp(`"${f}"\\s*:`, "i").test(specSourceText));
   const missingSpecs = specFields.filter((f) => !presentSpecs.includes(f));
 
   // A. 政策事实核验（退货 / 发货政策 + 过期年份检测）

@@ -36,6 +36,12 @@ const FETCH_PRODUCTS_QUERY = `#graphql
           variantsCount {
             count
           }
+          options {
+            name
+            optionValues {
+              name
+            }
+          }
           variants(first: 100) {
             edges {
               node {
@@ -82,6 +88,35 @@ const SET_METAFIELD_MUTATION = `#graphql
   }
 `;
 
+type ShopifyOptionNode = {
+  name?: string | null;
+  optionValues?: Array<{ name?: string | null }> | null;
+};
+
+/**
+ * Map Shopify product options (e.g. Size / Color / Material) to structured spec facts
+ * used in Product JSON-LD so AI agents can read real attributes instead of guessing.
+ */
+function deriveSpecFacts(options?: ShopifyOptionNode[] | null): {
+  material?: string;
+  size?: string;
+  color?: string;
+} {
+  const specs: { material?: string; size?: string; color?: string } = {};
+  for (const opt of options || []) {
+    const name = (opt.name || "").trim().toLowerCase();
+    const values = (opt.optionValues || [])
+      .map((v) => (v.name || "").trim())
+      .filter(Boolean);
+    if (values.length === 0) continue;
+    const joined = values.slice(0, 20).join(", ");
+    if (!specs.size && /\bsize\b|尺寸|尺码/.test(name)) specs.size = joined;
+    else if (!specs.color && /\bcolou?r\b|颜色/.test(name)) specs.color = joined;
+    else if (!specs.material && /\bmaterial\b|fabric|材质|面料/.test(name)) specs.material = joined;
+  }
+  return specs;
+}
+
 export async function fetchShopifyProductsPage(
   admin: AdminGraphqlClient,
   limit = 50,
@@ -118,6 +153,7 @@ export async function fetchShopifyProductsPage(
             totalInventory?: number | null;
             tracksInventory?: boolean | null;
             variantsCount?: { count: number } | null;
+            options?: ShopifyOptionNode[] | null;
             variants?: {
               edges?: Array<{ node: { sku?: string | null; inventoryPolicy?: string | null } }>;
             };
@@ -152,6 +188,7 @@ export async function fetchShopifyProductsPage(
       node.totalInventory === null ||
       node.totalInventory === undefined ||
       node.totalInventory > 0;
+    const specFacts = deriveSpecFacts(node.options);
     return {
       id: node.id,
       title: node.title,
@@ -164,6 +201,7 @@ export async function fetchShopifyProductsPage(
       maxPrice: node.priceRangeV2?.maxVariantPrice?.amount,
       currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
       sku: firstSku,
+      ...specFacts,
       inStock,
       variantCount: node.variantsCount?.count || variantNodes.length || 1,
       imageUrl: node.featuredImage?.url,
@@ -216,6 +254,12 @@ export async function fetchShopifyProductById(
           variantsCount {
             count
           }
+          options {
+            name
+            optionValues {
+              name
+            }
+          }
           variants(first: 100) {
             edges {
               node {
@@ -260,6 +304,7 @@ export async function fetchShopifyProductById(
         totalInventory?: number | null;
         tracksInventory?: boolean | null;
         variantsCount?: { count: number } | null;
+        options?: ShopifyOptionNode[] | null;
         variants?: {
           edges?: Array<{ node: { sku?: string | null; inventoryPolicy?: string | null } }>;
         };
@@ -289,6 +334,7 @@ export async function fetchShopifyProductById(
     node.totalInventory === null ||
     node.totalInventory === undefined ||
     node.totalInventory > 0;
+  const specFacts = deriveSpecFacts(node.options);
   return {
     id: node.id,
     title: node.title,
@@ -301,6 +347,7 @@ export async function fetchShopifyProductById(
     maxPrice: node.priceRangeV2?.maxVariantPrice?.amount,
     currencyCode: node.priceRangeV2?.minVariantPrice?.currencyCode || "USD",
     sku: firstSku,
+    ...specFacts,
     inStock,
     variantCount: node.variantsCount?.count || variantNodes.length || 1,
     imageUrl: node.featuredImage?.url,

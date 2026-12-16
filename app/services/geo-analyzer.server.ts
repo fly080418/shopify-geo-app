@@ -10,6 +10,10 @@ export interface ShopifyProductInput {
   maxPrice?: string;
   currencyCode: string;
   sku?: string;
+  /** Structured product spec facts (from Shopify product options / metafields). */
+  material?: string;
+  size?: string;
+  color?: string;
   inStock?: boolean;
   variantCount?: number;
   imageUrl?: string;
@@ -116,6 +120,9 @@ export function buildProductJsonLd(params: {
       description: aiSummary || product.description,
       url: productUrl,
       ...(product.sku ? { sku: product.sku } : {}),
+      ...(product.material ? { material: product.material } : {}),
+      ...(product.size ? { size: product.size } : {}),
+      ...(product.color ? { color: product.color } : {}),
       ...(product.imageUrl
         ? {
             image: [
