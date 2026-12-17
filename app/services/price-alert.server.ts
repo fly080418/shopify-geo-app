@@ -1,0 +1,31 @@
+import prisma from "../db.server";
+import type { CitationEngine, HallucinationAuditResult } from "./llm-optimizer.server";
+
+export async function recordPriceAudit(shop: string, productId: string, engine: CitationEngine,
+  audit: HallucinationAuditResult) {
+  if (audit.status !== "PASS" && audit.status !== "PRICE_MISMATCH" && audit.status !== "CURRENCY_MISMATCH")
+    return "unverified";
+  return prisma.$transaction(async tx => {
+    // Serialize manual and scheduled checks for the same store, including the first insert.
+    await tx.$queryRaw`SELECT "id" FROM "ShopSettings" WHERE "shop" = ${shop} FOR UPDATE`;
+    const where = { shop, productId, engine, fixed: false,
+      errorType: { in: ["currency_discrepancy", "currency_mismatch", "price_discrepancy", "price_or_spec_discrepancy"] } };
+    if (audit.status === "PASS") {
+      const closed = await tx.hallucinationAlert.updateMany({ where, data: { fixed: true } });
+      return closed.count ? "resolved" : "clear";
+    }
+    const existing = await tx.hallucinationAlert.findFirst({ where, orderBy: { createdAt: "desc" } });
+    const data = {
+      shop, productId, engine, productTitle: audit.productTitle,
+      errorType: audit.status === "CURRENCY_MISMATCH" ? "currency_mismatch" : "price_discrepancy",
+      aiClaimedValue: audit.aiClaimedPrice, verifiedValue: audit.actualPrice,
+      rawAnswer: audit.rawAiAnswer.slice(0, 2000), citationsJson: JSON.stringify(audit.citations),
+    };
+    if (existing) {
+      await tx.hallucinationAlert.update({ where: { id: existing.id }, data });
+      return "ongoing";
+    }
+    await tx.hallucinationAlert.create({ data });
+    return "opened";
+  });
+}

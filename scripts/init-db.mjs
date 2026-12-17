@@ -107,6 +107,9 @@ async function main() {
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "productId" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "rawAnswer" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "citationsJson" TEXT NOT NULL DEFAULT '[]'`,
+    `ALTER TABLE ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "lastPriceCheckAt" TIMESTAMP(3)`,
+    `ALTER TABLE ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "monitorCursor" TEXT NOT NULL DEFAULT ''`,
+    `CREATE INDEX IF NOT EXISTS "ShopSettings_lastPriceCheckAt_shop_idx" ON ${s}."ShopSettings"("lastPriceCheckAt","shop")`,
       `ALTER TABLE ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "priceStale" BOOLEAN NOT NULL DEFAULT false`,
       `CREATE INDEX IF NOT EXISTS "ProductGeoRecord_shop_isOptimized_updatedAt_idx" ON ${s}."ProductGeoRecord"("shop", "isOptimized", "updatedAt")`,
     ];

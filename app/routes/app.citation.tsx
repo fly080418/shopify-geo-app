@@ -1,3 +1,4 @@
+import { recordPriceAudit } from "../services/price-alert.server";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
@@ -192,13 +193,35 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     ? (engineRaw as CitationEngine)
     : "chatgpt";
 
-  // 原子条件扣减 AI 联网查询额度（防止并发连点绕过限流）
+  if (intent === "alerts") {
+    const enabled = formData.get("enabled") === "true";
+    const email = String(formData.get("email") || "").trim();
+    if (enabled && actionSettings.plan === "FREE") return json({ error: "Price alerts require a paid plan." }, { status: 403 });
+    if (enabled && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+      return json({ error: "Enter a valid email address." }, { status: 400 });
+    await prisma.shopSettings.update({ where: { shop }, data: {
+      weeklyReportEnabled: enabled, weeklyReportEmail: enabled ? email : "",
+    } });
+    return json({ alertsSaved: true });
+  }
+
+  const targets: Awaited<ReturnType<typeof fetchShopifyProductsPage>>["products"] = [];
+  if (intent === "batch_hallucination_audit") {
+    const page1 = await fetchShopifyProductsPage(admin, 50, null);
+    let allProducts = [...page1.products];
+    if (page1.hasNextPage && page1.endCursor) {
+      const page2 = await fetchShopifyProductsPage(admin, 50, page1.endCursor);
+      allProducts = [...allProducts, ...page2.products];
+    }
+    targets.push(...allProducts.sort((a,b) => Number(b.price) - Number(a.price)).slice(0, 3));
+    if (!targets.length) return json({ error: "No products found." }, { status: 404 });
+  }
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
   if (queryIntents.includes(intent)) {
     const maxQueries = AI_QUERY_LIMITS[actionSettings.plan] ?? 5;
-    const costUnits = intent === "batch_hallucination_audit" ? 3 : 1;
+    const costUnits = intent === "batch_hallucination_audit" ? targets.length : 1;
     const claimed = await prisma.shopSettings.updateMany({
-      where: { shop, aiQueryCount: { lte: maxQueries - costUnits } },
+      where: { shop, plan: actionSettings.plan, quotaResetAt: actionSettings.quotaResetAt, aiQueryCount: { lte: maxQueries - costUnits } },
       data: { aiQueryCount: { increment: costUnits } },
     });
     if (claimed.count === 0) {
@@ -212,23 +235,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "batch_hallucination_audit") {
-    // 最多拉取 2 页（100 个商品）按客单价降序挑选最贵 Top 3 SKU 扫描
-    const page1 = await fetchShopifyProductsPage(admin, 50, null);
-    let allProducts = [...page1.products];
-    if (page1.hasNextPage && page1.endCursor) {
-      const page2 = await fetchShopifyProductsPage(admin, 50, page1.endCursor);
-      allProducts = [...allProducts, ...page2.products];
-    }
-    // 按商品客单价（错误代价）降序优先扫描最贵、潜在损失最大的 Top 3 SKU
-    const targets = [...allProducts]
-      .sort((a, b) => parseFloat(b.price || "0") - parseFloat(a.price || "0"))
-      .slice(0, 3);
-    if (targets.length === 0) {
-      await prisma.shopSettings
-        .update({ where: { shop }, data: { aiQueryCount: { decrement: 3 } } })
-        .catch(() => {});
-      return json({ error: "No products found in store." }, { status: 404 });
-    }
     const batchAudits: HallucinationAuditResult[] = [];
     let failedCount = 0;
     for (const target of targets) {
@@ -236,78 +242,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const res = await auditAiHallucination({
           shopDomain: primaryDomain,
           engine,
-          product: {
-            title: target.title,
-            price: target.price,
-            currencyCode: target.currencyCode,
-            vendor: target.vendor,
-            productType: target.productType,
-            description: target.description,
-            hasGeoMetafield: target.hasGeoMetafield,
-          },
+          product: target,
         });
+        await recordPriceAudit(shop, target.id, engine, res);
         batchAudits.push(res);
-        if (res.status === "PRICE_MISMATCH" || res.status === "CURRENCY_MISMATCH") {
-          const alertPayload = {
-            errorType:
-              res.status === "CURRENCY_MISMATCH"
-                ? "currency_mismatch"
-                : "price_discrepancy",
-            aiClaimedValue: res.aiClaimedPrice,
-            verifiedValue: res.actualPrice,
-            rawAnswer: res.rawAiAnswer.slice(0, 2000),
-            citationsJson: JSON.stringify(res.citations || []),
-            createdAt: new Date(),
-          };
-          await prisma.hallucinationAlert
-            .updateMany({
-              where: {
-                shop,
-                engine,
-                fixed: false,
-                OR: [
-                  { productId: target.id },
-                  { productId: "", productTitle: res.productTitle },
-                ],
-              },
-              data: { ...alertPayload, productId: target.id },
-            })
-            .then((upd) => {
-              if (upd.count === 0) {
-                return prisma.hallucinationAlert.create({
-                  data: {
-                    shop,
-                    productId: target.id,
-                    productTitle: res.productTitle,
-                    engine,
-                    ...alertPayload,
-                    fixed: false,
-                  },
-                });
-              }
-              return null;
-            })
-            .catch((e) => console.error("Batch alert upsert failed:", e));
-        } else if (res.status === "PASS" || res.status === "CURRENCY_AMBIGUOUS") {
-          // 复查数值一致（PASS 或仅符号未带 ISO 码）时，关闭同引擎同商品的未解决价格告警
-          await prisma.hallucinationAlert
-            .updateMany({
-              where: {
-                shop,
-                engine,
-                fixed: false,
-                ...(res.status === "CURRENCY_AMBIGUOUS"
-                  ? { errorType: { in: ["price_discrepancy", "price_or_spec_discrepancy"] } }
-                  : {}),
-                OR: [
-                  { productId: target.id },
-                  { productId: "", productTitle: res.productTitle },
-                ],
-              },
-              data: { fixed: true },
-            })
-            .catch((e) => console.error("Batch alert close failed:", e));
-        }
       } catch (err) {
         console.error(`Batch audit failed for ${target.title}:`, err);
         failedCount += 1;
@@ -317,7 +255,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (failedCount > 0) {
       await prisma.shopSettings
         .update({
-          where: { shop },
+          where: { shop, quotaResetAt: actionSettings.quotaResetAt },
           data: { aiQueryCount: { decrement: failedCount } },
         })
         .catch(() => {});
@@ -339,90 +277,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         : null;
       if (!target) {
         await prisma.shopSettings
-          .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+          .update({ where: { shop, quotaResetAt: actionSettings.quotaResetAt }, data: { aiQueryCount: { decrement: 1 } } })
           .catch(() => {});
         return json({ error: "Selected product not found (credit refunded)." }, { status: 404 });
       }
       const hallucinationAudit = await auditAiHallucination({
         shopDomain: primaryDomain,
         engine,
-        product: {
-          title: target.title,
-          price: target.price,
-          currencyCode: target.currencyCode,
-          vendor: target.vendor,
-          productType: target.productType,
-          description: target.description,
-          hasGeoMetafield: target.hasGeoMetafield,
-        },
+        product: target,
       });
-      if (
-        hallucinationAudit.status === "PRICE_MISMATCH" ||
-        hallucinationAudit.status === "CURRENCY_MISMATCH"
-      ) {
-        const alertPayload = {
-          errorType:
-            hallucinationAudit.status === "CURRENCY_MISMATCH"
-              ? "currency_mismatch"
-              : "price_discrepancy",
-          aiClaimedValue: hallucinationAudit.aiClaimedPrice,
-          verifiedValue: hallucinationAudit.actualPrice,
-          rawAnswer: hallucinationAudit.rawAiAnswer.slice(0, 2000),
-          citationsJson: JSON.stringify(hallucinationAudit.citations || []),
-          createdAt: new Date(),
-        };
-        await prisma.hallucinationAlert
-          .updateMany({
-            where: {
-              shop,
-              engine,
-              fixed: false,
-              OR: [
-                { productId: target.id },
-                { productId: "", productTitle: hallucinationAudit.productTitle },
-              ],
-            },
-            data: { ...alertPayload, productId: target.id },
-          })
-          .then((upd) => {
-            if (upd.count === 0) {
-              return prisma.hallucinationAlert.create({
-                data: {
-                  shop,
-                  productId: target.id,
-                  productTitle: hallucinationAudit.productTitle,
-                  engine,
-                  ...alertPayload,
-                  fixed: false,
-                },
-              });
-            }
-            return null;
-          })
-          .catch((e) => console.error("Single alert upsert failed:", e));
-      } else if (
-        hallucinationAudit.status === "PASS" ||
-        hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
-      ) {
-        // 只有经过同一引擎的真实联网盲测复查确认数值一致（PASS 或仅符号未带 ISO 码）时，才按 productId + engine 关闭历史未解决告警
-        await prisma.hallucinationAlert
-          .updateMany({
-            where: {
-              shop,
-              engine,
-              fixed: false,
-              ...(hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
-                ? { errorType: { in: ["price_discrepancy", "price_or_spec_discrepancy"] } }
-                : {}),
-              OR: [
-                { productId: target.id },
-                { productId: "", productTitle: hallucinationAudit.productTitle },
-              ],
-            },
-            data: { fixed: true },
-          })
-          .catch((e) => console.error("Single alert close failed:", e));
-      }
+      await recordPriceAudit(shop, target.id, engine, hallucinationAudit);
       return json({ hallucinationAudit });
     } catch (err) {
       await prisma.shopSettings
@@ -441,28 +305,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "live_rank") {
     if (!query) {
       await prisma.shopSettings
-        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+        .update({ where: { shop, quotaResetAt: actionSettings.quotaResetAt }, data: { aiQueryCount: { decrement: 1 } } })
         .catch(() => {});
       return json({ error: "Please enter a buyer search keyword." }, { status: 400 });
     }
     const brandOrDomain = String(formData.get("brandOrDomain") || shop).trim();
     try {
-      const storeProducts = await prisma.productGeoRecord.findMany({
-        where: { shop },
-        orderBy: { geoScore: "desc" },
-        take: 8,
-      });
-      const storeCatalogSnippet = storeProducts
-        .map(
-          (p) =>
-            `- ${p.title} (GEO: ${p.geoScore}/100): ${p.aiSummary || "No summary yet"}`
-        )
-        .join("\n");
       const liveRank = await checkLiveAiRank({
         query,
         brandOrDomain,
         engine,
-        storeCatalogSnippet,
       });
       await prisma.rankHistory.create({
         data: {
@@ -484,7 +336,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return json({ query, liveRank });
     } catch (err) {
       await prisma.shopSettings
-        .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+        .update({ where: { shop, quotaResetAt: actionSettings.quotaResetAt }, data: { aiQueryCount: { decrement: 1 } } })
         .catch(() => {});
       return json(
         { error: err instanceof Error ? err.message : String(err) },
@@ -548,13 +400,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       let target = productId
         ? await fetchShopifyProductById(admin, productId)
         : null;
-      if (!target && productTitle) {
-        const dbRec = await prisma.productGeoRecord.findFirst({
+      if (!productId && productTitle) {
+        const matches = await prisma.productGeoRecord.findMany({
+          take: 2,
           where: { shop, title: { equals: productTitle, mode: "insensitive" } },
           select: { productId: true },
         });
-        if (dbRec) {
-          target = await fetchShopifyProductById(admin, dbRec.productId);
+        if (matches.length === 1) {
+          target = await fetchShopifyProductById(admin, matches[0].productId);
         }
       }
 
@@ -691,7 +544,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (!query) {
     await prisma.shopSettings
-      .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+      .update({ where: { shop, quotaResetAt: actionSettings.quotaResetAt }, data: { aiQueryCount: { decrement: 1 } } })
       .catch(() => {});
     return json({ error: "Please enter a buyer search query." }, { status: 400 });
   }
@@ -717,7 +570,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ query, result });
   } catch (err) {
     await prisma.shopSettings
-      .update({ where: { shop }, data: { aiQueryCount: { decrement: 1 } } })
+      .update({ where: { shop, quotaResetAt: actionSettings.quotaResetAt }, data: { aiQueryCount: { decrement: 1 } } })
       .catch(() => {});
     return json(
       { error: err instanceof Error ? err.message : "AI simulation failed (credit refunded)." },
@@ -732,6 +585,8 @@ export default function CitationLabPage() {
   const navigation = useNavigation();
   const submit = useSubmit();
 
+  const [alertEmail, setAlertEmail] = useState(data.weeklyReportEmail);
+  const [alertsEnabled, setAlertsEnabled] = useState(data.weeklyReportEnabled);
   const [query, setQuery] = useState(data.initialQuery);
   const [brandOrDomain, setBrandOrDomain] = useState(
     data.shop.replace(".myshopify.com", "")
@@ -819,20 +674,16 @@ export default function CitationLabPage() {
 
   return (
     <Page
-      title={isZh ? "AI 推荐与全网排名实验室" : "AI Citation Lab"}
-      titleMetadata={<Badge tone="info">{isZh ? "Pro / Scale 功能" : "Pro & Scale"}</Badge>}
-      subtitle={
-        isZh
-          ? "实时查询 ChatGPT 与 Perplexity 联网搜索真实排名，并一键执行 Auto-Fix 针对性优化"
-          : "Test how ChatGPT Shopping & Perplexity evaluate your store and apply 1-click AI fixes"
-      }
+      title={isZh ? "AI 购物监控" : "AI Shopping Monitor"}
+      subtitle={isZh ? "对比商品报价、核对引用来源并追踪搜索推荐。" : "Compare quotes with Shopify, review sources and track recommendations."}
       backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
+        {actionData && "alertsSaved" in actionData && <Banner tone="success" title={isZh ? "告警设置已保存" : "Alert settings saved"} />}
         {actionData &&
           "fixMessage" in actionData &&
           typeof actionData.fixMessage === "string" && (
-            <Banner tone="success" title={isZh ? "AI 自动修复已生效" : "AI Fix Applied"}>
+            <Banner tone="success" title={isZh ? "商品数据已更新，请复查" : "Product data updated · Recheck needed"}>
               <p>{actionData.fixMessage}</p>
               {"undoSnapshot" in actionData && Boolean(actionData.undoSnapshot) && (
                 <div style={{ marginTop: 8 }}>
@@ -865,27 +716,6 @@ export default function CitationLabPage() {
             </Banner>
           )}
 
-        <div className="rp-panel">
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
-              {isZh
-                ? "🌐 真实全网 AI 排名追踪 & 店铺推荐度评测"
-                : "🌐 Live AI Web Rank Tracker & Citation Simulator"}
-            </Text>
-            <Text as="p" variant="bodySm" tone="subdued">
-              {isZh ? (
-                <>
-                  已就绪商品：<strong>{data.optimizedCount}</strong> / {data.count} · 点击{" "}
-                  <strong>查询全网真实排名</strong> 直接盲测全网 Top 5 榜单；点击{" "}
-                  <strong>店铺 GEO 体检与一键修复</strong> 评估你店铺的 JSON-LD 完整度。
-                </>
-              ) : (
-                <>
-                  Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
-                  {data.count} total products · Choose <strong>Check Live Web Rank</strong> to search the real internet (no store data injected), or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
-                </>
-              )}
-            </Text>
             <InlineStack gap="200" blockAlign="center" wrap>
               <button
                 type="button"
@@ -928,7 +758,394 @@ export default function CitationLabPage() {
                 {data.hasGoogleAio ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 需配置 SerpApi" : " · Needs SerpApi")}
               </button>
             </InlineStack>
-            <InlineStack gap="300" blockAlign="end" wrap={false}>
+        {/* 🛡 潜在价格与规格不一致提醒 + Agentic UCP Manifest 就绪度 */}
+        <Card>
+          <BlockStack gap="300">
+            <InlineStack align="space-between" blockAlign="center">
+              <Text as="h3" variant="headingMd">
+                {isZh
+                  ? "🛡 商品报价核查"
+                  : "🛡 Product price checks"}
+              </Text>
+              <InlineStack gap="200">
+                <Badge tone={data.ucpReady ? "success" : "attention"}>
+                  {data.ucpReady
+                    ? "✓ /.well-known/ucp Active"
+                    : "⚠ /.well-known/ucp Not Detected"}
+                </Badge>
+                <Badge tone="info">{isZh ? "数据一致性" : "Data Accuracy"}</Badge>
+              </InlineStack>
+            </InlineStack>
+            <Text as="p" variant="bodySm" tone="subdued">
+              {isZh
+                ? "对照 Shopify 价格查看 AI 引用的商品页。多规格价格不同或证据不足时需要人工核实。"
+                : "Compare AI quotes with Shopify. Review the source when variants have different prices or evidence is incomplete."}
+            </Text>
+            <InlineStack gap="300" blockAlign="end" wrap>
+              <div style={{ flex: 1 }}>
+                <select
+                  value={auditProductId}
+                  onChange={(e) => setAuditProductId(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    fontSize: 13,
+                    background: "#fff",
+                  }}
+                >
+                  {data.storeProducts.map((p) => (
+                    <option key={p.productId} value={p.productId}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                variant="primary"
+                loading={isSubmitting && activeIntent === "hallucination_audit"}
+                disabled={isSubmitting || !auditProductId}
+                onClick={handleRunHallucinationAudit}
+              >
+                {isZh ? "🛡 检测该商品" : "🛡 Audit Selected"}
+              </Button>
+              <Button
+                loading={isSubmitting && activeIntent === "batch_hallucination_audit"}
+                disabled={isSubmitting}
+                onClick={handleRunBatchHallucinationAudit}
+              >
+                  {isZh ? "扫描前 100 个商品中起价最高的 3 个" : "Check up to 3 highest starting prices (first 100 products)"}
+              </Button>
+            </InlineStack>
+
+            {batchAudits && batchAudits.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>
+                  {isZh
+                      ? `已检查 ${batchAudits.length} 个商品，明确匹配 ${batchAudits.filter(a => a.status === "PASS").length} 个`
+                      : `Checked ${batchAudits.length} products · ${batchAudits.filter(a => a.status === "PASS").length} verified matches`}
+                </div>
+                {batchAudits.map((item, idx) => {
+                  const isMismatch =
+                    item.status === "PRICE_MISMATCH" || item.status === "CURRENCY_MISMATCH";
+                  const isNotice =
+                      !isMismatch && item.status !== "PASS";
+                  return (
+                  <div
+                    key={`${item.productTitle}-${idx}`}
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      border: isMismatch
+                        ? "1px solid #fecaca"
+                        : isNotice
+                          ? "1px solid #fde68a"
+                          : "1px solid #a7f3d0",
+                      background: isMismatch ? "#fef2f2" : isNotice ? "#fffbeb" : "#ecfdf5",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+                        {item.productTitle} ({item.accuracyScore}/100)
+                      </div>
+                      <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
+                        Shopify: <strong>{item.actualPrice}</strong> · AI:{" "}
+                        <strong>{item.aiClaimedPrice}</strong>
+                        {item.discrepancies[0] ? ` — ${item.discrepancies[0]}` : ""}
+                      </div>
+                    </div>
+                    <Button
+                      size="slim"
+                      variant={isMismatch ? "primary" : "secondary"}
+                      disabled={isSubmitting || !isMismatch || !item.productId}
+                      onClick={() => {
+                        const fd = new FormData();
+                        fd.append("intent", "apply_fix");
+                        fd.append("skipSim", "true");
+                        fd.append("query", item.productTitle);
+                        fd.append("engine", engine);
+                        fd.append("productId", item.productId || "");
+                        fd.append(
+                          "missingSignals",
+                          `Ensure verified price (${item.actualPrice}) and specs are explicitly grounded: ${item.discrepancies.join("; ")}`
+                        );
+                        submit(fd, { method: "post" });
+                      }}
+                    >
+                      {isZh ? "✦ 一键纠偏" : "✦ 1-Click Fix"}
+                    </Button>
+                  </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {hallucinationAudit && (() => {
+              const isMismatch =
+                hallucinationAudit.status === "PRICE_MISMATCH" ||
+                hallucinationAudit.status === "CURRENCY_MISMATCH";
+              const isNotice =
+                !isMismatch && hallucinationAudit.status !== "PASS";
+              return (
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 10,
+                  border: isMismatch
+                    ? "1px solid #fecaca"
+                    : isNotice
+                      ? "1px solid #fde68a"
+                      : "1px solid #a7f3d0",
+                  background: isMismatch ? "#fef2f2" : isNotice ? "#fffbeb" : "#ecfdf5",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <InlineStack align="space-between" blockAlign="center">
+                  <strong>
+                    {hallucinationAudit.productTitle} —{" "}
+                    {isZh ? "信息准确率" : "Accuracy"}: {hallucinationAudit.accuracyScore}/100
+                  </strong>
+                  <Badge
+                    tone={
+                      isMismatch ? "critical" : isNotice ? "attention" : "success"
+                    }
+                  >
+                    {hallucinationAudit.status === "PASS"
+                      ? isZh
+                        ? "✓ 价格与币种一致"
+                        : "✓ Grounded & Accurate"
+                    : hallucinationAudit.status === "INCONCLUSIVE"
+                      ? isZh ? "证据不足，待核实" : "Inconclusive · Review evidence"
+                    : hallucinationAudit.status === "PRICE_NOT_FOUND"
+                      ? isZh ? "未找到报价" : "No price observed"
+                        : hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
+                          ? isZh
+                            ? "ℹ 币种符号不明确"
+                            : "ℹ Currency Ambiguous"
+                          : hallucinationAudit.status === "CURRENCY_MISMATCH"
+                            ? isZh
+                              ? "⚠ 币种不一致"
+                              : "⚠ Currency Mismatch"
+                            : isZh
+                              ? "⚠ 价格不一致风险"
+                              : "⚠ Price Discrepancy"}
+                  </Badge>
+                </InlineStack>
+                <div style={{ fontSize: 12, color: "#334155" }}>
+                  <strong>{isZh ? "Shopify 真实价格：" : "Verified Shopify Price: "}</strong>
+                  {hallucinationAudit.actualPrice} ·{" "}
+                  <strong>{isZh ? "AI 盲测返回价格：" : "Live AI Answer Price: "}</strong>
+                  {hallucinationAudit.aiClaimedPrice} ·{" "}
+                  <span style={{ color: "#64748b" }}>{hallucinationAudit.engineLabel}</span>
+                </div>
+                {Array.isArray(hallucinationAudit.citations) && hallucinationAudit.citations.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {hallucinationAudit.citations.map((url: string, idx: number) => {
+                      let host = `Source #${idx + 1}`;
+                      try {
+                        host = new URL(url).hostname.replace(/^www\./, "");
+                      } catch {
+                        // ignore
+                      }
+                      return (
+                        <a
+                          key={idx}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            fontSize: 11,
+                            color: "#0369a1",
+                            background: "#e0f2fe",
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            textDecoration: "none",
+                          }}
+                        >
+                          {host} ↗
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+                {hallucinationAudit.rawAiAnswer && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "#334155",
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 8,
+                      padding: "8px 10px",
+                    }}
+                  >
+                    <strong style={{ display: "block", marginBottom: 4, color: "#0f172a" }}>
+                      {isZh ? "📄 AI 盲测原始回答（可复现证据）：" : "📄 Raw Live AI Web Answer (Verifiable Evidence):"}
+                    </strong>
+                    {hallucinationAudit.rawAiAnswer}
+                  </div>
+                )}
+                {hallucinationAudit.discrepancies.length > 0 && (
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#991b1b" }}>
+                    {hallucinationAudit.discrepancies.map((d, i) => (
+                      <li key={i}>{d}</li>
+                    ))}
+                  </ul>
+                )}
+                <div style={{ fontSize: 12, color: "#065f46" }}>
+                  <strong>{isZh ? "纠偏建议：" : "Recommended Fix: "}</strong>
+                  {hallucinationAudit.correctionSummary}
+                </div>
+                <div>
+                  <Button
+                    size="slim"
+                    variant="primary"
+                    loading={isSubmitting && activeIntent === "apply_fix"}
+                    disabled={isSubmitting || !isMismatch || !hallucinationAudit.productId}
+                    onClick={() => {
+                      const fd = new FormData();
+                      fd.append("intent", "apply_fix");
+                      fd.append("skipSim", "true");
+                      fd.append("query", hallucinationAudit.productTitle);
+                      fd.append("engine", engine);
+                      fd.append("productId", hallucinationAudit.productId || "");
+                      fd.append(
+                        "missingSignals",
+                        `Ensure verified price (${hallucinationAudit.actualPrice}) and specs are explicitly grounded: ${hallucinationAudit.discrepancies.join("; ")}`
+                      );
+                      submit(fd, { method: "post" });
+                    }}
+                  >
+                    {isZh
+                      ? "✦ 一键纠偏写回标准 JSON-LD 与 FAQ"
+                      : "✦ 1-Click Ground Specs & Price in JSON-LD"}
+                  </Button>
+                </div>
+              </div>
+              );
+            })()}
+
+            {data.recentAlerts && data.recentAlerts.length > 0 && (
+              <div style={{ marginTop: 8, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+                  {isZh
+                    ? `📋 历史价格/币种告警记录（待处理优先 · 最近 ${data.recentAlerts.length} 条）`
+                    : `📋 Recent Price & Currency Alerts (Open first · Last ${data.recentAlerts.length})`}
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  {data.recentAlerts.map((a) => (
+                    <div
+                      key={a.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        padding: "8px 10px",
+                        borderRadius: 8,
+                        background: a.fixed ? "#f8fafc" : "#fef2f2",
+                        border: a.fixed ? "1px solid #e2e8f0" : "1px solid #fecaca",
+                        fontSize: 12,
+                      }}
+                    >
+                      <div>
+                        <strong>{a.productTitle}</strong>{" "}
+                        <span style={{ color: "#64748b" }}>
+                          ({a.engine} · {a.errorType} · {a.createdAt.slice(0, 10)})
+                        </span>{" "}
+                        · Shopify: <strong>{a.verifiedValue}</strong> vs AI:{" "}
+                        <strong>{a.aiClaimedValue}</strong>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <Badge tone={a.fixed ? "success" : "critical"}>
+                          {a.fixed
+                            ? isZh
+                              ? "✓ 已复查关闭"
+                              : "✓ Verified Closed"
+                            : isZh
+                              ? "待修复复查"
+                              : "Open · Needs Re-audit"}
+                        </Badge>
+                        {!a.fixed && (() => {
+                          const matchedProd = data.storeProducts.find(
+                            (p) =>
+                              (a.productId && p.productId === a.productId) ||
+                              p.title === a.productTitle
+                          );
+                          const targetId = a.productId || matchedProd?.productId || "";
+                          if (!targetId) return null;
+                          const isThisAuditing =
+                            isSubmitting &&
+                            activeIntent === "hallucination_audit" &&
+                            String(navigation.formData?.get("productId") || "") === targetId;
+                          return (
+                            <Button
+                              size="slim"
+                              variant="secondary"
+                              disabled={isSubmitting}
+                              loading={isThisAuditing}
+                              onClick={() => {
+                                const fd = new FormData();
+                                fd.append("intent", "hallucination_audit");
+                                fd.append("engine", a.engine || engine);
+                                fd.append("productId", targetId);
+                                submit(fd, { method: "post" });
+                              }}
+                            >
+                              {isZh ? "↻ 立即复查 (1 次查询)" : "↻ Re-audit (1 Query)"}
+                            </Button>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </BlockStack>
+        </Card>
+        {data.plan !== "FREE" && (
+          <Card>
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingMd">{isZh ? "价格告警" : "Price alerts"}</Text>
+              <p>{isZh ? "定时任务每轮抽查一个已优化商品，使用 Perplexity。发现新的价格或币种偏差时发邮件。" : "Scheduled checks rotate through optimized products, one per run on Perplexity. Get an email when a new price or currency mismatch is found."}</p>
+              <label><input type="checkbox" checked={alertsEnabled} onChange={e => setAlertsEnabled(e.target.checked)} /> {isZh ? "接收邮件告警" : "Email me about new issues"}</label>
+              {alertsEnabled && <TextField autoComplete="email" type="email" label={isZh ? "收件邮箱" : "Notification email"} value={alertEmail} onChange={setAlertEmail} />}
+              <InlineStack><Button disabled={isSubmitting} onClick={() => submit({ intent: "alerts", enabled: String(alertsEnabled), email: alertEmail }, { method: "post" })}>{isZh ? "保存设置" : "Save alert settings"}</Button></InlineStack>
+            </BlockStack>
+          </Card>
+        )}
+        <div className="rp-panel">
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">
+              {isZh
+                ? "🌐 真实全网 AI 排名追踪 & 店铺推荐度评测"
+                : "🌐 Live AI Web Rank Tracker & Citation Simulator"}
+            </Text>
+            <Text as="p" variant="bodySm" tone="subdued">
+              {isZh ? (
+                <>
+                  已就绪商品：<strong>{data.optimizedCount}</strong> / {data.count} · 点击{" "}
+                  <strong>查询全网真实排名</strong> 直接盲测全网 Top 5 榜单；点击{" "}
+                  <strong>店铺 GEO 体检与一键修复</strong> 评估你店铺的 JSON-LD 完整度。
+                </>
+              ) : (
+                <>
+                  Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
+                  {data.count} total products · Choose <strong>Check Live Web Rank</strong> to search the real internet (no store data injected), or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
+                </>
+              )}
+            </Text>
+            <InlineStack gap="300" blockAlign="end" wrap>
               <div style={{ flex: 2 }}>
                 <TextField
                   label={isZh ? "买家搜索关键词" : "Buyer search keyword"}
@@ -1077,7 +1294,7 @@ export default function CitationLabPage() {
                   {liveRank.competitorGaps.length > 0 && (
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e", marginBottom: 6 }}>
-                        {isZh ? "🔍 与排名前三竞品的差距在哪" : "🔍 Key Gaps vs. Top 3 Ranked Competitors"}
+                        {isZh ? "🔍 排名前三的商品有哪些特征" : "🔍 Features observed in top recommendations"}
                       </div>
                       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155", display: "flex", flexDirection: "column", gap: 4 }}>
                         {liveRank.competitorGaps.map((g, i) => (
@@ -1108,8 +1325,8 @@ export default function CitationLabPage() {
                       onClick={handleApplyFixFromRank}
                     >
                       {isZh
-                        ? "✦ 一键按 Top 3 竞品差距自动优化我的商品 (Auto-Fix)"
-                        : "✦ Auto-Fix My Store Based on Top 3 Competitor Gaps"}
+                        ? "✦ 根据建议更新所选商品 (Auto-Fix)"
+                        : "✦ Update selected product using these suggestions"}
                     </Button>
                   </div>
                 </div>
@@ -1354,362 +1571,6 @@ export default function CitationLabPage() {
           </Card>
         )}
 
-        {/* 🛡 潜在价格与规格不一致提醒 + Agentic UCP Manifest 就绪度 */}
-        <Card>
-          <BlockStack gap="300">
-            <InlineStack align="space-between" blockAlign="center">
-              <Text as="h3" variant="headingMd">
-                {isZh
-                  ? "🛡 潜在价格与规格不一致提醒 & Agentic UCP 体检"
-                  : "🛡 Potential Price & Spec Discrepancy Notice + Agentic UCP Check"}
-              </Text>
-              <InlineStack gap="200">
-                <Badge tone={data.ucpReady ? "success" : "attention"}>
-                  {data.ucpReady
-                    ? "✓ /.well-known/ucp Active"
-                    : "⚠ /.well-known/ucp Not Detected"}
-                </Badge>
-                <Badge tone="info">{isZh ? "数据一致性" : "Data Accuracy"}</Badge>
-              </InlineStack>
-            </InlineStack>
-            <Text as="p" variant="bodySm" tone="subdued">
-              {isZh
-                ? "按高客单价（潜在损失最大）优先核查公开 AI 引擎展示的价格与规格是否与你 Shopify 后台一致，并支持一键纠偏写回标准 JSON-LD。"
-                : "Prioritizes highest-value SKUs to check for potential price or spec discrepancies in public AI search vs. Shopify source of truth."}
-            </Text>
-            <InlineStack gap="300" blockAlign="end" wrap={false}>
-              <div style={{ flex: 1 }}>
-                <select
-                  value={auditProductId}
-                  onChange={(e) => setAuditProductId(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "9px 12px",
-                    borderRadius: 8,
-                    border: "1px solid #cbd5e1",
-                    fontSize: 13,
-                    background: "#fff",
-                  }}
-                >
-                  {data.storeProducts.map((p) => (
-                    <option key={p.productId} value={p.productId}>
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Button
-                variant="primary"
-                loading={isSubmitting && activeIntent === "hallucination_audit"}
-                disabled={isSubmitting || !auditProductId}
-                onClick={handleRunHallucinationAudit}
-              >
-                {isZh ? "🛡 检测该商品" : "🛡 Audit Selected"}
-              </Button>
-              <Button
-                loading={isSubmitting && activeIntent === "batch_hallucination_audit"}
-                disabled={isSubmitting}
-                onClick={handleRunBatchHallucinationAudit}
-              >
-                {isZh ? "⚡ 批量扫描 Top 3 SKU 告警" : "⚡ Batch Scan Top 3 SKUs"}
-              </Button>
-            </InlineStack>
-
-            {batchAudits && batchAudits.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>
-                  {isZh
-                    ? `批量扫描完成：共检测 ${batchAudits.length} 个 SKU，发现 ${batchAudits.filter((a) => a.status === "PRICE_MISMATCH" || a.status === "CURRENCY_MISMATCH").length} 个存在价格/币种不一致，${batchAudits.filter((a) => a.status === "PRICE_NOT_FOUND" || a.status === "CURRENCY_AMBIGUOUS").length} 个未被索引或币种不明确`
-                    : `Batch Scan Complete: ${batchAudits.filter((a) => a.status === "PRICE_MISMATCH" || a.status === "CURRENCY_MISMATCH").length} mismatch(es), ${batchAudits.filter((a) => a.status === "PRICE_NOT_FOUND" || a.status === "CURRENCY_AMBIGUOUS").length} unindexed/ambiguous out of ${batchAudits.length} SKUs`}
-                </div>
-                {batchAudits.map((item, idx) => {
-                  const isMismatch =
-                    item.status === "PRICE_MISMATCH" || item.status === "CURRENCY_MISMATCH";
-                  const isNotice =
-                    item.status === "PRICE_NOT_FOUND" || item.status === "CURRENCY_AMBIGUOUS";
-                  return (
-                  <div
-                    key={`${item.productTitle}-${idx}`}
-                    style={{
-                      padding: 12,
-                      borderRadius: 10,
-                      border: isMismatch
-                        ? "1px solid #fecaca"
-                        : isNotice
-                          ? "1px solid #fde68a"
-                          : "1px solid #a7f3d0",
-                      background: isMismatch ? "#fef2f2" : isNotice ? "#fffbeb" : "#ecfdf5",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
-                        {item.productTitle} ({item.accuracyScore}/100)
-                      </div>
-                      <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
-                        Shopify: <strong>{item.actualPrice}</strong> · AI:{" "}
-                        <strong>{item.aiClaimedPrice}</strong>
-                        {item.discrepancies[0] ? ` — ${item.discrepancies[0]}` : ""}
-                      </div>
-                    </div>
-                    <Button
-                      size="slim"
-                      variant={isMismatch ? "primary" : "secondary"}
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        const fd = new FormData();
-                        fd.append("intent", "apply_fix");
-                        fd.append("skipSim", "true");
-                        fd.append("query", item.productTitle);
-                        fd.append("engine", engine);
-                        fd.append("productTitle", item.productTitle);
-                        fd.append(
-                          "missingSignals",
-                          `Ensure verified price (${item.actualPrice}) and specs are explicitly grounded: ${item.discrepancies.join("; ")}`
-                        );
-                        submit(fd, { method: "post" });
-                      }}
-                    >
-                      {isZh ? "✦ 一键纠偏" : "✦ 1-Click Fix"}
-                    </Button>
-                  </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {hallucinationAudit && (() => {
-              const isMismatch =
-                hallucinationAudit.status === "PRICE_MISMATCH" ||
-                hallucinationAudit.status === "CURRENCY_MISMATCH";
-              const isNotice =
-                hallucinationAudit.status === "PRICE_NOT_FOUND" ||
-                hallucinationAudit.status === "CURRENCY_AMBIGUOUS";
-              return (
-              <div
-                style={{
-                  padding: 14,
-                  borderRadius: 10,
-                  border: isMismatch
-                    ? "1px solid #fecaca"
-                    : isNotice
-                      ? "1px solid #fde68a"
-                      : "1px solid #a7f3d0",
-                  background: isMismatch ? "#fef2f2" : isNotice ? "#fffbeb" : "#ecfdf5",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 10,
-                }}
-              >
-                <InlineStack align="space-between" blockAlign="center">
-                  <strong>
-                    {hallucinationAudit.productTitle} —{" "}
-                    {isZh ? "信息准确率" : "Accuracy"}: {hallucinationAudit.accuracyScore}/100
-                  </strong>
-                  <Badge
-                    tone={
-                      isMismatch ? "critical" : isNotice ? "attention" : "success"
-                    }
-                  >
-                    {hallucinationAudit.status === "PASS"
-                      ? isZh
-                        ? "✓ 价格与币种一致"
-                        : "✓ Grounded & Accurate"
-                      : hallucinationAudit.status === "PRICE_NOT_FOUND"
-                        ? isZh
-                          ? "ℹ 未被 AI 索引价格"
-                          : "ℹ Price Not Indexed"
-                        : hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
-                          ? isZh
-                            ? "ℹ 币种符号不明确"
-                            : "ℹ Currency Ambiguous"
-                          : hallucinationAudit.status === "CURRENCY_MISMATCH"
-                            ? isZh
-                              ? "⚠ 币种不一致"
-                              : "⚠ Currency Mismatch"
-                            : isZh
-                              ? "⚠ 价格不一致风险"
-                              : "⚠ Price Discrepancy"}
-                  </Badge>
-                </InlineStack>
-                <div style={{ fontSize: 12, color: "#334155" }}>
-                  <strong>{isZh ? "Shopify 真实价格：" : "Verified Shopify Price: "}</strong>
-                  {hallucinationAudit.actualPrice} ·{" "}
-                  <strong>{isZh ? "AI 盲测返回价格：" : "Live AI Answer Price: "}</strong>
-                  {hallucinationAudit.aiClaimedPrice} ·{" "}
-                  <span style={{ color: "#64748b" }}>{hallucinationAudit.engineLabel}</span>
-                </div>
-                {Array.isArray(hallucinationAudit.citations) && hallucinationAudit.citations.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {hallucinationAudit.citations.map((url: string, idx: number) => {
-                      let host = `Source #${idx + 1}`;
-                      try {
-                        host = new URL(url).hostname.replace(/^www\./, "");
-                      } catch {
-                        // ignore
-                      }
-                      return (
-                        <a
-                          key={idx}
-                          href={url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{
-                            fontSize: 11,
-                            color: "#0369a1",
-                            background: "#e0f2fe",
-                            padding: "2px 8px",
-                            borderRadius: 6,
-                            textDecoration: "none",
-                          }}
-                        >
-                          {host} ↗
-                        </a>
-                      );
-                    })}
-                  </div>
-                )}
-                {hallucinationAudit.rawAiAnswer && (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: "#334155",
-                      background: "#ffffff",
-                      border: "1px solid #e2e8f0",
-                      borderRadius: 8,
-                      padding: "8px 10px",
-                    }}
-                  >
-                    <strong style={{ display: "block", marginBottom: 4, color: "#0f172a" }}>
-                      {isZh ? "📄 AI 盲测原始回答（可复现证据）：" : "📄 Raw Live AI Web Answer (Verifiable Evidence):"}
-                    </strong>
-                    {hallucinationAudit.rawAiAnswer}
-                  </div>
-                )}
-                {hallucinationAudit.discrepancies.length > 0 && (
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#991b1b" }}>
-                    {hallucinationAudit.discrepancies.map((d, i) => (
-                      <li key={i}>{d}</li>
-                    ))}
-                  </ul>
-                )}
-                <div style={{ fontSize: 12, color: "#065f46" }}>
-                  <strong>{isZh ? "纠偏建议：" : "Recommended Fix: "}</strong>
-                  {hallucinationAudit.correctionSummary}
-                </div>
-                <div>
-                  <Button
-                    size="slim"
-                    variant="primary"
-                    loading={isSubmitting && activeIntent === "apply_fix"}
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      const fd = new FormData();
-                      fd.append("intent", "apply_fix");
-                      fd.append("skipSim", "true");
-                      fd.append("query", hallucinationAudit.productTitle);
-                      fd.append("engine", engine);
-                      fd.append("productTitle", hallucinationAudit.productTitle);
-                      fd.append(
-                        "missingSignals",
-                        `Ensure verified price (${hallucinationAudit.actualPrice}) and specs are explicitly grounded: ${hallucinationAudit.discrepancies.join("; ")}`
-                      );
-                      submit(fd, { method: "post" });
-                    }}
-                  >
-                    {isZh
-                      ? "✦ 一键纠偏写回标准 JSON-LD 与 FAQ"
-                      : "✦ 1-Click Ground Specs & Price in JSON-LD"}
-                  </Button>
-                </div>
-              </div>
-              );
-            })()}
-
-            {data.recentAlerts && data.recentAlerts.length > 0 && (
-              <div style={{ marginTop: 8, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
-                  {isZh
-                    ? `📋 历史价格/币种告警记录（待处理优先 · 最近 ${data.recentAlerts.length} 条）`
-                    : `📋 Recent Price & Currency Alerts (Open first · Last ${data.recentAlerts.length})`}
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  {data.recentAlerts.map((a) => (
-                    <div
-                      key={a.id}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: 8,
-                        padding: "8px 10px",
-                        borderRadius: 8,
-                        background: a.fixed ? "#f8fafc" : "#fef2f2",
-                        border: a.fixed ? "1px solid #e2e8f0" : "1px solid #fecaca",
-                        fontSize: 12,
-                      }}
-                    >
-                      <div>
-                        <strong>{a.productTitle}</strong>{" "}
-                        <span style={{ color: "#64748b" }}>
-                          ({a.engine} · {a.errorType} · {a.createdAt.slice(0, 10)})
-                        </span>{" "}
-                        · Shopify: <strong>{a.verifiedValue}</strong> vs AI:{" "}
-                        <strong>{a.aiClaimedValue}</strong>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <Badge tone={a.fixed ? "success" : "critical"}>
-                          {a.fixed
-                            ? isZh
-                              ? "✓ 已复查关闭"
-                              : "✓ Verified Closed"
-                            : isZh
-                              ? "待修复复查"
-                              : "Open · Needs Re-audit"}
-                        </Badge>
-                        {!a.fixed && (() => {
-                          const matchedProd = data.storeProducts.find(
-                            (p) =>
-                              (a.productId && p.productId === a.productId) ||
-                              p.title === a.productTitle
-                          );
-                          const targetId = a.productId || matchedProd?.productId || "";
-                          if (!targetId) return null;
-                          const isThisAuditing =
-                            isSubmitting &&
-                            activeIntent === "hallucination_audit" &&
-                            String(navigation.formData?.get("productId") || "") === targetId;
-                          return (
-                            <Button
-                              size="slim"
-                              variant="secondary"
-                              disabled={isSubmitting}
-                              loading={isThisAuditing}
-                              onClick={() => {
-                                const fd = new FormData();
-                                fd.append("intent", "hallucination_audit");
-                                fd.append("engine", a.engine || engine);
-                                fd.append("productId", targetId);
-                                submit(fd, { method: "post" });
-                              }}
-                            >
-                              {isZh ? "↻ 立即复查 (1 次查询)" : "↻ Re-audit (1 Query)"}
-                            </Button>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </BlockStack>
-        </Card>
 
       </BlockStack>
     </Page>

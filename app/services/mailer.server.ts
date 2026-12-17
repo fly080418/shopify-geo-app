@@ -99,21 +99,22 @@ export async function sendPriceAlertEmail(params: {
   aiQuotedPrice: string;
   engine: string;
 }): Promise<MailSendResult> {
+  const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const html = `
     <div style="font-family:Inter,system-ui,sans-serif;max-width:600px;margin:0 auto;color:#0f172a;">
       <div style="padding:12px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;color:#991b1b;font-weight:700;margin-bottom:16px;">
-        ⚠ AI Price Hallucination Alert · ${params.shop}
+        ⚠ AI Price Hallucination Alert · ${escape(params.shop)}
       </div>
       <p style="font-size:14px;line-height:1.6;">
-        RankPulse Price Error Guard detected a price discrepancy on <strong>${params.engine}</strong> for:
+        RankPulse Price Error Guard detected a price discrepancy on <strong>${escape(params.engine)}</strong> for:
       </p>
       <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;">
-        <div><strong>Product:</strong> ${params.productTitle}</div>
-        <div><strong>Shopify Live Price:</strong> ${params.shopifyPrice}</div>
-        <div style="color:#dc2626;"><strong>AI Quoted Price:</strong> ${params.aiQuotedPrice}</div>
+        <div><strong>Product:</strong> ${escape(params.productTitle)}</div>
+        <div><strong>Shopify Live Price:</strong> ${escape(params.shopifyPrice)}</div>
+        <div style="color:#dc2626;"><strong>AI Quoted Price:</strong> ${escape(params.aiQuotedPrice)}</div>
       </div>
       <p style="margin-top:16px;font-size:13px;color:#475569;">
-        Open RankPulse → AI Citation Lab in your Shopify Admin to apply a 1-click fix and re-audit.
+        Open RankPulse → AI Shopping Monitor in Shopify Admin to review the source and recheck.
       </p>
     </div>
   `;
@@ -121,7 +122,7 @@ export async function sendPriceAlertEmail(params: {
 
   return sendTransactionalEmail({
     to: params.to,
-    subject: `[Price Error Guard] AI quoted wrong price for ${params.productTitle}`,
+    subject: `[Price Error Guard] Review AI quote for ${params.productTitle}`,
     html,
     text,
   });

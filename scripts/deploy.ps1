@@ -39,7 +39,7 @@ Get-Content $envFile | ForEach-Object {
 $serviceName = if ($Env -eq "prod") { "rankpulse-geo" } else { "rankpulse-geo-staging" }
 $envPairs = @(
   "NODE_ENV=production",
-  "SCOPES=read_products,write_products,write_app_proxy",
+  "SCOPES=read_products,write_products,write_app_proxy,read_metaobjects",
   "LLM_API_BASE_URL=$($vars['LLM_API_BASE_URL'])",
   "LLM_MODEL=$($vars['LLM_MODEL'])",
   "LLM_API_KEY=$($vars['LLM_API_KEY'])",
@@ -52,7 +52,10 @@ if ($vars.ContainsKey("SHOPIFY_APP_URL") -and $vars["SHOPIFY_APP_URL"]) {
   $envPairs += "SHOPIFY_APP_URL=$($vars['SHOPIFY_APP_URL'])"
 }
 
-$envArg = ($envPairs -join ",")
+foreach ($key in @("CRON_SECRET", "CRON_MAX_CHECKS", "CRON_MIN_INTERVAL_HOURS", "RESEND_API_KEY", "MAIL_FROM", "PERPLEXITY_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "SERPAPI_API_KEY")) {
+  if ($vars[$key]) { $envPairs += "$key=$($vars[$key])" }
+}
+$envArg = "^~^" + ($envPairs -join "~")
 
 Write-Host ">>> 正在一键部署 [$Env] 到 Cloud Run 服务: $serviceName ($Region)..." -ForegroundColor Cyan
 Set-Location $root
@@ -62,6 +65,7 @@ gcloud run deploy $serviceName `
   --allow-unauthenticated `
   --min-instances 0 `
   --max-instances 2 `
-  --set-env-vars "$envArg"
+  --update-env-vars "$envArg"
 
+if ($LASTEXITCODE -ne 0) { throw "Cloud Run deployment failed." }
 Write-Host ">>> 部署完成！" -ForegroundColor Green

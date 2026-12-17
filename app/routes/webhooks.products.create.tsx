@@ -22,7 +22,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   let quotaClaimed = false;
   try {
     const settings = await getMonthlyShopSettings(shop);
-    if (!settings || !settings.autoOptimize || !admin) {
+    if (!settings.autoOptimize || !["PRO", "SCALE"].includes(settings.plan) || !admin) {
       return new Response(null, { status: 200 });
     }
 

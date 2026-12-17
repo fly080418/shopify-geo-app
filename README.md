@@ -14,12 +14,13 @@
     - `PRICE_MISMATCH` (AI quotes wrong amount)
     - `CURRENCY_MISMATCH` (same number, wrong currency, e.g. `20 EUR` vs `20 USD`)
     - `CURRENCY_AMBIGUOUS` (ambiguous symbol like `$` or `¥` without explicit ISO code)
-    - `PRICE_NOT_FOUND` (price not yet indexed by AI search)
+    - `PRICE_NOT_FOUND` (no price in this answer)
+    - INCONCLUSIVE (uncertain source, multiple prices, or a variant range)
   - Displays verifiable **Raw AI Answer** & **Source Citations** (clickable domains) and persists evidence in `HallucinationAlert`.
 - **1-Click Grounded Fix + Verified Re-Audit Closure**:
   - Writes verified `Product + Offer / AggregateOffer + FAQPage + ImageObject` JSON-LD into secure **App-Owned Metafields** (`$app:geo`).
   - Applying a fix never prematurely marks an alert as resolved; alerts auto-close (`fixed: true`) only after a same-engine live re-audit confirms the discrepancy is resolved.
-- **High-Ticket Batch Scanner**: Scans up to 2 pages (100 SKUs) sorted by price to audit the top 3 highest-value SKUs in one click.
+- **High-Ticket Batch Scanner**: Checks up to three products with the highest starting prices among the first 100 products. Only selected products consume queries.
 
 ### 2. 🔍 Live AI Visibility Observations & Competitor Gap Analysis
 - **Top 10 Live Observation**: Runs real-time web queries for target buyer prompts, detects your store's exact position (`#1–#10`) using word-boundary/domain matching, displays Top 5 competing brands, and tracks historical rank trends (`RankHistory` + SVG trend chart).
@@ -56,7 +57,7 @@
   - **Prospect Audit Generator**: Run live Perplexity pitch audits for prospective clients without installing the app, printable as white-label PDFs.
 
 ### 7. Scheduled AI Rank Monitor (`/cron/monitor`)
-- Stateless endpoint for Cloud Scheduler / external cron: re-runs `checkLiveAiRank` for every `(shop, keyword, engine)` pair seen in recent history that is older than `CRON_MIN_INTERVAL_HOURS` (default 24h), appends `RankHistory`, and returns a compact JSON summary.
+- Paid-shop endpoint for Cloud Scheduler / external cron: re-runs `checkLiveAiRank` for every `(shop, keyword, engine)` pair seen in recent history that is older than `CRON_MIN_INTERVAL_HOURS` (default 24h), appends `RankHistory`, and returns a compact JSON summary.
 - Auth via `x-cron-secret` header (or `?secret=`) matched against `CRON_SECRET`; capped at `CRON_MAX_CHECKS` (default 10, max 50) checks per invocation.
 - Example Cloud Scheduler job: `gcloud scheduler jobs create http rankpulse-monitor --schedule="0 6 * * *" --uri="https://<app-url>/cron/monitor" --headers="x-cron-secret=..." --http-method=POST`.
 
@@ -118,3 +119,11 @@ npx shopify app deploy
 ```
 
 For Google Cloud Run deployment details, see [DEPLOY_GCP.md](./DEPLOY_GCP.md).
+
+## Shopping Monitor rollout
+
+- Generate Prisma Client and apply the additive ShopSettings columns (lastPriceCheckAt, monitorCursor) before serving this release. The existing startup bootstrap includes both fields. Back up PostgreSQL before deployment.
+- Configure CRON_SECRET, a Perplexity provider, RESEND_API_KEY and MAIL_FROM (a verified sender). Schedule authenticated POST requests to /cron/monitor. Each call selects up to five due paid stores by default, rotates one optimized product per store, and checks the latest Shopify data. Adjust invocation frequency for your store count.
+- Enable email in AI Shopping Monitor. Only new scheduled mismatches trigger emails. A verified match closes the corresponding product and engine issue. Ambiguous evidence leaves it open. Mixed sources and variable prices need manual review.
+- Image credits now debit monthly allowance first and purchased balance second. Historical purchased consumption was not tracked separately. Reconcile legacy balances using available billing records before rollout. No historical balance is automatically clawed back.
+- Local checks with Node 22.13+ or 24: run npm test, npm run typecheck and npm run build. On a development shop, verify a paid plan, a single-price product, a variable-price product, a repeated mismatch, recovery, email delivery, and a one-time purchase with its webhook replay.

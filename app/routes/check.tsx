@@ -1,3 +1,4 @@
+import { samplePrice } from "../services/price-evidence";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -343,16 +344,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const effectiveKeyword = keyword || crawl.suggestedKeyword;
       const keywordAutoDetected = !keyword;
 
-      // 解析可选单品与价格（如 "Wool Runner $98"）做门外免费 Price Error Guard 盲测
-      let parsedSampleTitle = "";
-      let parsedSamplePrice = "";
-      if (sampleProductRaw) {
-        const pm = sampleProductRaw.match(/(?:\$|USD\s*)?(\d+(?:\.\d{1,2})?)/i);
-        if (pm) {
-          parsedSamplePrice = pm[1];
-          parsedSampleTitle = sampleProductRaw.replace(/(?:\$|USD\s*)?\d+(?:\.\d{1,2})?/i, "").trim() || sampleProductRaw;
-        }
-      }
+      const sample = samplePrice(sampleProductRaw);
+      const parsedSampleTitle = sample?.title ?? "";
+      const parsedSamplePrice = sample?.price ?? "";
 
       const [result, priceAudit] = await Promise.all([
         checkLiveAiRank({
@@ -1558,11 +1552,11 @@ export default function PublicAiVisibilityCheck() {
                       color: "#FFFFFF",
                     }}
                   >
-                    {lastChecked.priceAudit.status === "PASS" ? "✓ Price Verified" : `⚠ ${lastChecked.priceAudit.status}`}
+                    {lastChecked.priceAudit.status === "PASS" ? "✓ Matches your input" : `⚠ ${lastChecked.priceAudit.status}`}
                   </span>
                 </div>
                 <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.6 }}>
-                  Your Live Price: <strong>{lastChecked.priceAudit.actualPrice}</strong> · AI ({lastChecked.priceAudit.engineLabel}) Quoted:{" "}
+                  Your entered price: <strong>{lastChecked.priceAudit.actualPrice}</strong> · AI ({lastChecked.priceAudit.engineLabel}) Quoted:{" "}
                   <strong style={{ color: lastChecked.priceAudit.status === "PASS" ? "#047857" : "#DC2626" }}>
                     {lastChecked.priceAudit.aiClaimedPrice || "Not quoted"}
                   </strong>

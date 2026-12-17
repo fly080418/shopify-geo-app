@@ -39,6 +39,8 @@ model ShopSettings {
   quotaResetAt        DateTime @default(now())
   weeklyReportEmail   String   @default("")
   weeklyReportEnabled Boolean  @default(false)
+  lastPriceCheckAt    DateTime?
+  monitorCursor       String   @default("")
   targetLanguage      String   @default("English")
   brandVoice         String   @default("Professional")
   autoOptimize       Boolean  @default(false)
@@ -49,6 +51,7 @@ model ShopSettings {
   collectionsJson     String   @default("[]")
   updatedAt           DateTime @updatedAt
   createdAt          DateTime @default(now())
+  @@index([lastPriceCheckAt, shop])
 }
 
 model ProductGeoRecord {

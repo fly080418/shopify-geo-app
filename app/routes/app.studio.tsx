@@ -1,3 +1,5 @@
+import { claimImageCredits, refundImageCredits } from "../services/image-credits.server";
+import { verifiedPack } from "../services/credit-policy";
 import { useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
@@ -123,7 +125,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
                     status
                     test
                     price {
-                      amount
+                    amount currencyCode
                     }
                   }
                 }
@@ -136,7 +138,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
               node?: {
                 status?: string;
                 test?: boolean;
-                price?: { amount?: string | number };
+                price?: { amount?: string | number; currencyCode?: string };
               } | null;
             };
           };
@@ -145,12 +147,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           if (node?.status === "ACTIVE" && (!node.test || allowTestCharges)) {
             // 严格按 Shopify 返回的实付金额反推档位，并在同一数据库事务内防重放 + 发放积分
             const paidAmount = parseFloat(String(node.price?.amount || "0"));
-            const matchedPack =
-              paidAmount >= IMAGE_PACKS.value.priceUsd - 0.01
-                ? IMAGE_PACKS.value
-                : paidAmount >= IMAGE_PACKS.lite.priceUsd - 0.01
-                  ? IMAGE_PACKS.lite
-                  : null;
+              const matchedPack = verifiedPack(node, Object.values(IMAGE_PACKS), allowTestCharges);
             if (matchedPack) {
               const [, updatedSettings] = await prisma.$transaction([
                 prisma.processedCharge.create({
@@ -332,11 +329,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     for (const target of targets) {
       // 每张图独立原子预扣，防止并发超发；单张失败自动回滚并继续下一张
-      const claimed = await prisma.shopSettings.updateMany({
-        where: { shop, imageGenCount: { lte: imageGenLimit - creditCost } },
-        data: { imageGenCount: { increment: creditCost } },
-      });
-      if (claimed.count === 0) break;
+      const claimed = await claimImageCredits(shop, creditCost);
+      if (!claimed) break;
 
       try {
         const result = await generateTemplateProductImage({
@@ -367,9 +361,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         });
       } catch (itemErr) {
         console.error(`Batch image failed for ${target.title}:`, itemErr);
-        await prisma.shopSettings
-          .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
-          .catch(() => {});
+        await refundImageCredits(shop, claimed);
       }
     }
 
@@ -383,14 +375,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "one_click_optimize") {
-    const settings = await getMonthlyShopSettings(shop);
-    const imageGenLimit =
-      (IMAGE_GEN_LIMITS[settings.plan] ?? 4) + settings.extraImageCredits;
-    const claimed = await prisma.shopSettings.updateMany({
-      where: { shop, imageGenCount: { lte: imageGenLimit - creditCost } },
-      data: { imageGenCount: { increment: creditCost } },
-    });
-    if (claimed.count === 0) {
+    const claimed = await claimImageCredits(shop, creditCost);
+    if (!claimed) {
       return json(
         {
           ok: false,
@@ -404,9 +390,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const autoSync = formData.get("autoSync") === "true";
     const target = productId ? await fetchShopifyProductById(admin, productId).catch(() => null) : null;
     if (!target) {
-      await prisma.shopSettings
-        .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
-        .catch(() => {});
+      await refundImageCredits(shop, claimed);
       return json({ ok: false, error: "Product not found." }, { status: 404 });
     }
 
@@ -456,9 +440,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           : `1-Click Smart Optimize complete! Generated 2K "${bestConcept?.title}" image — click Sync to apply to Shopify.`,
       });
     } catch (err) {
-      await prisma.shopSettings
-        .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
-        .catch(() => {});
+      await refundImageCredits(shop, claimed);
       return json(
         {
           ok: false,
@@ -560,14 +542,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   // 原子条件预扣图片积分（防止双标签页并发刷图），失败自动回滚
-  const settings = await getMonthlyShopSettings(shop);
-  const imageGenLimit =
-    (IMAGE_GEN_LIMITS[settings.plan] ?? 4) + settings.extraImageCredits;
-  const claimed = await prisma.shopSettings.updateMany({
-    where: { shop, imageGenCount: { lte: imageGenLimit - creditCost } },
-    data: { imageGenCount: { increment: creditCost } },
-  });
-  if (claimed.count === 0) {
+    const claimed = await claimImageCredits(shop, creditCost);
+  if (!claimed) {
     return json(
       {
         ok: false,
@@ -583,9 +559,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const customNote = String(formData.get("customNote") || "");
   const target = productId ? await fetchShopifyProductById(admin, productId).catch(() => null) : null;
   if (!target) {
-    await prisma.shopSettings
-      .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
-      .catch(() => {});
+      await refundImageCredits(shop, claimed);
     return json({ ok: false, error: "Product not found." }, { status: 404 });
   }
 
@@ -610,9 +584,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       message: `Generated 2K product image (${result.size}) with Seedream!`,
     });
   } catch (err) {
-    await prisma.shopSettings
-      .update({ where: { shop }, data: { imageGenCount: { decrement: creditCost } } })
-      .catch(() => {});
+      await refundImageCredits(shop, claimed);
     return json(
       {
         ok: false,
@@ -821,7 +793,7 @@ export default function AiImageStudioPage() {
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span className={`rp-pill ${remainingCredits > 0 ? "rp-pill-green" : "rp-pill-red"}`}>
-              {isZh ? "AI 生图额度" : "AI Image Credits"}: {data.imageGenCount} / {data.imageGenLimit}
+              {isZh ? "AI 生图额度" : "AI Image Credits"}: {remainingCredits} {isZh ? "可用" : "available"} · {data.extraImageCredits} {isZh ? "已购余额" : "purchased remaining"}
             </span>
             <span style={{ fontSize: 12, color: "#64748b" }}>
               {isZh

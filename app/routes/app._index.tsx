@@ -282,7 +282,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "settings") {
     const targetLanguage = String(formData.get("targetLanguage") || "English");
     const brandVoice = String(formData.get("brandVoice") || "Professional");
-    const autoOptimize = formData.get("autoOptimize") === "true";
+    const autoOptimize = ["PRO", "SCALE"].includes(settings.plan) && formData.get("autoOptimize") === "true";
 
     await prisma.shopSettings.update({
       where: { shop },
@@ -1069,8 +1069,8 @@ export default function GeoDashboard() {
             </div>
             <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>
               {uiLocale === "zh"
-                ? "AI 搜索引擎报出错误价格会直接流失高意向订单。实时盲测 Perplexity / ChatGPT 报价，发现偏差一键纠偏并复查验证。"
-                : "Stop AI engines from quoting wrong prices for your SKUs. Run live blind audits on Perplexity & ChatGPT, fix discrepancies in 1 click, and re-verify."}
+                ? "对比 Shopify 与 AI 搜索报价，查看引用来源，更新商品数据后再次核实。"
+                : "Compare AI quotes with Shopify, inspect the cited product page and recheck after updating your data."}
             </div>
           </div>
           <Link
@@ -1563,7 +1563,8 @@ export default function GeoDashboard() {
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#0f172a", fontWeight: 600, cursor: "pointer" }}>
             <input
               type="checkbox"
-              checked={autoOptimize}
+                  disabled={!["PRO", "SCALE"].includes(data.plan)}
+                  checked={["PRO", "SCALE"].includes(data.plan) && autoOptimize}
               onChange={(e) => setAutoOptimize(e.target.checked)}
             />
             <span>{t.autoPilot}</span>

@@ -28,7 +28,7 @@ export default function AppLayout() {
           GEO Dashboard
         </Link>
         <Link to="/app/studio">AI Image Studio</Link>
-        <Link to="/app/citation">AI Citation Lab</Link>
+        <Link to="/app/citation">AI Shopping Monitor</Link>
         <Link to="/app/knowledge">Knowledge Base Audit</Link>
         <Link to="/app/llms">llms.txt Directory</Link>
         <Link to="/app/billing">Plans &amp; Billing</Link>

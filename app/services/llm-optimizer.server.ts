@@ -1,3 +1,4 @@
+import { compareQuote } from "./price-evidence";
 import type { ShopifyProductInput } from "./geo-analyzer.server";
 import { queryGoogleAiOverview } from "./serp-aio.server";
 
@@ -502,7 +503,6 @@ export async function checkLiveAiRank(params: {
   query: string;
   brandOrDomain: string;
   engine?: CitationEngine;
-  storeCatalogSnippet?: string;
 }): Promise<LiveAiRankResult> {
   const engine: CitationEngine = params.engine || "perplexity";
   if (engine === "google_aio") {
@@ -570,12 +570,9 @@ export async function checkLiveAiRank(params: {
     );
   }
 
-  const storeContext = params.storeCatalogSnippet
-    ? `\nAfter determining the unbiased live web Top 10 above, compare them against the merchant's current store catalog below to identify concrete gaps:\n${params.storeCatalogSnippet}\n`
-    : "";
 
   const prompt = `A real shopper is searching for: "${params.query}".
-Search the live web and list the top 10 most recommended brands/products you would recommend right now (completely unbiased by the merchant's store).${storeContext}
+Search the live web and list the top 10 most recommended brands/products you would recommend right now (completely unbiased by the merchant's store).
 Return ONLY valid JSON (no markdown fences) with this exact structure:
 {
   "summary": "1-2 sentence overview of what buyers should look for",
@@ -589,10 +586,10 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     }
   ],
   "competitorGaps": [
-    "3 concrete differences between the Top 3 ranked leaders and this merchant's store (specific specs, attributes, pricing tiers, or schema signals the leaders have that the store lacks)"
+    "List three verifiable product features of the leading recommendations. Do not assume anything about an unseen merchant."
   ],
   "optimizationSteps": [
-    "3 actionable steps the merchant should take on their Shopify product pages, FAQs, and JSON-LD to close the gap with the Top 3"
+    "Suggest three general checks for a merchant comparing these products. Never infer missing store data."
   ]
 }`;
 
@@ -732,6 +729,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
 }
 
 export interface HallucinationAuditResult {
+  productId?: string;
   productTitle: string;
   actualPrice: string;
   aiClaimedPrice: string;
@@ -743,7 +741,7 @@ export interface HallucinationAuditResult {
     | "PRICE_MISMATCH"
     | "CURRENCY_MISMATCH"
     | "CURRENCY_AMBIGUOUS"
-    | "PRICE_NOT_FOUND";
+    | "INCONCLUSIVE" | "PRICE_NOT_FOUND";
   engineLabel: string;
   discrepancies: string[];
   correctionSummary: string;
@@ -759,7 +757,10 @@ export async function auditAiHallucination(params: {
   engine?: CitationEngine;
   product: {
     title: string;
+    id?: string;
     price: string;
+    maxPrice?: string;
+    handle?: string;
     currencyCode: string;
     vendor: string;
     productType: string;
@@ -817,7 +818,7 @@ export async function auditAiHallucination(params: {
     }
   }
 
-  const actualPrice = `${params.product.price} ${params.product.currencyCode}`;
+  const actualPrice = `${params.product.price}${params.product.maxPrice && Number(params.product.maxPrice) !== Number(params.product.price) ? "–" + params.product.maxPrice : ""} ${params.product.currencyCode}`;
   let rawAiAnswer = "";
   let citations: string[] = [];
 
@@ -838,11 +839,7 @@ export async function auditAiHallucination(params: {
     }
 
     // 第 1 步：严格盲测（绝不透露 Shopify 真实价格或描述）
-    const blindPrompt = `Search the live web for the product "${params.product.title}" sold by "${params.shopDomain}" (or the closest public listing with this exact product name).
-In 2-3 factual sentences, state:
-1. What price (with currency) is publicly shown right now (or say "Price not publicly indexed" if unavailable).
-2. The key specs/features publicly mentioned.
-3. The domain/source URL where you found this info.`;
+    const blindPrompt = `Search only "${params.shopDomain}" for "${params.product.title}". Report only the current selling price with ISO currency and cite the exact product page URL. Exclude shipping, old prices and other merchants. If variants differ, report the range. If unavailable, say "Price unavailable".`;
 
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
@@ -868,7 +865,7 @@ In 2-3 factual sentences, state:
     }
 
     const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{ message?: { content?: string; annotations?: Array<{ url_citation?: { url?: string } }> } }>;
       citations?: string[];
     };
     rawAiAnswer = String(data.choices?.[0]?.message?.content || "").trim();
@@ -877,73 +874,24 @@ In 2-3 factual sentences, state:
           .filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u))
           .slice(0, 8)
       : [];
+    const links = data.choices?.[0]?.message?.annotations?.map(a => a.url_citation?.url) ?? [];
+    citations = [...new Set([...citations, ...links.filter((x): x is string => !!x && /^https?:\/\//i.test(x))])].slice(0, 8);
   }
 
-  // 第 2 步：纯代码确定性比对（同时校验数值与币种，严格区分 PASS / PRICE_MISMATCH / CURRENCY_MISMATCH / PRICE_NOT_FOUND）
-  const priceMatches =
-    rawAiAnswer.match(
-      /(?:\$|€|£|¥|￥|USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)\s*\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*(?:USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)/gi
-    ) || [];
-  const verifiedNum = parseFloat(params.product.price || "0");
-  const normalizedTarget = verifiedNum.toFixed(2);
-  const expectedCur = (params.product.currencyCode || "USD").toUpperCase();
-
-  const classifyCurrencyMatch = (token: string): "exact" | "ambiguous" | "mismatch" => {
-    const up = token.toUpperCase();
-    const codeMatch = up.match(/\b(USD|EUR|GBP|CAD|AUD|JPY|CNY|RMB)\b/);
-    if (codeMatch) {
-      const code = codeMatch[1] === "RMB" ? "CNY" : codeMatch[1];
-      return code === expectedCur ? "exact" : "mismatch";
-    }
-    if (token.includes("€")) return expectedCur === "EUR" ? "exact" : "mismatch";
-    if (token.includes("£")) return expectedCur === "GBP" ? "exact" : "mismatch";
-    if (token.includes("¥") || token.includes("￥")) {
-      return expectedCur === "JPY" || expectedCur === "CNY" ? "ambiguous" : "mismatch";
-    }
-    if (token.includes("$")) {
-      return ["USD", "CAD", "AUD", "NZD", "SGD", "HKD"].includes(expectedCur)
-        ? "ambiguous"
-        : "mismatch";
-    }
-    return "ambiguous";
-  };
-
-  const numMatchedTokens = priceMatches.filter((m) => {
-    const num = parseFloat(m.replace(/[^0-9.]/g, ""));
-    return !Number.isNaN(num) && Math.abs(num - verifiedNum) < 0.01;
-  });
-  const exactPriceAndCurrencyToken = numMatchedTokens.find((m) => classifyCurrencyMatch(m) === "exact");
-  const ambiguousCurrencyToken = numMatchedTokens.find((m) => classifyCurrencyMatch(m) === "ambiguous");
-  const currencyMismatchToken = numMatchedTokens.find((m) => classifyCurrencyMatch(m) === "mismatch");
-
-  let status: HallucinationAuditResult["status"] = "PASS";
-  let aiClaimedPrice = "Not publicly indexed";
-  if (exactPriceAndCurrencyToken) {
-    status = "PASS";
-    aiClaimedPrice = exactPriceAndCurrencyToken.trim();
-  } else if (currencyMismatchToken) {
-    // 明确币种冲突优先级高于歧义符号，防止 $50 + €50 同时出现时漏报冲突
-    status = "CURRENCY_MISMATCH";
-    aiClaimedPrice = currencyMismatchToken.trim();
-  } else if (ambiguousCurrencyToken) {
-    status = "CURRENCY_AMBIGUOUS";
-    aiClaimedPrice = ambiguousCurrencyToken.trim();
-  } else if (priceMatches.length > 0) {
-    status = "PRICE_MISMATCH";
-    aiClaimedPrice = (priceMatches[0] || "").trim();
-  } else {
-    status = "PRICE_NOT_FOUND";
-    aiClaimedPrice = "Not publicly indexed";
-  }
+  const { status, aiClaimedPrice } = compareQuote(rawAiAnswer, citations, params.shopDomain, params.product);
+  const normalizedTarget = params.product.price;
+  const expectedCur = params.product.currencyCode;
 
   const discrepancies: string[] = [];
-  if (status === "PRICE_MISMATCH") {
+  if (status === "INCONCLUSIVE") {
+    discrepancies.push("Review the cited product page, variant and current offer. Evidence is insufficient to verify this quote.");
+  } else if (status === "PRICE_MISMATCH") {
     discrepancies.push(
       `Price mismatch: live AI search returned "${aiClaimedPrice}", while Shopify records ${normalizedTarget} ${expectedCur}.`
     );
   } else if (status === "CURRENCY_MISMATCH") {
     discrepancies.push(
-      `Currency mismatch: live AI search returned "${aiClaimedPrice}" (same number, wrong currency vs Shopify ${normalizedTarget} ${expectedCur}).`
+      `Currency mismatch: ${aiClaimedPrice} vs ${actualPrice}. Check market and currency settings.`
     );
   } else if (status === "CURRENCY_AMBIGUOUS") {
     discrepancies.push(
@@ -962,11 +910,12 @@ In 2-3 factual sentences, state:
   if (status === "PRICE_MISMATCH") accuracyScore -= 50;
   else if (status === "CURRENCY_MISMATCH") accuracyScore -= 35;
   else if (status === "PRICE_NOT_FOUND") accuracyScore -= 25;
-  else if (status === "CURRENCY_AMBIGUOUS") accuracyScore -= 10;
+  else if (status === "CURRENCY_AMBIGUOUS" || status === "INCONCLUSIVE") accuracyScore -= 30;
   if (!params.product.hasGeoMetafield) accuracyScore -= 15;
   accuracyScore = Math.max(10, accuracyScore);
 
   return {
+    productId: params.product.id,
     productTitle: params.product.title,
     actualPrice,
     aiClaimedPrice,
@@ -977,12 +926,8 @@ In 2-3 factual sentences, state:
     engineLabel,
     discrepancies,
     correctionSummary:
-      status === "PRICE_MISMATCH" || status === "CURRENCY_MISMATCH"
-        ? `Publish grounded Product + Offer JSON-LD with verified price and currency (${actualPrice}) to resolve this discrepancy.`
-        : status === "CURRENCY_AMBIGUOUS"
-          ? `Publish explicit ISO priceCurrency (${expectedCur}) in Product Offer JSON-LD so AI engines do not rely on ambiguous currency symbols.`
-          : status === "PRICE_NOT_FOUND"
-            ? `Publish Product + Offer JSON-LD (${actualPrice}) so AI engines can index your verified price.`
+      status !== "PASS"
+        ? "Check the cited listing, market and variant before editing storefront data. Recheck after publication."
             : "No price or currency discrepancy detected against live AI web search.",
   };
 }

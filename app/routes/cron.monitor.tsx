@@ -1,3 +1,6 @@
+import { unauthenticated } from "../shopify.server";
+import { fetchShopifyProductById } from "../services/shopify-sync.server";
+import { recordPriceAudit } from "../services/price-alert.server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
@@ -41,14 +44,6 @@ function isAuthorized(request: Request): Response | null {
   return null;
 }
 
-function extractPriceFromSchema(schemaJsonLd: string): { price: string; currencyCode: string } {
-  const priceMatch = schemaJsonLd.match(/"price"\s*:\s*"?(\d+(?:\.\d{1,2})?)"?/i);
-  const currMatch = schemaJsonLd.match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/i);
-  return {
-    price: priceMatch ? priceMatch[1] : "",
-    currencyCode: currMatch ? currMatch[1].toUpperCase() : "USD",
-  };
-}
 
 async function runMonitor(request: Request): Promise<Response> {
   const maxChecksRaw = Number.parseInt(process.env.CRON_MAX_CHECKS || "10", 10);
@@ -79,7 +74,14 @@ async function runMonitor(request: Request): Promise<Response> {
     }
   }
 
-  const due = Array.from(latest.values()).filter((item) => now - item.createdAt.getTime() >= intervalMs);
+  const paid = await prisma.shopSettings.findMany({
+    where: { shop: { in: [...new Set(rows.map(r => r.shop))] }, plan: { not: "FREE" } },
+    select: { shop: true },
+  });
+  const active = new Set(paid.map(s => s.shop));
+  const due = Array.from(latest.values())
+    .filter(item => active.has(item.shop) && now - item.createdAt.getTime() >= intervalMs)
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   const rankResults: Array<{
     shop: string;
@@ -132,65 +134,44 @@ async function runMonitor(request: Request): Promise<Response> {
 
   // 2) Automated Price Error Guard Monitoring + Email Alerts
   const url = new URL(request.url);
-  const maxPriceAudits = Math.min(15, Math.max(1, Number(url.searchParams.get("priceLimit") || 5) || 5));
+  const maxPriceAudits = Math.min(15, Math.max(1, Math.floor(Number(url.searchParams.get("priceLimit")) || 5)));
   const targetShops = await prisma.shopSettings.findMany({
-    where: { OR: [{ plan: { not: "FREE" } }, { weeklyReportEnabled: true }] },
-    orderBy: { updatedAt: "asc" },
+    where: { plan: { not: "FREE" }, OR: [
+      { lastPriceCheckAt: null }, { lastPriceCheckAt: { lte: new Date(now - intervalMs) } },
+    ] },
+    orderBy: [{ lastPriceCheckAt: { sort: "asc", nulls: "first" } }, { shop: "asc" }],
     take: maxPriceAudits,
   });
 
   const priceResults: Array<{ shop: string; product: string; status: string; emailed: boolean }> = [];
   for (const s of targetShops) {
-    const product = await prisma.productGeoRecord.findFirst({
-      where: { shop: s.shop, isOptimized: true },
-      orderBy: { updatedAt: "desc" },
+    const selection = { shop: s.shop, isOptimized: true };
+    const orderBy = { productId: "asc" } as const;
+    const record = await prisma.productGeoRecord.findFirst({
+      where: { ...selection, productId: { gt: s.monitorCursor } }, orderBy,
+    }) ?? await prisma.productGeoRecord.findFirst({ where: selection, orderBy });
+    // Claim one interval atomically before any external calls, even for an empty shop.
+    const claim = await prisma.shopSettings.updateMany({
+      where: { shop: s.shop, plan: s.plan, lastPriceCheckAt: s.lastPriceCheckAt },
+      data: { lastPriceCheckAt: new Date(now), monitorCursor: record?.productId ?? "" },
     });
-    if (!product) continue;
-
-    const { price, currencyCode } = extractPriceFromSchema(product.schemaJsonLd || "");
-    if (!price) continue;
-
+    if (!claim.count || !record) continue;
     try {
-      const domain = s.primaryDomain || s.shop;
+      const { admin } = await unauthenticated.admin(s.shop);
+      const product = await fetchShopifyProductById(admin, record.productId);
+      if (!product) continue;
       const audit = await auditAiHallucination({
-        shopDomain: domain,
-        engine: "perplexity",
-        product: {
-          title: product.title,
-          price,
-          currencyCode,
-          vendor: domain.replace(/^www\./i, "").split(".")[0] || s.shop,
-          productType: "",
-          description: product.aiSummary || "",
-          hasGeoMetafield: product.isOptimized,
-        },
+        shopDomain: s.primaryDomain || s.shop, engine: "perplexity", product,
       });
-
-      const isError = audit.status === "PRICE_MISMATCH" || audit.status === "CURRENCY_MISMATCH";
+      const event = await recordPriceAudit(s.shop, record.productId, "perplexity", audit);
       let emailed = false;
-
-      if (isError) {
-        await prisma.hallucinationAlert.create({
-          data: {
-            shop: s.shop,
-            productId: product.productId,
-            productTitle: product.title,
-            engine: "perplexity",
-            errorType: audit.status === "CURRENCY_MISMATCH" ? "currency_discrepancy" : "price_discrepancy",
-            aiClaimedValue: audit.aiClaimedPrice || "Unknown",
-            verifiedValue: `${price} ${currencyCode}`,
-            rawAnswer: (audit.rawAiAnswer || "").slice(0, 1500),
-            citationsJson: JSON.stringify(audit.citations || []),
-            fixed: false,
-          },
-        });
-
+      if (event === "opened") {
         if (s.weeklyReportEnabled && s.weeklyReportEmail) {
           const mailRes = await sendPriceAlertEmail({
             to: s.weeklyReportEmail,
             shop: s.shop,
             productTitle: product.title,
-            shopifyPrice: `${price} ${currencyCode}`,
+            shopifyPrice: audit.actualPrice,
             aiQuotedPrice: audit.aiClaimedPrice || audit.status,
             engine: audit.engineLabel || "Perplexity Sonar",
           });

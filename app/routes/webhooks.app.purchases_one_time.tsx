@@ -1,36 +1,32 @@
 import type { ActionFunctionArgs } from "@remix-run/node";
-import { authenticate } from "../shopify.server";
+import { authenticate, IMAGE_PACKS } from "../shopify.server";
+import { verifiedPack, type Purchase } from "../services/credit-policy";
 import prisma from "../db.server";
 
-function resolveCreditsFromPackName(name: string): number {
-  const low = (name || "").toLowerCase();
-  if (low.includes("120")) return 120;
-  if (low.includes("40")) return 40;
-  const m = low.match(/(\d+)\s*(?:credit|image)/i);
-  if (m) {
-    const n = Number(m[1]);
-    if (Number.isInteger(n) && n > 0 && n <= 1000) return n;
-  }
-  return 0;
-}
 
 /**
  * 一次性图片加油包 Webhook 兜底 (app_purchases_one_time/update)
  * 防止商家付款后关闭页面或断网导致漏发积分；通过 ProcessedCharge 主键严格幂等防重复入账。
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop, payload } = await authenticate.webhook(request);
+  const { shop, payload, admin } = await authenticate.webhook(request);
 
   try {
     const purchase = (payload as { app_purchase_one_time?: { admin_graphql_api_id?: string; id?: string | number; name?: string; status?: string } })?.app_purchase_one_time;
     const status = String(purchase?.status || "").toUpperCase();
     const rawId = String(purchase?.admin_graphql_api_id || purchase?.id || "").trim();
     const chargeId = rawId.includes("/") ? rawId.split("/").pop() || rawId : rawId;
-    const credits = resolveCreditsFromPackName(String(purchase?.name || ""));
-
-    if (status !== "ACTIVE" || !chargeId || credits <= 0) {
-      return new Response(null, { status: 200 });
-    }
+    if (status !== "ACTIVE" || !/^\d+$/.test(chargeId)) return new Response(null, { status: 200 });
+    if (!admin) return new Response(null, { status: 503 });
+    const response = await admin.graphql(`#graphql
+      query VerifyPack($id: ID!) {
+        node(id: $id) { ... on AppPurchaseOneTime { status test price { amount currencyCode } } }
+      }`, { variables: { id: "gid://shopify/AppPurchaseOneTime/" + chargeId } });
+    const body = await response.json() as { data?: { node?: Purchase }; errors?: unknown[] };
+    if (body.errors?.length || !body.data?.node) throw new Error("Purchase verification unavailable");
+    const pack = verifiedPack(body.data.node, Object.values(IMAGE_PACKS), process.env.SHOPIFY_BILLING_TEST === "true");
+    if (!pack) return new Response(null, { status: 200 });
+    const credits = pack.credits;
 
     await prisma.$transaction(async (tx) => {
       const existing = await tx.processedCharge.findUnique({ where: { chargeId } });
