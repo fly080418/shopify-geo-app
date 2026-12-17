@@ -39,7 +39,7 @@ Get-Content $envFile | ForEach-Object {
 $serviceName = if ($Env -eq "prod") { "rankpulse-geo" } else { "rankpulse-geo-staging" }
 $envPairs = @(
   "NODE_ENV=production",
-  "SCOPES=read_products,write_products,write_app_proxy,read_metaobjects",
+  "SCOPES=read_products,write_products,write_app_proxy",
   "LLM_API_BASE_URL=$($vars['LLM_API_BASE_URL'])",
   "LLM_MODEL=$($vars['LLM_MODEL'])",
   "LLM_API_KEY=$($vars['LLM_API_KEY'])",
