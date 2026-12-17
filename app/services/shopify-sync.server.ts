@@ -420,7 +420,8 @@ export async function saveGeoSchemaMetafield(
     };
   };
 
-  const errors = json.data?.metafieldsSet?.userErrors || [];
+  if (!response.ok || !json.data?.metafieldsSet) throw new Error("Shopify did not confirm metafieldsSet");
+  const errors = json.data.metafieldsSet.userErrors || [];
   if (errors.length > 0) {
     throw new Error(
       `Shopify metafieldsSet error: ${errors.map((e) => e.message).join("; ")}`

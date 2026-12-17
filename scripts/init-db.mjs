@@ -15,6 +15,42 @@ async function main() {
 
     // 幂等补齐新增字段与新表（绕过 PgBouncer 下 prisma db push 偶尔挂起的问题）
     const ddlStatements = [
+      `CREATE TABLE IF NOT EXISTS ${s}."ProductJob" (
+    "id" BIGSERIAL NOT NULL,
+    "eventKey" TEXT NOT NULL,
+    "shop" TEXT NOT NULL,
+    "productId" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "state" TEXT NOT NULL DEFAULT 'pending',
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "runAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lease" TEXT NOT NULL DEFAULT '',
+    "reservedAt" TIMESTAMP(3),
+    "output" TEXT NOT NULL DEFAULT '',
+    "lastError" TEXT NOT NULL DEFAULT '',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ProductJob_pkey" PRIMARY KEY ("id")
+)`,
+      `CREATE TABLE IF NOT EXISTS ${s}."ApiUsage" (
+    "id" TEXT NOT NULL,
+    "shop" TEXT NOT NULL,
+    "day" TEXT NOT NULL,
+    "operation" TEXT NOT NULL,
+    "model" TEXT NOT NULL,
+    "calls" INTEGER NOT NULL DEFAULT 0,
+    "failures" INTEGER NOT NULL DEFAULT 0,
+    "costMicros" BIGINT NOT NULL DEFAULT 0,
+    "unpriced" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "ApiUsage_pkey" PRIMARY KEY ("id")
+)`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "ProductJob_eventKey_key" ON ${s}."ProductJob"("eventKey")`,
+      `CREATE INDEX IF NOT EXISTS "ProductJob_state_runAt_idx" ON ${s}."ProductJob"("state", "runAt")`,
+      `CREATE INDEX IF NOT EXISTS "ProductJob_shop_productId_id_idx" ON ${s}."ProductJob"("shop", "productId", "id")`,
+      `CREATE INDEX IF NOT EXISTS "ApiUsage_day_idx" ON ${s}."ApiUsage"("day")`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "ApiUsage_shop_day_operation_model_key" ON ${s}."ApiUsage"("shop", "day", "operation", "model")`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "primaryDomain" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "imageGenCount" INTEGER NOT NULL DEFAULT 0`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "aiQueryCount" INTEGER NOT NULL DEFAULT 0`,
@@ -134,6 +170,8 @@ async function main() {
 
     // 开启全表 Row Level Security（防 Supabase Data API / anon key 未授权扫库；Prisma 服务端直连不受影响）
     const rlsTables = [
+      "ProductJob",
+      "ApiUsage",
       "Session",
       "ShopSettings",
       "ProductGeoRecord",

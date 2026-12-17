@@ -1,0 +1,157 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac, randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+
+const url = new URL(process.env.DATABASE_URL || "file:///");
+if (!["localhost", "127.0.0.1"].includes(url.hostname) || url.searchParams.get("schema") !== "rp_test")
+  throw new Error("Use an isolated local PostgreSQL instance with schema=rp_test");
+Object.assign(process.env, {
+  SHOPIFY_API_KEY: "local-app",
+  SHOPIFY_API_SECRET: randomUUID(),
+  SHOPIFY_APP_URL: "https://test.invalid",
+  ADMIN_SECRET: randomUUID(),
+  CRON_SECRET: randomUUID(),
+  PRODUCT_QUEUE_ASYNC: "true",
+  LLM_API_BASE_URL: "https://ai.invalid/v1",
+  LLM_API_KEY: "mock-only",
+  RP_USD_OPTIMIZATION: "0.0125",
+});
+const db = new PrismaClient();
+const shop = "test-" + randomUUID() + ".myshopify.com";
+const productId = "gid://shopify/Product/101";
+const body = JSON.stringify({ admin_graphql_api_id: productId });
+const hmac = createHmac("sha256", process.env.SHOPIFY_API_SECRET).update(body).digest("base64");
+const price = { amount: "79.00", currencyCode: "USD" };
+let modelCalls = 0,
+  writes = 0;
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const request = new Request(input, init);
+  const host = new URL(request.url).hostname;
+  if (host === "ai.invalid") {
+    modelCalls++;
+    const content = JSON.stringify({
+      aiSummary: "Oak chair",
+      faqs: [{ question: "Material?", answer: "Oak" }],
+    });
+    return Response.json({ choices: [{ message: { content } }] });
+  }
+  assert.equal(host, shop);
+  const { query } = await request.json();
+  if (query.includes("metafieldsSet")) {
+    writes++;
+    return Response.json({
+      data: { metafieldsSet: { userErrors: writes === 1 ? [{ message: "retry" }] : [] } },
+    });
+  }
+  return Response.json({
+    data: {
+      product: {
+        id: productId,
+        handle: "oak-chair",
+        title: "Chair",
+        options: [],
+        tags: [],
+        variants: { edges: [] },
+        priceRangeV2: { minVariantPrice: price, maxVariantPrice: price },
+        metafield: writes >= 2 ? { value: "{}" } : null,
+      },
+    },
+  });
+};
+
+test("signed Shopify delivery → durable queue → retry → single AI charge → price update", async (t) => {
+  t.after(async () => {
+    globalThis.fetch = originalFetch;
+    for (const model of [db.productJob, db.productGeoRecord, db.apiUsage, db.session, db.shopSettings])
+      await model.deleteMany({ where: { shop } });
+    await db.$disconnect();
+    await globalThis.prisma?.$disconnect();
+  });
+  assert.equal(await db.productJob.count(), 0, "Use an empty test queue");
+  const { routes } = await import("../build/server/index.js");
+  const deliver = (kind, event, signature = hmac) =>
+    routes["routes/webhooks.products." + kind].module.action({
+      request: new Request("https://test.invalid/webhooks/products/" + kind, {
+        method: "POST",
+        body,
+        headers: {
+          "x-shopify-shop-domain": shop,
+          "x-shopify-hmac-sha256": signature,
+          "x-shopify-webhook-id": randomUUID(),
+          "x-shopify-event-id": event,
+          "x-shopify-api-version": "2026-10",
+          "x-shopify-topic": "products/" + kind,
+        },
+      }),
+    });
+  const worker = (secret = process.env.CRON_SECRET) =>
+    routes["routes/cron.products"].module.action({
+      request: new Request("https://test.invalid/cron/products", {
+        method: "POST",
+        headers: { "x-cron-secret": secret },
+      }),
+    });
+  await db.session.create({
+    data: {
+      id: "offline_" + shop,
+      shop,
+      state: "",
+      isOnline: false,
+      accessToken: "local-token",
+      scope: "read_products,write_products",
+    },
+  });
+  await db.shopSettings.create({ data: { shop, plan: "PRO", autoOptimize: true } });
+  assert.equal((await worker("wrong")).status, 401);
+  await assert.rejects(deliver("create", "bad", "invalid"), (err) => err.status === 401);
+  assert.equal(await db.productJob.count(), 0);
+  const event = randomUUID();
+  for (const response of await Promise.all([deliver("create", event), deliver("create", event)]))
+    assert.equal(response.status, 200);
+  assert.equal(modelCalls, 0);
+  assert.equal(await db.productJob.count({ where: { shop } }), 1);
+  assert.equal((await (await worker()).json()).pending, 1);
+  assert.equal(modelCalls, 1);
+  assert.equal(writes, 1);
+  await db.productJob.updateMany({ where: { shop }, data: { runAt: new Date(0) } });
+  assert.equal((await (await worker()).json()).done, 1);
+  assert.equal(writes, 2);
+  assert.equal(modelCalls, 1);
+  assert.equal((await db.shopSettings.findUnique({ where: { shop } })).optimizedCount, 1);
+  const usage = await db.apiUsage.findFirstOrThrow({ where: { shop } });
+  assert.equal(usage.calls, 1);
+  assert.equal(usage.costMicros, 12500n);
+  assert.equal(usage.unpriced, 0);
+  assert.equal((await deliver("create", event)).status, 200);
+  assert.equal((await (await worker()).json()).done, 0);
+  price.amount = "89.00";
+  await deliver("update", randomUUID());
+  assert.equal((await (await worker()).json()).done, 1);
+  const record = await db.productGeoRecord.findFirstOrThrow({ where: { shop } });
+  assert.equal(record.priceStale, true);
+  assert.match(record.schemaJsonLd, /89\.00/);
+  assert.equal(writes, 3);
+  process.env.PRODUCT_QUEUE_ASYNC = "false";
+  assert.equal((await deliver("update", randomUUID())).status, 200);
+  assert.equal(writes, 3);
+  assert.equal(modelCalls, 1);
+  const admin = routes["routes/admin"].module;
+  const login = await admin.action({
+    request: new Request("https://test.invalid/admin", {
+      method: "POST",
+      body: new URLSearchParams({ intent: "login", secret: process.env.ADMIN_SECRET }),
+    }),
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const report = await admin.loader({
+    request: new Request("https://test.invalid/admin", { headers: { cookie } }),
+  });
+  const data = await report.json();
+  const row = data.shops.find((item) => item.shop === shop);
+  assert.equal(row.apiCalls, 1);
+  assert.equal(row.apiCost, 0.0125);
+  assert.equal(row.backlog, 0);
+  assert.equal(row.failedJobs, 0);
+});

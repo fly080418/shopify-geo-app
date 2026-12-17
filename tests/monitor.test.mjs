@@ -141,3 +141,16 @@ test("GraphQL partial failures must not fall back to an unrelated base price", a
   const admin = { graphql: async () => Response.json({ errors: [{ message: "denied" }], data: { productVariant: variant } }) };
   await assert.rejects(readOffer(admin, productId, variantId, "CA"), /unavailable/);
 });
+
+import { priceCall } from "../app/services/usage-policy.ts";
+
+test("metering prefers reported USD, including zero, and stores integer microdollars", () => {
+  assert.deepEqual(priceCall(0.001237, "4"), { costMicros: 1237n, unpriced: 0 });
+  assert.deepEqual(priceCall(0, "4"), { costMicros: 0n, unpriced: 0 });
+  assert.deepEqual(priceCall(undefined, "0.022"), { costMicros: 22000n, unpriced: 0 });
+});
+
+test("unknown and invalid rates are visible as unpriced requests", () => {
+  for (const rate of [undefined, "", "  ", "-1", "NaN", "Infinity", "0.01usd"])
+    assert.deepEqual(priceCall(undefined, rate), { costMicros: 0n, unpriced: 1 });
+});

@@ -1,7 +1,7 @@
 import { unauthenticated } from "../shopify.server";
 import { fetchShopifyProductById } from "../services/shopify-sync.server";
 import { recordPriceAudit } from "../services/price-alert.server";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { isAuthorized } from "../services/cron-auth.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import prisma from "../db.server";
@@ -22,28 +22,6 @@ import { sendPriceAlertEmail } from "../services/mailer.server";
  */
 
 const ALLOWED_ENGINES: CitationEngine[] = ["perplexity", "chatgpt", "gemini", "claude", "google_aio"];
-
-function safeEqual(a: string, b: string): boolean {
-  const ha = createHash("sha256").update(a).digest();
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
-}
-
-function isAuthorized(request: Request): Response | null {
-  const expected = (process.env.CRON_SECRET || "").trim();
-  if (expected.length < 8) {
-    return json({ ok: false, error: "CRON_SECRET is not configured on the server." }, { status: 503 });
-  }
-  const url = new URL(request.url);
-  const auth = request.headers.get("authorization") || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const provided = request.headers.get("x-cron-secret") || bearer || url.searchParams.get("secret") || "";
-  if (!provided || !safeEqual(provided, expected)) {
-    return json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
-  return null;
-}
-
 
 async function runMonitor(request: Request): Promise<Response> {
   const maxChecksRaw = Number.parseInt(process.env.CRON_MAX_CHECKS || "10", 10);
@@ -96,6 +74,7 @@ async function runMonitor(request: Request): Promise<Response> {
   for (const item of due.slice(0, maxChecks)) {
     try {
       const liveRank = await checkLiveAiRank({
+        usageShop: item.shop,
         query: item.keyword,
         brandOrDomain: item.brandOrDomain || item.shop,
         engine: item.engine,
@@ -161,6 +140,7 @@ async function runMonitor(request: Request): Promise<Response> {
       const product = await fetchShopifyProductById(admin, record.productId);
       if (!product) continue;
       const audit = await auditAiHallucination({
+        usageShop: s.shop,
         shopDomain: s.primaryDomain || s.shop, engine: "perplexity", product,
       });
       const event = await recordPriceAudit(s.shop, record.productId, "perplexity", audit);

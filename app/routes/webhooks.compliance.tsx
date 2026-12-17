@@ -37,6 +37,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           new Set(baseDomains.flatMap((d) => [d, `www.${d}`]))
         );
         await Promise.all([
+          prisma.productJob.deleteMany({ where: { shop } }),
+          prisma.apiUsage.deleteMany({ where: { shop } }),
           prisma.productGeoRecord.deleteMany({ where: { shop } }),
           prisma.rankHistory.deleteMany({ where: { shop } }),
           prisma.aiTrafficEvent.deleteMany({ where: { shop } }),
@@ -48,7 +50,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           prisma.shopSettings.deleteMany({ where: { shop } }),
           prisma.session.deleteMany({ where: { shop } }),
         ]);
-        console.log(`GDPR SHOP_REDACT purged all 10 tables for ${shop}.`);
+        console.log(`GDPR SHOP_REDACT purged shop data for ${shop}.`);
       } catch (err) {
         console.error(`GDPR SHOP_REDACT failed for ${shop}:`, err);
         return new Response("Redaction failed, please retry", { status: 500 });

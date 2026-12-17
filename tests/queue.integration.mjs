@@ -1,0 +1,86 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+import {
+  cancelProductJobs,
+  enqueue,
+  claimJob,
+  reserve,
+  settle,
+  owned,
+  maxAttempts,
+} from "../app/services/product-queue.ts";
+
+const url = new URL(process.env.DATABASE_URL || "file:///");
+if (!["localhost", "127.0.0.1"].includes(url.hostname) || url.searchParams.get("schema") !== "rp_test")
+  throw new Error("Requires an isolated local PostgreSQL database with schema=rp_test");
+
+const db = new PrismaClient();
+const shop = randomUUID() + ".myshopify.com";
+const count = async () => (await db.shopSettings.findUniqueOrThrow({ where: { shop } })).optimizedCount;
+const due = (id) => db.productJob.update({ where: { id }, data: { runAt: new Date(0) } });
+
+test("concurrent deliveries, replay, lease expiry and quota settlement", async (t) => {
+  t.after(async () => {
+    await db.productJob.deleteMany({ where: { shop } });
+    await db.shopSettings.deleteMany({ where: { shop } });
+    await db.$disconnect();
+  });
+  const { quotaResetAt } = await db.shopSettings.create({ data: { shop, plan: "PRO", autoOptimize: true } });
+  const keys = await Promise.all(
+    Array.from({ length: 12 }, () => enqueue(db, shop, "A", "create", "event1"))
+  );
+  assert.equal(await db.productJob.count({ where: { shop } }), 1);
+  const claims = await Promise.all(keys.map((k) => claimJob(db, k)));
+  assert.equal(claims.filter(Boolean).length, 1);
+  const first = claims.find(Boolean);
+  const next = await enqueue(db, shop, "A", "update", "event2");
+  assert.equal(await claimJob(db, next), null);
+  assert.equal(await reserve(db, first, quotaResetAt, 10), true);
+  assert.equal(await count(), 1);
+  await db.productJob.update({ where: owned(first), data: { output: "saved" } });
+  await due(first.id);
+  const replacement = await claimJob(db, keys[0]);
+  assert.equal(replacement.output, "saved");
+  await assert.rejects(settle(db, first));
+  assert.equal(await reserve(db, replacement, quotaResetAt, 10), true);
+  assert.equal(await count(), 1);
+  await assert.rejects(
+    settle(db, replacement, async () => {
+      throw new Error("rollback");
+    })
+  );
+  assert.equal(await settle(db, replacement, async () => {}), "done");
+  assert.equal(await count(), 1);
+  assert.equal(await claimJob(db, await enqueue(db, shop, "A", "create", "event1")), null);
+  const update = await claimJob(db, next);
+  assert.equal(update.attempts, 1);
+  await settle(db, update);
+
+  const failure = await enqueue(db, shop, "B", "create", "event3");
+  for (let i = 1; i <= maxAttempts; i++) {
+    const job = await claimJob(db, failure);
+    assert.equal(job.attempts, i);
+    assert.ok(await reserve(db, job, quotaResetAt, 10));
+    assert.equal(await count(), 2);
+    assert.equal(await settle(db, job, undefined, "provider"), i < maxAttempts ? "pending" : "failed");
+    assert.equal(await claimJob(db, failure), null);
+    await due(job.id);
+  }
+  assert.equal(await count(), 1);
+  const key = await enqueue(db, shop, "C", "create", "event4");
+  const old = await claimJob(db, key);
+  await reserve(db, old, quotaResetAt, 10);
+  await db.shopSettings.update({ where: { shop }, data: { quotaResetAt: new Date(0), optimizedCount: 4 } });
+  await settle(db, old);
+  assert.equal(await count(), 4);
+  const cancelKey = await enqueue(db, shop, "D", "create", "event5");
+  const running = await claimJob(db, cancelKey);
+  await reserve(db, running, new Date(0), 10);
+  assert.equal(await count(), 5);
+  await cancelProductJobs(db, shop);
+  assert.equal(await count(), 4);
+  await assert.rejects(settle(db, running, async () => {}));
+  assert.equal(await db.productJob.count({ where: { shop } }), 0);
+});

@@ -172,3 +172,38 @@ model PublicReport {
 
   @@index([createdAt])
 }
+
+model ProductJob {
+  id           BigInt    @id @default(autoincrement())
+  eventKey     String    @unique
+  shop         String
+  productId    String
+  kind         String
+  state        String    @default("pending")
+  attempts     Int       @default(0)
+  runAt        DateTime  @default(now())
+  lease        String    @default("")
+  reservedAt   DateTime?
+  output       String    @default("")
+  lastError    String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([state, runAt])
+  @@index([shop, productId, id])
+}
+
+model ApiUsage {
+  id           String   @id @default(cuid())
+  shop         String
+  day          String
+  operation    String
+  model        String
+  calls        Int      @default(0)
+  failures     Int      @default(0)
+  costMicros   BigInt   @default(0)
+  unpriced     Int      @default(0)
+
+  @@unique([shop, day, operation, model])
+  @@index([day])
+}

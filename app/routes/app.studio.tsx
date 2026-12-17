@@ -334,6 +334,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
       try {
         const result = await generateTemplateProductImage({
+          usageShop: shop,
           sourceImageUrl: target.imageUrl,
           productTitle: target.title,
           productType: target.productType,
@@ -397,6 +398,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     try {
       // 1. 自动分析同类目头部店铺拍法
       const visualPlan = await suggestCategoryVisualConcepts({
+        usageShop: shop,
         productTitle: target.title,
         productType: target.productType,
         price: `${target.price} ${target.currencyCode}`,
@@ -406,6 +408,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
       // 2. 自动调用 Seedream 5.5 生成无水印主图
       const result = await generateTemplateProductImage({
+        usageShop: shop,
         sourceImageUrl: target.imageUrl,
         productTitle: target.title,
         productType: target.productType,
@@ -477,6 +480,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     try {
       const visualPlan = await suggestCategoryVisualConcepts({
+        usageShop: shop,
         productTitle: target.title,
         productType: target.productType,
         price: `${target.price} ${target.currencyCode}`,
@@ -565,6 +569,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   try {
     const result = await generateTemplateProductImage({
+      usageShop: shop,
       sourceImageUrl: target.imageUrl,
       productTitle: target.title,
       productType: target.productType,

@@ -335,6 +335,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (slot.count === 0) break;
       try {
         const llmOutput = await generateGeoOptimization(target, {
+          usageShop: shop,
           targetLanguage: settings.targetLanguage,
           brandVoice: settings.brandVoice,
         });
@@ -448,6 +449,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         return json({ error: "Product not found", success: false }, { status: 404 });
       }
       const llmOutput = await generateGeoOptimization(target, {
+        usageShop: shop,
         targetLanguage: settings.targetLanguage,
         brandVoice: settings.brandVoice,
       });
@@ -558,6 +560,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (slot.count === 0) break;
       try {
         const llmOutput = await generateGeoOptimization(target, {
+          usageShop: shop,
           targetLanguage: settings.targetLanguage,
           brandVoice: settings.brandVoice,
         });
@@ -682,6 +685,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     const llmOutput = await generateGeoOptimization(target, {
+      usageShop: shop,
       targetLanguage: settings.targetLanguage,
       brandVoice: settings.brandVoice,
     });

@@ -1,3 +1,4 @@
+import { meteredFetch } from "./api-usage.server";
 import { compareQuote } from "./price-evidence";
 import type { ShopifyProductInput } from "./geo-analyzer.server";
 import { queryGoogleAiOverview } from "./serp-aio.server";
@@ -9,6 +10,7 @@ export interface LlmGeoOutput {
 }
 
 export interface LlmGeoOptions {
+  usageShop?: string;
   targetLanguage?: string;
   brandVoice?: string;
   focusContext?: string;
@@ -54,7 +56,7 @@ Product:
 - Raw Description: ${(product.description || "").slice(0, 1500)}`;
 
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await meteredFetch(options.usageShop, "optimization", model, `${baseUrl}/chat/completions`, {
       method: "POST",
       signal: AbortSignal.timeout(25000),
       headers: {
@@ -135,6 +137,7 @@ export interface CitationSimulationResult {
  * 支持直连真实 OpenAI (ChatGPT) 与 Perplexity (Sonar 联网) 引擎；未配置对应 Key 时诚实降级并标注
  */
 export async function simulateAiCitation(params: {
+  usageShop?: string;
   query: string;
   shopDomain: string;
   engine?: CitationEngine;
@@ -216,7 +219,7 @@ export async function simulateAiCitation(params: {
 
   if (requestedEngine === "google_aio") {
     // Real Google AI Overview (SerpApi). The overview text is the answer, so no LLM JSON step here.
-    const aio = await queryGoogleAiOverview(params.query);
+    const aio = await queryGoogleAiOverview(params.query, undefined, params.usageShop);
     const target = params.shopDomain
       .toLowerCase()
       .replace(/^https?:\/\//, "")
@@ -313,7 +316,7 @@ Return ONLY valid JSON with:
       reqBody.response_format = { type: "json_object" };
     }
 
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await meteredFetch(params.usageShop, "simulation", model, `${baseUrl}/chat/completions`, {
       method: "POST",
       signal: AbortSignal.timeout(25000),
       headers: {
@@ -424,10 +427,11 @@ export interface LiveAiRankResult {
  * mapped to a ranked source; yourRank is set when your domain is cited or mentioned.
  */
 async function checkGoogleAiOverviewRank(params: {
+  usageShop?: string;
   query: string;
   brandOrDomain: string;
 }): Promise<LiveAiRankResult> {
-  const aio = await queryGoogleAiOverview(params.query);
+  const aio = await queryGoogleAiOverview(params.query, undefined, params.usageShop);
   const target = params.brandOrDomain
     .toLowerCase()
     .replace(/^https?:\/\//, "")
@@ -500,13 +504,14 @@ async function checkGoogleAiOverviewRank(params: {
  * 并结合商家当前店铺目录拆解与 Top 3 竞品的差距及可执行优化方案
  */
 export async function checkLiveAiRank(params: {
+  usageShop?: string;
   query: string;
   brandOrDomain: string;
   engine?: CitationEngine;
 }): Promise<LiveAiRankResult> {
   const engine: CitationEngine = params.engine || "perplexity";
   if (engine === "google_aio") {
-    return checkGoogleAiOverviewRank({ query: params.query, brandOrDomain: params.brandOrDomain });
+    return checkGoogleAiOverviewRank({ usageShop: params.usageShop, query: params.query, brandOrDomain: params.brandOrDomain });
   }
   const openrouterKey = process.env.OPENROUTER_API_KEY;
   const perplexityKey = process.env.PERPLEXITY_API_KEY;
@@ -593,7 +598,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
   ]
 }`;
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
+  const res = await meteredFetch(params.usageShop, "rank", model, `${baseUrl}/chat/completions`, {
     method: "POST",
     signal: AbortSignal.timeout(25000),
     headers: {
@@ -758,6 +763,7 @@ export interface HallucinationAuditResult {
  * 第 2 步：由后端纯代码解析真实联网回答原文，与 Shopify 真实价格做确定性比对，并将 rawAiAnswer 原文返回给商家核验。
  */
 export async function auditAiHallucination(params: {
+  usageShop?: string;
   shopDomain: string;
   engine?: CitationEngine;
   product: {
@@ -837,7 +843,7 @@ export async function auditAiHallucination(params: {
 
   if (engine === "google_aio") {
     // Google AI Overview blind audit: ask the query without leaking Shopify's price/description.
-    const aio = await queryGoogleAiOverview(`"${params.product.title}" ${params.shopDomain} ${scope} price`, params.product.country);
+    const aio = await queryGoogleAiOverview(`"${params.product.title}" ${params.shopDomain} ${scope} price`, params.product.country, params.usageShop);
     rawAiAnswer = aio.text;
     citations = aio.references
       .map((r) => r.link)
@@ -853,7 +859,7 @@ export async function auditAiHallucination(params: {
     // 第 1 步：严格盲测（绝不透露 Shopify 真实价格或描述）
     const blindPrompt = `Search only "${params.shopDomain}" for "${params.product.title}". ${scope ? "Check only " + scope + ". Use only published links that identify this offer. Do not construct or modify URLs." : ""} Report only the current selling price with ISO currency and cite the exact product page URL. Exclude shipping, old prices and other merchants. If no variant was specified and prices differ, report the range. If unavailable, say "Price unavailable".`;
 
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await meteredFetch(params.usageShop, "audit", model, `${baseUrl}/chat/completions`, {
       method: "POST",
       signal: AbortSignal.timeout(25000),
       headers: {

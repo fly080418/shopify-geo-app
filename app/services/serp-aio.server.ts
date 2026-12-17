@@ -1,3 +1,4 @@
+import { meteredFetch } from "./api-usage.server";
 export interface GoogleAiOverviewResult {
   hasOverview: boolean;
   text: string;
@@ -15,7 +16,7 @@ export function hasSerpApiKey(): boolean {
  * 2) if Google returns only ai_overview.page_token, fetch it via engine=google_ai_overview
  * Returns hasOverview=false when Google shows no AI Overview for the query.
  */
-export async function queryGoogleAiOverview(query: string, country?: string): Promise<GoogleAiOverviewResult> {
+export async function queryGoogleAiOverview(query: string, country?: string, usageShop?: string): Promise<GoogleAiOverviewResult> {
   const apiKey = process.env.SERPAPI_API_KEY;
   if (!apiKey || !apiKey.trim()) {
     throw new Error("Google AI Overview engine requires SERPAPI_API_KEY to be configured.");
@@ -30,7 +31,7 @@ export async function queryGoogleAiOverview(query: string, country?: string): Pr
     json_restrictor: "ai_overview",
   });
   if (country) firstParams.set("gl", country.toLowerCase());
-  const firstRes = await fetch(`https://serpapi.com/search.json?${firstParams.toString()}`, {
+  const firstRes = await meteredFetch(usageShop, "serp", "google_ai_overview", `https://serpapi.com/search.json?${firstParams.toString()}`, {
     signal: AbortSignal.timeout(25000),
   });
   if (!firstRes.ok) {
@@ -57,7 +58,7 @@ export async function queryGoogleAiOverview(query: string, country?: string): Pr
       api_key: apiKey,
       no_cache: "true",
     });
-    const secondRes = await fetch(`https://serpapi.com/search.json?${secondParams.toString()}`, {
+    const secondRes = await meteredFetch(usageShop, "serp", "google_ai_overview", `https://serpapi.com/search.json?${secondParams.toString()}`, {
       signal: AbortSignal.timeout(25000),
     });
     if (secondRes.ok) {

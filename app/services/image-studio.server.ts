@@ -1,3 +1,4 @@
+import { meteredFetch } from "./api-usage.server";
 export interface ImageTemplate {
   id: string;
   name: string;
@@ -97,6 +98,7 @@ export interface CategoryVisualPlan {
  * 分析同类目头部店铺的视觉拍摄风格，为当前商品动态生成 3 套专属高转化拍摄方案
  */
 export async function suggestCategoryVisualConcepts(params: {
+  usageShop?: string;
   productTitle: string;
   productType?: string;
   price?: string;
@@ -140,7 +142,7 @@ Return ONLY valid JSON (no markdown fences) with:
 Provide exactly 3 distinct, non-generic concepts tailored specifically to this product category.`;
 
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await meteredFetch(params.usageShop, "visual_plan", model, `${baseUrl}/chat/completions`, {
       method: "POST",
       signal: AbortSignal.timeout(25000),
       headers: {
@@ -188,6 +190,7 @@ Provide exactly 3 distinct, non-generic concepts tailored specifically to this p
 }
 
 export async function generateTemplateProductImage(params: {
+  usageShop?: string;
   sourceImageUrl?: string;
   productTitle: string;
   productType?: string;
@@ -240,7 +243,7 @@ export async function generateTemplateProductImage(params: {
     body.image = await fetchImageAsDataUrl(params.sourceImageUrl);
   }
 
-  const res = await fetch(
+  const res = await meteredFetch(params.usageShop, params.quality === "1K" ? "image_1k" : "image_2k", model,
     "https://ark.cn-beijing.volces.com/api/v3/images/generations",
     {
       method: "POST",

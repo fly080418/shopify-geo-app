@@ -259,6 +259,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     for (const target of targets) {
       try {
         const res = await auditAiHallucination({
+          usageShop: shop,
           shopDomain: primaryDomain,
           engine,
           product: target,
@@ -301,6 +302,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         return json({ error: "Selected product not found (credit refunded)." }, { status: 404 });
       }
       const hallucinationAudit = await auditAiHallucination({
+        usageShop: shop,
         shopDomain: primaryDomain,
         engine,
         product: selectedOffer ? { ...target, ...selectedOffer } : target,
@@ -331,6 +333,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const brandOrDomain = String(formData.get("brandOrDomain") || shop).trim();
     try {
       const liveRank = await checkLiveAiRank({
+        usageShop: shop,
         query,
         brandOrDomain,
         engine,
@@ -448,6 +451,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       : "";
 
     const llmOutput = await generateGeoOptimization(target, {
+      usageShop: shop,
       targetLanguage: settings.targetLanguage,
       brandVoice: settings.brandVoice,
       focusContext: `Verified Price: ${target.price} ${target.currencyCode}\nTarget Buyer Query: "${query}"\nMissing Signals to Add: ${missingSignals}${preserveContext}`,
@@ -518,6 +522,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
 
     const updatedSim = await simulateAiCitation({
+      usageShop: shop,
       query: query || `best ${target.title}`,
       shopDomain: primaryDomain,
       engine,
@@ -576,6 +581,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   try {
     const result = await simulateAiCitation({
+      usageShop: shop,
       query,
       shopDomain: primaryDomain,
       engine,

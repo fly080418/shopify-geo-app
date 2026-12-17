@@ -60,11 +60,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const totalQueries = shops.reduce((s, x) => s + x.aiQueryCount, 0);
   const paidShops = shops.filter((s) => s.plan !== "FREE").length;
 
-  // 预估 API 成本（人民币估算：文字 ¥0.01/次、2K图 ¥0.22/张、联网查询 ¥0.04/次）
-  const estCostCny = Number(
-    (totalTextOps * 0.01 + totalImages * 0.22 + totalQueries * 0.04).toFixed(2)
-  );
-  const estCostUsd = Number((estCostCny / 7.2).toFixed(2));
+  const since = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  const [usage, jobs] = await Promise.all([
+    prisma.apiUsage.groupBy({ by: ["shop"], where: { day: { gte: since } },
+      _sum: { calls: true, costMicros: true, failures: true, unpriced: true } }),
+    prisma.productJob.groupBy({ by: ["shop", "state"], where: { state: { not: "done" } }, _count: true }),
+  ]);
+  const byShop = new Map(usage.map(row => [row.shop, row._sum]));
+  const totalCost = usage.reduce((v, row) => v + Number(row._sum.costMicros ?? 0), 0) / 1e6;
+  const unpriced = usage.reduce((v, row) => v + (row._sum.unpriced ?? 0), 0);
+  const jobCounts = new Map(jobs.map(row => [row.shop + ":" + row.state, row._count]));
 
   return json({
     authorized: true as const,
@@ -78,8 +83,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       totalTraffic,
       totalAlerts,
       totalLeads,
-      estCostCny,
-      estCostUsd,
+      totalCost,
+      unpriced,
     },
     leads: leads.map((l) => ({
       id: l.id,
@@ -99,6 +104,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     shops: shops.map((s) => ({
       shop: s.shop,
       plan: s.plan,
+      apiCalls: byShop.get(s.shop)?.calls ?? 0,
+      apiFailures: byShop.get(s.shop)?.failures ?? 0,
+      apiUnpriced: byShop.get(s.shop)?.unpriced ?? 0,
+      apiCost: Number(byShop.get(s.shop)?.costMicros ?? 0) / 1e6,
+      backlog: (jobCounts.get(s.shop + ":pending") ?? 0) + (jobCounts.get(s.shop + ":running") ?? 0),
+      failedJobs: jobCounts.get(s.shop + ":failed") ?? 0,
       optimizedCount: s.optimizedCount,
       optimizedLimit: PLAN_LIMITS[s.plan] ?? 5,
       imageGenCount: s.imageGenCount,
@@ -285,7 +296,7 @@ export default function AdminDashboard() {
             </div>
           </div>
           <div style={{ fontSize: 12, background: "#fef3c7", color: "#92400e", padding: "6px 12px", borderRadius: 999, fontWeight: 700 }}>
-            预估累计 API 成本：¥{summary.estCostCny}（≈ ${summary.estCostUsd}）
+            近 30 天已计价请求估算 ${summary.totalCost.toFixed(4)} · 未计价 {summary.unpriced} 次
           </div>
         </div>
 
@@ -327,9 +338,12 @@ export default function AdminDashboard() {
                 <th style={{ padding: "12px 14px" }}>商家店铺</th>
                 <th style={{ padding: "12px 14px" }}>套餐</th>
                 <th style={{ padding: "12px 14px" }}>文字优化</th>
-                <th style={{ padding: "12px 14px" }}>2K 生图</th>
+                <th style={{ padding: "12px 14px" }}>月度生图积分</th>
                 <th style={{ padding: "12px 14px" }}>联网查询</th>
-                <th style={{ padding: "12px 14px" }}>加购图包</th>
+                <th style={{ padding: "12px 14px" }}>加购余额</th>
+                <th style={{ padding: "12px 14px" }}>30 天请求 / 失败</th>
+                <th style={{ padding: "12px 14px" }}>估算 USD / 未计价</th>
+                <th style={{ padding: "12px 14px" }}>队列中 / 失败</th>
                 <th style={{ padding: "12px 14px" }}>操作</th>
               </tr>
             </thead>
@@ -351,7 +365,10 @@ export default function AdminDashboard() {
                   <td style={{ padding: "12px 14px" }}>
                     {s.aiQueryCount} / {s.aiQueryLimit}
                   </td>
-                  <td style={{ padding: "12px 14px" }}>+{s.extraImageCredits}</td>
+                  <td style={{ padding: "12px 14px" }}>{s.extraImageCredits}</td>
+                  <td style={{ padding: "12px 14px" }}>{s.apiCalls} / {s.apiFailures}</td>
+                  <td style={{ padding: "12px 14px" }}>${s.apiCost.toFixed(4)} / {s.apiUnpriced}</td>
+                  <td style={{ padding: "12px 14px" }}>{s.backlog} / {s.failedJobs}</td>
                   <td style={{ padding: "12px 14px", display: "flex", gap: 6 }}>
                     <Form method="post">
                       <input type="hidden" name="shop" value={s.shop} />

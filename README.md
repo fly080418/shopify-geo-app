@@ -137,3 +137,18 @@ The preview uses Shopify Admin GraphQL contextualPricing, 50 variants per page. 
 These checks require the cited product URL to match the variant parameter and, when a destination was selected, the country parameter. Regional paths or subdomains alone do not establish this. A missing or conflicting reference leaves the issue open for review. Links are classified from citation metadata, not fetched or treated as proof of causality. A matching compare-at amount is a diagnostic clue. No regional price is written to the global product schema.
 
 Apply the additive HallucinationAlert variantId, country and variantLabel columns before enabling this build. Old rows use empty strings and remain product-wide. Scheduled and batch checks stay product-wide. A scoped recheck preserves the original variant, country and engine.
+
+### Product events and usage accounting
+
+Apply the additive ProductJob and ApiUsage tables and indexes before switching traffic. The startup bootstrap includes idempotent DDL. Back up the target database and verify the schema in staging first.
+
+1. Leave PRODUCT_QUEUE_ASYNC=false during rollout. The authenticated webhook writes a durable job and attempts inline processing. A pending job returns 503 so Shopify can retry. Run the worker even in inline mode to recover abandoned work and clean up completed events.
+2. Schedule an authenticated POST to /cron/products every minute using the x-cron-secret header matching CRON_SECRET. Give the caller enough time for a 40-second polling window plus the final product operation. Each invocation claims up to 20 jobs. This endpoint is independent of /cron/monitor.
+3. Confirm the worker can drain a test event before setting PRODUCT_QUEUE_ASYNC=true. In async mode the webhook acknowledges after the PostgreSQL insert. If the scheduler stops, jobs remain queued. Switch the flag off for new traffic and drain existing jobs before retiring the scheduler.
+4. Check /admin for pending/running and terminal failures. The worker makes up to five attempts with 30, 60, 120 and 240 second retry delays. Expired leases can be reclaimed after three minutes. Successful jobs are retained for 30 days for deduplication. Terminal failures require investigation. Changing the flag does not replay them.
+
+The worker serializes events for each shop and product. It reuses saved AI output when the optimization inputs are unchanged. A crash between a provider response and the database checkpoint can still cause a second external call. Shopify writes are not part of the database transaction. Do not use job counts as a provider invoice.
+
+The owner dashboard counts authenticated shop AI traffic over 30 UTC calendar days by operation and model, including scheduled requests. Public checks and agency prospect searches have no merchant attribution. Failures count network and non-2xx responses. The estimate uses OpenRouter usage.cost when available and otherwise the optional RP_USD_* per-request prices for successful calls. Missing prices remain unpriced. Usage recording is best effort and never stores credentials or prompts. Resetting plan limits does not erase usage history.
+
+For local integration tests use a dedicated empty PostgreSQL database on localhost with schema=rp_test. Run Prisma generation and db push against that test schema, then npm test, npm run typecheck, npm run build, npm run test:queue and npm run test:webhook in order. The webhook test exercises the built server with signed requests and mocked external APIs.
