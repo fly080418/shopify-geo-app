@@ -1,0 +1,84 @@
+tests/queue.integration.mjs
+  s_a72616805f5a9d::t_59083caf1a0c8c 1-86
+app/routes/webhooks.compliance.tsx
+  s_a72616805f5a9d::t_3b8365ce494013 40-41,53
+app/services/image-studio.server.ts
+  s_a72616805f5a9d::t_aaf08d35fac235 1,101,145,193,246
+scripts/init-db.mjs
+  s_a72616805f5a9d::t_aaf08d35fac235 18-53,173-174
+app/services/product-worker.server.ts
+  s_a72616805f5a9d::t_59083caf1a0c8c 1-192
+app/routes/admin.tsx
+  s_a72616805f5a9d::t_bde7a10fe92f9a 63-72,86-87,107-112,299,341,343-346,368-371
+app/services/product-queue.ts
+  s_a72616805f5a9d::t_a213309126e51d 1-117
+.env.example
+  s_a72616805f5a9d::t_bde7a10fe92f9a 48-59
+app/db.server.ts
+  s_a72616805f5a9d::t_3b8365ce494013 11
+app/routes/app.studio.tsx
+  s_a72616805f5a9d::t_aaf08d35fac235 337,401,411,483,572
+app/routes/webhooks.products.create.tsx
+  s_a72616805f5a9d::t_3b8365ce494013 2,4
+app/services/cron-auth.server.ts
+  s_a72616805f5a9d::t_3b8365ce494013 1-23
+app/services/shopify-sync.server.ts
+  s_a72616805f5a9d::t_3b8365ce494013 423-424
+app/services/api-usage.server.ts
+  s_a72616805f5a9d::t_59083caf1a0c8c 1-48
+app/services/product-webhook.server.ts
+  s_a72616805f5a9d::t_59083caf1a0c8c 1-28
+app/routes/app.citation.tsx
+  s_a72616805f5a9d::t_aaf08d35fac235 262,305,336,454,525,584
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_59083caf1a0c8c 1-157
+package.json
+  s_a72616805f5a9d::t_59083caf1a0c8c 16
+  s_a72616805f5a9d::t_bde7a10fe92f9a 17
+scripts/deploy.ps1
+  s_a72616805f5a9d::t_bde7a10fe92f9a 55
+app/routes/webhooks.app.uninstalled.tsx
+  s_a72616805f5a9d::t_59083caf1a0c8c 1,10
+app/routes/webhooks.products.update.tsx
+  s_a72616805f5a9d::t_3b8365ce494013 2,4
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_aaf08d35fac235 338,452,563,688
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_59083caf1a0c8c 144-156
+app/services/llm-optimizer.server.ts
+  s_a72616805f5a9d::t_aaf08d35fac235 1,13,59,140,222,319,430,434,507,514,601,766,846,862
+app/services/serp-aio.server.ts
+  s_a72616805f5a9d::t_aaf08d35fac235 1,19,34,61
+README.md
+  s_a72616805f5a9d::t_a213309126e51d 140-154
+app/services/usage-policy.ts
+  s_a72616805f5a9d::t_59083caf1a0c8c 1-6
+app/routes/cron.monitor.tsx
+  s_a72616805f5a9d::t_3b8365ce494013 4
+  s_a72616805f5a9d::t_aaf08d35fac235 77,143
+prisma/schema.prisma
+  s_a72616805f5a9d::t_237a931b77f02a 175-209
+app/routes/cron.products.tsx
+  s_a72616805f5a9d::t_a523d03b1d8a7d 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "6a6d3a78b47c344cd7ea60e6413da7bfaab83f42",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":1003,"deletions":477}},
+        "stats_total_additions": 1003,
+        "stats_total_deletions": 477
+      }
+    }
+  }
+}
