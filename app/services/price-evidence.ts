@@ -17,20 +17,43 @@ export function samplePrice(input: string) {
   return { title, price: String(amount) };
 }
 
-export function compareQuote(answer: string, citations: string[], domain: string,
-  product: { price: string; maxPrice?: string; currencyCode: string; handle?: string }) {
+export type QuoteTarget = {
+  price: string; maxPrice?: string; currencyCode: string; handle?: string;
+  variantId?: string; variantLabel?: string; country?: string; compareAtPrice?: string;
+};
+
+export function alertScope(shop: string, productId: string, engine: string, offer: { variantId?: string; country?: string }) {
+  return { shop, productId, engine, variantId: offer.variantId ?? "", country: offer.country ?? "" };
+}
+
+function sourceStatus(link: string, domain: string, product: QuoteTarget) {
+  try {
+    const url = new URL(link);
+    if (!/^https?:$/.test(url.protocol)) return "invalid";
+    if (url.hostname.replace(/^www\./, "") !== domain.toLowerCase().replace(/^www\./, "")) return "third-party";
+    const path = url.pathname.replace(/\/$/, "");
+    if (product.handle ? !path.endsWith("/products/" + product.handle) : !path.includes("/products/")) return "other-page";
+    const variants = url.searchParams.getAll("variant");
+    const countries = url.searchParams.getAll("country");
+    if (product.variantId && variants.some(id => id !== product.variantId?.split("/").pop())) return "other-variant";
+    if (countries.some(value => value.toUpperCase() !== product.country)) return "other-market";
+    if (product.country && !countries.length) return "market-unconfirmed";
+    if (product.variantId && !variants.length) return "variant-unconfirmed";
+    return "matched";
+  } catch { return "invalid"; }
+}
+
+export function compareQuote(answer: string, citations: string[], domain: string, product: QuoteTarget) {
   const tokens = answer.replace(/https?:\/\/[^\s)]+/gi, "").match(money) ?? [];
   const price = tokens.join(" / ") || "No price observed";
-  const result = <T extends string>(status: T) => ({ status, aiClaimedPrice: price });
-  if (!tokens.length) return result("PRICE_NOT_FOUND");
-  const source = citations.length > 0 && citations.every(link => {
-    try {
-      const url = new URL(link);
-      return /^https?:$/.test(url.protocol) &&
-        url.hostname.replace(/^www\./, "") === domain.toLowerCase().replace(/^www\./, "") &&
-        (product.handle ? url.pathname.replace(/\/$/, "").endsWith("/products/" + product.handle) : url.pathname.includes("/products/"));
-    } catch { return false; }
+  const sources = citations.map(link => sourceStatus(link, domain, product));
+  const result = <T extends string>(status: T) => ({
+    status, aiClaimedPrice: price, sources,
+    matchesCompareAt: status === "PRICE_MISMATCH" && !!product.compareAtPrice &&
+      Number(product.compareAtPrice) === parseAmount(tokens[0] ?? ""),
   });
+  if (!tokens.length) return result("PRICE_NOT_FOUND");
+  const source = sources.length > 0 && sources.every(value => value === "matched");
   const expected = Number(product.price);
   if (!source || !product.price.trim() || !Number.isFinite(expected) || tokens.length !== 1 ||
       (product.maxPrice && Number(product.maxPrice) !== expected) ||

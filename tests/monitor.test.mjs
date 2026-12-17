@@ -60,3 +60,84 @@ test("reject conflicting symbols and non-sale prices", () => {
   for (const answer of ["€99 USD", "From USD 99", "USD 99/month", "Was USD 99", "Deposit USD 99"])
     assert.equal(check(answer), "INCONCLUSIVE", answer);
 });
+
+import { listOffers, readOffer } from "../app/services/variant-pricing.server.ts";
+import { alertScope } from "../app/services/price-evidence.ts";
+
+const productId = "gid://shopify/Product/42";
+const variantId = "gid://shopify/ProductVariant/7";
+const scoped = { ...product, variantId, country: "CA", currencyCode: "CAD", compareAtPrice: "120" };
+const canada = url + "&country=CA";
+const variant = {
+  id: variantId, title: "Green / L", sku: "CHAIR-L", product: { id: productId },
+  contextualPricing: {
+    price: { amount: "99.00", currencyCode: "CAD" },
+    compareAtPrice: { amount: "120.00", currencyCode: "CAD" },
+  },
+};
+
+test("only a matching variant and destination can verify a scoped quote", () => {
+  assert.equal(check("CAD 99", scoped, [canada]), "PASS");
+  assert.equal(check("CAD 120", scoped, [canada]), "PRICE_MISMATCH");
+  assert.equal(check("USD 99", scoped, [canada]), "CURRENCY_MISMATCH");
+  const quote = compareQuote("CAD 120", [canada], "example.com", scoped);
+  assert.equal(quote.matchesCompareAt, true);
+  assert.equal(compareQuote("CAD 130", [canada], "example.com", scoped).matchesCompareAt, false);
+});
+
+for (const [link, reason] of [
+  [url, "market-unconfirmed"],
+  [canada.replace("variant=7&", ""), "variant-unconfirmed"],
+  [canada.replace("variant=7", "variant=8"), "other-variant"],
+  [canada + "&variant=8", "other-variant"],
+  [canada.replace("CA", "US"), "other-market"],
+  [canada.replace("chair", "desk"), "other-page"],
+  [canada.replace("example.com", "othershop.com"), "third-party"],
+  ["invalid", "invalid"],
+]) test("source classification: " + reason, () => {
+  const quote = compareQuote("CAD 99", [link], "example.com", scoped);
+  assert.equal(quote.status, "INCONCLUSIVE");
+  assert.deepEqual(quote.sources, [reason]);
+});
+
+test("shop, product, engine, variant and country form independent alert scopes", () => {
+  const key = alertScope("shop", productId, "perplexity", scoped);
+  assert.deepEqual(key, { shop: "shop", productId, engine: "perplexity", variantId, country: "CA" });
+  for (const other of [{}, { variantId }, { ...scoped, country: "US" }, { ...scoped, variantId: "different" }])
+    assert.notDeepEqual(key, alertScope("shop", productId, "perplexity", other));
+  assert.notDeepEqual(key, alertScope("shop", productId, "chatgpt", scoped));
+  assert.deepEqual(alertScope("shop", productId, "perplexity", {}), { ...key, country: "", variantId: "" });
+});
+
+test("Shopify preview forwards the cursor and country and returns the sale price", async () => {
+  const admin = { graphql: async (query, { variables }) => {
+    assert.match(query, /contextualPricing/);
+    assert.deepEqual(variables, { context: { country: "CA" }, id: productId, after: "cursor" });
+    return Response.json({ data: { product: { variants: {
+      nodes: [variant], pageInfo: { hasNextPage: true, endCursor: "next" },
+    } } } });
+  } };
+  const page = await listOffers(admin, productId, "CA", "cursor");
+  assert.equal(page.next, "next");
+  assert.equal(page.offers[0].variantLabel, "Green / L · CHAIR-L");
+  assert.equal(page.offers[0].price, "99.00");
+  assert.equal(page.offers[0].compareAtPrice, "120.00");
+});
+
+test("live audit reads the selected offer again and rejects a different product", async () => {
+  const admin = { graphql: async (_, { variables }) => {
+    assert.equal(variables.id, variantId);
+    return Response.json({ data: { productVariant: variant } });
+  } };
+  const current = await readOffer(admin, productId, variantId, "CA");
+  assert.equal(current.maxPrice, current.price);
+  assert.equal(current.currencyCode, "CAD");
+  await assert.rejects(readOffer(admin, "gid://shopify/Product/43", variantId, "CA"), /does not belong/);
+  await assert.rejects(readOffer(admin, productId, productId, "CA"), /valid variant/);
+  await assert.rejects(readOffer(admin, productId, variantId, "ZZ"), /Unsupported/);
+});
+
+test("GraphQL partial failures must not fall back to an unrelated base price", async () => {
+  const admin = { graphql: async () => Response.json({ errors: [{ message: "denied" }], data: { productVariant: variant } }) };
+  await assert.rejects(readOffer(admin, productId, variantId, "CA"), /unavailable/);
+});

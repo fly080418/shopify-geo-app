@@ -730,6 +730,11 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
 
 export interface HallucinationAuditResult {
   productId?: string;
+  variantId?: string;
+  variantLabel?: string;
+  country?: string;
+  compareAtPrice?: string;
+  sources: string[];
   productTitle: string;
   actualPrice: string;
   aiClaimedPrice: string;
@@ -758,6 +763,10 @@ export async function auditAiHallucination(params: {
   product: {
     title: string;
     id?: string;
+    variantId?: string;
+    variantLabel?: string;
+    country?: string;
+    compareAtPrice?: string;
     price: string;
     maxPrice?: string;
     handle?: string;
@@ -818,18 +827,21 @@ export async function auditAiHallucination(params: {
     }
   }
 
+  const scope = [
+    params.product.variantId && "variant " + params.product.variantLabel + " (variant=" + params.product.variantId.split("/").pop() + ")",
+    params.product.country && "shipping country " + params.product.country + " (country=" + params.product.country + ")",
+  ].filter(Boolean).join(", ");
   const actualPrice = `${params.product.price}${params.product.maxPrice && Number(params.product.maxPrice) !== Number(params.product.price) ? "–" + params.product.maxPrice : ""} ${params.product.currencyCode}`;
   let rawAiAnswer = "";
   let citations: string[] = [];
 
   if (engine === "google_aio") {
     // Google AI Overview blind audit: ask the query without leaking Shopify's price/description.
-    const aio = await queryGoogleAiOverview(`"${params.product.title}" ${params.shopDomain} price`);
+    const aio = await queryGoogleAiOverview(`"${params.product.title}" ${params.shopDomain} ${scope} price`, params.product.country);
     rawAiAnswer = aio.text;
     citations = aio.references
       .map((r) => r.link)
-      .filter((u) => /^https?:\/\//i.test(u))
-      .slice(0, 8);
+      .filter((u) => /^https?:\/\//i.test(u));
     engineLabel = aio.engineLabel;
   } else {
     if (!apiKey) {
@@ -839,7 +851,7 @@ export async function auditAiHallucination(params: {
     }
 
     // 第 1 步：严格盲测（绝不透露 Shopify 真实价格或描述）
-    const blindPrompt = `Search only "${params.shopDomain}" for "${params.product.title}". Report only the current selling price with ISO currency and cite the exact product page URL. Exclude shipping, old prices and other merchants. If variants differ, report the range. If unavailable, say "Price unavailable".`;
+    const blindPrompt = `Search only "${params.shopDomain}" for "${params.product.title}". ${scope ? "Check only " + scope + ". Use only published links that identify this offer. Do not construct or modify URLs." : ""} Report only the current selling price with ISO currency and cite the exact product page URL. Exclude shipping, old prices and other merchants. If no variant was specified and prices differ, report the range. If unavailable, say "Price unavailable".`;
 
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
@@ -872,19 +884,22 @@ export async function auditAiHallucination(params: {
     citations = Array.isArray(data.citations)
       ? data.citations
           .filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u))
-          .slice(0, 8)
       : [];
     const links = data.choices?.[0]?.message?.annotations?.map(a => a.url_citation?.url) ?? [];
-    citations = [...new Set([...citations, ...links.filter((x): x is string => !!x && /^https?:\/\//i.test(x))])].slice(0, 8);
+    citations = [...new Set([...citations, ...links.filter((x): x is string => !!x && /^https?:\/\//i.test(x))])];
   }
 
-  const { status, aiClaimedPrice } = compareQuote(rawAiAnswer, citations, params.shopDomain, params.product);
+  const { status, aiClaimedPrice, sources, matchesCompareAt } = compareQuote(rawAiAnswer, citations, params.shopDomain, params.product);
   const normalizedTarget = params.product.price;
   const expectedCur = params.product.currencyCode;
 
   const discrepancies: string[] = [];
   if (status === "INCONCLUSIVE") {
-    discrepancies.push("Review the cited product page, variant and current offer. Evidence is insufficient to verify this quote.");
+    discrepancies.push(!sources.length ? "The engine provided no product page citation."
+      : sources.some(source => source !== "matched") ? "The cited pages do not confirm the same product, variant and market."
+      : "Check the range, multiple prices or payment terms before editing this product.");
+  } else if (matchesCompareAt) {
+    discrepancies.push("The quote matches Shopify’s compare-at price. Check whether the cited page distinguishes the sale price from the original price.");
   } else if (status === "PRICE_MISMATCH") {
     discrepancies.push(
       `Price mismatch: live AI search returned "${aiClaimedPrice}", while Shopify records ${normalizedTarget} ${expectedCur}.`
@@ -899,10 +914,10 @@ export async function auditAiHallucination(params: {
     );
   } else if (status === "PRICE_NOT_FOUND") {
     discrepancies.push(
-      `Price not found: public AI search did not return an indexed price for "${params.product.title}" yet (Shopify price: ${actualPrice}).`
+      `No price was observed in this response for "${params.product.title}" yet (Shopify price: ${actualPrice}).`
     );
   }
-  if (!params.product.hasGeoMetafield) {
+  if (!params.product.hasGeoMetafield && !params.product.variantId) {
     discrepancies.push("Recommendation: Product JSON-LD Offer markup is not active on this SKU yet.");
   }
 
@@ -916,11 +931,16 @@ export async function auditAiHallucination(params: {
 
   return {
     productId: params.product.id,
+    variantId: params.product.variantId,
+    variantLabel: params.product.variantLabel,
+    country: params.product.country,
+    compareAtPrice: params.product.compareAtPrice,
+    sources: sources.slice(0, 8),
     productTitle: params.product.title,
     actualPrice,
     aiClaimedPrice,
     rawAiAnswer,
-    citations,
+    citations: citations.slice(0, 8),
     accuracyScore,
     status,
     engineLabel,

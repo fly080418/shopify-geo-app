@@ -1,3 +1,5 @@
+import { OfferCheck, citationLabel } from "../components/OfferCheck";
+import { readOffer } from "../services/variant-pricing.server";
 import { recordPriceAudit } from "../services/price-alert.server";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -84,6 +86,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   let recentAlerts: Array<{
     id: string;
     productId: string;
+    variantId?: string;
+    country?: string;
+    variantLabel?: string;
     productTitle: string;
     engine: string;
     errorType: string;
@@ -100,6 +105,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       select: {
         id: true,
         productId: true,
+        variantId: true, country: true, variantLabel: true,
         productTitle: true,
         engine: true,
         errorType: true,
@@ -216,6 +222,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     targets.push(...allProducts.sort((a,b) => Number(b.price) - Number(a.price)).slice(0, 3));
     if (!targets.length) return json({ error: "No products found." }, { status: 404 });
   }
+  let selectedOffer: Awaited<ReturnType<typeof readOffer>> | undefined;
+  if (intent === "hallucination_audit") {
+    const variantId = String(formData.get("variantId") || "");
+    const country = String(formData.get("country") || "");
+    if (variantId || country) {
+      try {
+        selectedOffer = await readOffer(admin, String(formData.get("productId") || ""), variantId, country);
+      } catch (err) {
+        if (err instanceof Response) throw err;
+        return json({ error: "Refresh the selected variant and price. No query used." }, { status: 422 });
+      }
+    }
+  }
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
   if (queryIntents.includes(intent)) {
     const maxQueries = AI_QUERY_LIMITS[actionSettings.plan] ?? 5;
@@ -284,14 +303,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const hallucinationAudit = await auditAiHallucination({
         shopDomain: primaryDomain,
         engine,
-        product: target,
+        product: selectedOffer ? { ...target, ...selectedOffer } : target,
       });
       await recordPriceAudit(shop, target.id, engine, hallucinationAudit);
       return json({ hallucinationAudit });
     } catch (err) {
       await prisma.shopSettings
         .update({
-          where: { shop },
+          where: { shop, quotaResetAt: actionSettings.quotaResetAt },
           data: { aiQueryCount: { decrement: 1 } },
         })
         .catch(() => {});
@@ -631,10 +650,12 @@ export default function CitationLabPage() {
   const batchAudits: HallucinationAuditResult[] | null =
     actionData && "batchAudits" in actionData ? actionData.batchAudits : null;
 
-  const handleRunHallucinationAudit = () => {
+  const handleRunHallucinationAudit = (variantId = "", country = "") => {
     const fd = new FormData();
     fd.append("intent", "hallucination_audit");
     fd.append("productId", auditProductId);
+    fd.append("variantId", variantId);
+    fd.append("country", country);
     fd.append("engine", engine);
     submit(fd, { method: "post" });
   };
@@ -806,7 +827,7 @@ export default function CitationLabPage() {
                 variant="primary"
                 loading={isSubmitting && activeIntent === "hallucination_audit"}
                 disabled={isSubmitting || !auditProductId}
-                onClick={handleRunHallucinationAudit}
+                onClick={() => handleRunHallucinationAudit()}
               >
                 {isZh ? "🛡 检测该商品" : "🛡 Audit Selected"}
               </Button>
@@ -819,6 +840,8 @@ export default function CitationLabPage() {
               </Button>
             </InlineStack>
 
+            {auditProductId && <OfferCheck key={auditProductId} productId={auditProductId} zh={isZh}
+              busy={isSubmitting} onAudit={handleRunHallucinationAudit} />}
             {batchAudits && batchAudits.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>
@@ -940,6 +963,10 @@ export default function CitationLabPage() {
                   </Badge>
                 </InlineStack>
                 <div style={{ fontSize: 12, color: "#334155" }}>
+                  {hallucinationAudit.variantId && <div style={{ marginBottom: 6 }}>
+                    <strong>{hallucinationAudit.variantLabel}</strong> · {hallucinationAudit.country || (isZh ? "店铺默认" : "Shop default")}
+                    {hallucinationAudit.compareAtPrice && <> · {isZh ? "划线价" : "Compare at"} <s>{hallucinationAudit.compareAtPrice}</s></>}
+                  </div>}
                   <strong>{isZh ? "Shopify 真实价格：" : "Verified Shopify Price: "}</strong>
                   {hallucinationAudit.actualPrice} ·{" "}
                   <strong>{isZh ? "AI 盲测返回价格：" : "Live AI Answer Price: "}</strong>
@@ -949,6 +976,7 @@ export default function CitationLabPage() {
                 {Array.isArray(hallucinationAudit.citations) && hallucinationAudit.citations.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {hallucinationAudit.citations.map((url: string, idx: number) => {
+                      if (!/^https?:\/\//i.test(url)) return null;
                       let host = `Source #${idx + 1}`;
                       try {
                         host = new URL(url).hostname.replace(/^www\./, "");
@@ -970,7 +998,7 @@ export default function CitationLabPage() {
                             textDecoration: "none",
                           }}
                         >
-                          {host} ↗
+                          {host} · {citationLabel(hallucinationAudit.sources[idx], isZh)} ↗
                         </a>
                       );
                     })}
@@ -1004,6 +1032,10 @@ export default function CitationLabPage() {
                   <strong>{isZh ? "纠偏建议：" : "Recommended Fix: "}</strong>
                   {hallucinationAudit.correctionSummary}
                 </div>
+                {hallucinationAudit.variantId ? (
+                  <p>{isZh ? "请在 Shopify 中核对该规格的市场定价。全店商品标记不会自动修改。" :
+                    "Review this variant in Shopify Markets. A product-wide schema edit cannot correct a market-specific offer."}</p>
+                ) : (
                 <div>
                   <Button
                     size="slim"
@@ -1029,6 +1061,7 @@ export default function CitationLabPage() {
                       : "✦ 1-Click Ground Specs & Price in JSON-LD"}
                   </Button>
                 </div>
+                )}
               </div>
               );
             })()}
@@ -1058,7 +1091,7 @@ export default function CitationLabPage() {
                       }}
                     >
                       <div>
-                        <strong>{a.productTitle}</strong>{" "}
+                        <strong>{a.productTitle}</strong> {a.variantLabel} {a.country}{" "}
                         <span style={{ color: "#64748b" }}>
                           ({a.engine} · {a.errorType} · {a.createdAt.slice(0, 10)})
                         </span>{" "}
@@ -1098,6 +1131,8 @@ export default function CitationLabPage() {
                                 fd.append("intent", "hallucination_audit");
                                 fd.append("engine", a.engine || engine);
                                 fd.append("productId", targetId);
+                                fd.append("variantId", a.variantId || "");
+                                fd.append("country", a.country || "");
                                 submit(fd, { method: "post" });
                               }}
                             >

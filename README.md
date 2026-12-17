@@ -128,3 +128,12 @@ For Google Cloud Run deployment details, see [DEPLOY_GCP.md](./DEPLOY_GCP.md).
 - Image credits now debit monthly allowance first and purchased balance second. Historical purchased consumption was not tracked separately. Reconcile legacy balances using available billing records before rollout. No historical balance is automatically clawed back.
 - Local checks with Node 22.13+ or 24: run npm test, npm run typecheck and npm run build. On a development shop, verify a paid plan, a single-price product, a variable-price product, a repeated mismatch, recovery, email delivery, and a one-time purchase with its webhook replay.
 - Keep the existing runtime OAuth scopes until the store and deployed Shopify app configuration grant read_metaobjects. Verify Knowledge Base authorization in staging before changing runtime scopes.
+
+### Variant and country checks
+
+In AI Shopping Monitor, choose a product and expand **Check a specific variant and country**.
+The preview uses Shopify Admin GraphQL contextualPricing, 50 variants per page. The shop default and US, CA, GB, AU, DE, FR, ES, IT, JP and CN are available. Shopify can fall back to default pricing when a market is inactive. The preview does not consume a query. A manual check refreshes the offer and verifies its product ID before reserving a query.
+
+These checks require the cited product URL to match the variant parameter and, when a destination was selected, the country parameter. Regional paths or subdomains alone do not establish this. A missing or conflicting reference leaves the issue open for review. Links are classified from citation metadata, not fetched or treated as proof of causality. A matching compare-at amount is a diagnostic clue. No regional price is written to the global product schema.
+
+Apply the additive HallucinationAlert variantId, country and variantLabel columns before enabling this build. Old rows use empty strings and remain product-wide. Scheduled and batch checks stay product-wide. A scoped recheck preserves the original variant, country and engine.

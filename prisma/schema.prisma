@@ -100,6 +100,9 @@ model AiTrafficEvent {
 }
 
 model HallucinationAlert {
+  variantId         String   @default("")
+  country           String   @default("")
+  variantLabel      String   @default("")
   id             String   @id @default(cuid())
   shop           String
   productId      String   @default("")
