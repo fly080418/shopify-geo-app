@@ -9,7 +9,8 @@ const countries = [
   ["ES", "Spain", "西班牙"], ["IT", "Italy", "意大利"], ["JP", "Japan", "日本"], ["CN", "China", "中国"],
 ];
 
-export function OfferCheck({ productId, zh, busy, onAudit }: {
+export function OfferCheck({ productId, zh, busy, onWatch, onAudit }: {
+  onWatch?: (variant: string, country: string) => void;
   productId: string; zh: boolean; busy: boolean; onAudit: (variant: string, country: string) => void;
 }) {
   const fetcher = useFetcher<typeof loader>();
@@ -52,6 +53,9 @@ export function OfferCheck({ productId, zh, busy, onAudit }: {
           <Button variant="primary" disabled={!offer || busy || pending} onClick={() => offer && onAudit(offer.variantId, country)}>
             {zh ? "核查此规格 · 1 次查询" : "Audit variant · 1 query"}
           </Button>
+          {onWatch && <Button disabled={!offer || busy || pending} onClick={() => offer && onWatch(offer.variantId, country)}>
+            {zh ? "监控此规格" : "Watch variant"}
+          </Button>}
         </InlineStack>
         <InlineStack gap="200">
           {pages.length > 1 && <Button disabled={pending} onClick={() => load(country, pages.slice(0, -1))}>{zh ? "上一页" : "Previous"}</Button>}

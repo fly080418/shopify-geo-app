@@ -32,9 +32,10 @@ export default function PrivacyPolicyPage() {
           calculate GEO scores and generate Schema.org JSON-LD and llms.txt files.
         </li>
         <li>
-          <strong>No Customer Personal Data:</strong> The App does not read, store,
-          or process any shopper/customer personally identifiable information (PII),
-          orders, or payment details.
+          <strong>Optional order reporting.</strong> When you authorize order access and open the report,
+          we read recent order attributes, cancellation and test flags, and net payments in store currency.
+          We use the AI Search Source tag for aggregation. Other custom attributes may contain personal information.
+          We do not save order records or send them to AI providers. We do not request card details or customer contact fields.
         </li>
         <li>
           <strong>Public Free AI Visibility Checker (/check) &amp; Waitlist:</strong>{" "}

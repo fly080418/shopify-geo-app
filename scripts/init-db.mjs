@@ -15,6 +15,24 @@ async function main() {
 
     // 幂等补齐新增字段与新表（绕过 PgBouncer 下 prisma db push 偶尔挂起的问题）
     const ddlStatements = [
+      `CREATE TABLE IF NOT EXISTS ${s}."WatchTarget" (
+    "id" TEXT NOT NULL,
+    "shop" TEXT NOT NULL,
+    "productId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "variantId" TEXT NOT NULL DEFAULT '',
+    "variantLabel" TEXT NOT NULL DEFAULT '',
+    "country" TEXT NOT NULL DEFAULT '',
+    "engine" TEXT NOT NULL,
+    "enabled" BOOLEAN NOT NULL DEFAULT true,
+    "lastCheckAt" TIMESTAMP(3),
+    "lastStatus" TEXT NOT NULL DEFAULT '',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "WatchTarget_pkey" PRIMARY KEY ("id")
+)`,
+      `CREATE INDEX IF NOT EXISTS "WatchTarget_shop_enabled_lastCheckAt_idx" ON ${s}."WatchTarget"("shop", "enabled", "lastCheckAt")`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "WatchTarget_shop_productId_variantId_country_engine_key" ON ${s}."WatchTarget"("shop", "productId", "variantId", "country", "engine")`,
       `CREATE TABLE IF NOT EXISTS ${s}."ProductJob" (
     "id" BIGSERIAL NOT NULL,
     "eventKey" TEXT NOT NULL,
@@ -172,6 +190,7 @@ async function main() {
     const rlsTables = [
       "ProductJob",
       "ApiUsage",
+      "WatchTarget",
       "Session",
       "ShopSettings",
       "ProductGeoRecord",

@@ -23,11 +23,11 @@
         if(!s&&location.search){
           var u=new URLSearchParams(location.search).get("utm_source");
           if(u){
-            var ul=u.toLowerCase();
-            if(ul.indexOf("chatgpt")>-1||ul.indexOf("openai")>-1)s="chatgpt";
-            else if(ul.indexOf("perplexity")>-1)s="perplexity";
-            else if(ul.indexOf("claude")>-1)s="claude";
-            else if(ul.indexOf("gemini")>-1)s="gemini";
+            var ul=u.trim().toLowerCase();
+            if(["chatgpt","chatgpt.com","openai","openai.com"].includes(ul))s="chatgpt";
+            else if(["perplexity","perplexity.ai"].includes(ul))s="perplexity";
+            else if(["claude","claude.ai"].includes(ul))s="claude";
+            else if(["gemini","gemini.google.com"].includes(ul))s="gemini";
           }
         }
         if(!s)return;
@@ -46,14 +46,14 @@
         }
         {% endif %}
         {% if block.settings.order_attribution %}
-        if(firstHit){
+        if(sessionStorage.getItem("rp_cart_ai_source")!==s){
           var root=(window.Shopify&&window.Shopify.routes&&window.Shopify.routes.root)||"/";
           fetch(root+"cart/update.js",{
             method:"POST",
             headers:{"Content-Type":"application/json"},
             keepalive:true,
             body:JSON.stringify({attributes:{"AI Search Source":s,"AI Landing Page":lp}})
-          }).catch(function(){});
+          }).then(function(r){if(r.ok)sessionStorage.setItem("rp_cart_ai_source",s);}).catch(function(){});
         }
         {% endif %}
       }catch(e){}

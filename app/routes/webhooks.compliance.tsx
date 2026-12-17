@@ -37,6 +37,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           new Set(baseDomains.flatMap((d) => [d, `www.${d}`]))
         );
         await Promise.all([
+          prisma.watchTarget.deleteMany({ where: { shop } }),
           prisma.productJob.deleteMany({ where: { shop } }),
           prisma.apiUsage.deleteMany({ where: { shop } }),
           prisma.productGeoRecord.deleteMany({ where: { shop } }),

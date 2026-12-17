@@ -1,3 +1,4 @@
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { OfferCheck, citationLabel } from "../components/OfferCheck";
 import { readOffer } from "../services/variant-pricing.server";
 import { recordPriceAudit } from "../services/price-alert.server";
@@ -56,6 +57,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     where: { shop, isOptimized: true },
   });
   const settings = await getMonthlyShopSettings(shop);
+  const watchlist = await prisma.watchTarget.findMany({
+    where: { shop }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
   const historyLimit = RANK_HISTORY_LIMITS[settings.plan] ?? 3;
   let rankHistory: Array<{
     id: string;
@@ -156,6 +160,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     shop,
     plan: settings.plan,
+    watchlist,
     weeklyReportEmail: settings.weeklyReportEmail,
     weeklyReportEnabled: settings.weeklyReportEnabled,
     historyLimit,
@@ -198,6 +203,45 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const engine = (ALLOWED_ENGINES as string[]).includes(engineRaw)
     ? (engineRaw as CitationEngine)
     : "chatgpt";
+
+  if (intent === "watch_add") {
+    if (actionSettings.plan === "FREE") return json({ error: "Scheduled checks require a paid plan." }, { status: 403 });
+    const providers = {
+      perplexity: process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY,
+      chatgpt: process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY,
+      google_aio: process.env.SERPAPI_API_KEY, gemini: process.env.OPENROUTER_API_KEY,
+      claude: process.env.OPENROUTER_API_KEY,
+    };
+    if (!providers[engine]) return json({ error: "Select a configured search engine for scheduled checks." }, { status: 422 });
+    const productId = String(formData.get("productId") || "");
+    const variantId = String(formData.get("variantId") || "");
+    const country = String(formData.get("country") || "");
+    if (!/^gid:\/\/shopify\/Product\/\d+$/.test(productId) || (country && !variantId) || engineRaw !== engine)
+      return json({ error: "Select a valid product, market and engine." }, { status: 400 });
+    try {
+      const product = await fetchShopifyProductById(admin, productId);
+      if (!product) return json({ error: "Product unavailable." }, { status: 404 });
+      const offer = variantId ? await readOffer(admin, productId, variantId, country) : null;
+      const key = { shop, productId, variantId, country, engine };
+      const labels = { title: product.title, variantLabel: offer?.variantLabel ?? "" };
+      await prisma.watchTarget.upsert({
+        where: { shop_productId_variantId_country_engine: key },
+        create: { ...key, ...labels }, update: { ...labels, enabled: true },
+      });
+      return json({ watchSaved: true });
+    } catch (err) {
+      if (err instanceof Response) throw err;
+      return json({ error: "Could not save this offer. Refresh the selection and retry." }, { status: 422 });
+    }
+  }
+  if (["watch_pause", "watch_resume", "watch_remove"].includes(intent)) {
+    const where = { shop, id: String(formData.get("id") || "") };
+    if (intent === "watch_resume" && actionSettings.plan === "FREE")
+      return json({ error: "Scheduled checks require a paid plan." }, { status: 403 });
+    if (intent === "watch_remove") await prisma.watchTarget.deleteMany({ where });
+    else await prisma.watchTarget.updateMany({ where, data: { enabled: intent === "watch_resume" } });
+    return json({ watchSaved: true });
+  }
 
   if (intent === "alerts") {
     const enabled = formData.get("enabled") === "true";
@@ -617,6 +661,9 @@ export default function CitationLabPage() {
     data.shop.replace(".myshopify.com", "")
   );
   const [engine, setEngine] = useState<CitationEngine>("perplexity");
+  const bridge = useAppBridge();
+  const [picked, setPicked] = useState<{productId: string; title: string} | null>(null);
+  const [pickerError, setPickerError] = useState(false);
   const [auditProductId, setAuditProductId] = useState(
     data.storeProducts[0]?.productId || ""
   );
@@ -666,6 +713,10 @@ export default function CitationLabPage() {
     submit(fd, { method: "post" });
   };
 
+  const watch = (variantId = "", country = "") => submit({
+    intent: "watch_add", productId: auditProductId, variantId, country, engine,
+  }, { method: "post" });
+
   const handleRunBatchHallucinationAudit = () => {
     const fd = new FormData();
     fd.append("intent", "batch_hallucination_audit");
@@ -706,6 +757,7 @@ export default function CitationLabPage() {
       backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
+        {actionData && "watchSaved" in actionData && <Banner tone="success" title={isZh ? "监控列表已更新" : "Watchlist updated"} />}
         {actionData && "alertsSaved" in actionData && <Banner tone="success" title={isZh ? "告警设置已保存" : "Alert settings saved"} />}
         {actionData &&
           "fixMessage" in actionData &&
@@ -822,6 +874,8 @@ export default function CitationLabPage() {
                     background: "#fff",
                   }}
                 >
+                  {picked && !data.storeProducts.some(p => p.productId === picked.productId) &&
+                    <option value={picked.productId}>{picked.title}</option>}
                   {data.storeProducts.map((p) => (
                     <option key={p.productId} value={p.productId}>
                       {p.title}
@@ -846,8 +900,59 @@ export default function CitationLabPage() {
               </Button>
             </InlineStack>
 
+            <InlineStack gap="200" blockAlign="center">
+              <Button disabled={isSubmitting} onClick={async () => {
+                setPickerError(false);
+                try {
+                  const products = await bridge.resourcePicker({ type: "product", multiple: false, filter: { variants: false } });
+                  const first = products?.[0];
+                  if (first) {
+                    setPicked({ productId: first.id, title: first.title });
+                    setAuditProductId(first.id);
+                  }
+                } catch { setPickerError(true); }
+              }}>{isZh ? "浏览全部商品" : "Browse all products"}</Button>
+              {data.plan !== "FREE" && <Button disabled={isSubmitting || !auditProductId} onClick={() => watch()}>
+                {isZh ? "监控整件商品" : "Watch product"}
+              </Button>}
+              {pickerError && <span role="alert">{isZh ? "请在 Shopify 后台打开商品选择器。" : "Open the picker inside Shopify Admin."}</span>}
+            </InlineStack>
             {auditProductId && <OfferCheck key={auditProductId} productId={auditProductId} zh={isZh}
-              busy={isSubmitting} onAudit={handleRunHallucinationAudit} />}
+              busy={isSubmitting} onWatch={data.plan === "FREE" ? undefined : watch} onAudit={handleRunHallucinationAudit} />}
+            {(data.plan !== "FREE" || data.watchlist.length > 0) && (
+              <BlockStack gap="200">
+                <Text as="h3" variant="headingMd">{isZh ? "自定义监控" : "Watchlist"} ({data.watchlist.length})</Text>
+                <Text as="p" variant="bodySm" tone="subdued">
+                  {data.plan === "FREE" ? (isZh ? "当前套餐已暂停巡检。" : "Scheduled checks are paused on this plan.") :
+                    data.watchlist.length ? (isZh ? "每个巡检周期核查一个启用项。全部暂停会停止价格巡检，移除最后一项会恢复默认轮询。" :
+                      "One active item per interval. Pause all to stop price checks. Removing the last item restores automatic rotation.") :
+                      (isZh ? "默认轮询已优化商品。添加监控项后只检查列表内商品，使用添加时选中的引擎。" :
+                       "Optimized products rotate by default. Add a product or variant to monitor only your list with the engine selected above.")}
+                </Text>
+                {data.watchlist.map(item => (
+                  <div key={item.id} style={{ borderTop: "1px solid #e2e8f0", padding: "10px 0" }}>
+                    <InlineStack align="space-between" blockAlign="center" gap="200">
+                      <div>
+                        <strong>{item.title}</strong> {item.variantLabel || (isZh ? "商品级" : "Product level")} {item.country}
+                        <div style={{ color: "#475569", fontSize: 12 }}>
+                          {item.engine} · {!item.enabled ? (isZh ? "已暂停" : "Paused") : item.lastStatus || (isZh ? "等待巡检" : "Pending")}
+                          {item.lastCheckAt && " · " + new Date(item.lastCheckAt).toISOString().slice(0, 16).replace("T", " ") + " UTC"}
+                        </div>
+                      </div>
+                      <InlineStack gap="200">
+                        <Button disabled={isSubmitting || (!item.enabled && data.plan === "FREE")} onClick={() =>
+                          submit({ intent: item.enabled ? "watch_pause" : "watch_resume", id: item.id }, { method: "post" })}>
+                          {item.enabled ? (isZh ? "暂停" : "Pause") : (isZh ? "恢复" : "Resume")}
+                        </Button>
+                        <Button disabled={isSubmitting} onClick={() => submit({ intent: "watch_remove", id: item.id }, { method: "post" })}>
+                          {isZh ? "移除" : "Remove"}
+                        </Button>
+                      </InlineStack>
+                    </InlineStack>
+                  </div>
+                ))}
+              </BlockStack>
+            )}
             {batchAudits && batchAudits.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>
@@ -1158,7 +1263,7 @@ export default function CitationLabPage() {
           <Card>
             <BlockStack gap="300">
               <Text as="h2" variant="headingMd">{isZh ? "价格告警" : "Price alerts"}</Text>
-              <p>{isZh ? "定时任务每轮抽查一个已优化商品，使用 Perplexity。发现新的价格或币种偏差时发邮件。" : "Scheduled checks rotate through optimized products, one per run on Perplexity. Get an email when a new price or currency mismatch is found."}</p>
+              <p>{isZh ? "发现新的价格或币种偏差时发邮件。" : "Get an email when a new price or currency mismatch is found."}</p>
               <label><input type="checkbox" checked={alertsEnabled} onChange={e => setAlertsEnabled(e.target.checked)} /> {isZh ? "接收邮件告警" : "Email me about new issues"}</label>
               {alertsEnabled && <TextField autoComplete="email" type="email" label={isZh ? "收件邮箱" : "Notification email"} value={alertEmail} onChange={setAlertEmail} />}
               <InlineStack><Button disabled={isSubmitting} onClick={() => submit({ intent: "alerts", enabled: String(alertsEnabled), email: alertEmail }, { method: "post" })}>{isZh ? "保存设置" : "Save alert settings"}</Button></InlineStack>

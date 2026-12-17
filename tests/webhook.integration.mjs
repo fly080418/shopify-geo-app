@@ -15,6 +15,7 @@ Object.assign(process.env, {
   PRODUCT_QUEUE_ASYNC: "true",
   LLM_API_BASE_URL: "https://ai.invalid/v1",
   LLM_API_KEY: "mock-only",
+  PERPLEXITY_API_KEY: "local-model",
   RP_USD_OPTIMIZATION: "0.0125",
 });
 const db = new PrismaClient();
@@ -25,6 +26,9 @@ const hmac = createHmac("sha256", process.env.SHOPIFY_API_SECRET).update(body).d
 const price = { amount: "79.00", currencyCode: "USD" };
 let modelCalls = 0,
   writes = 0;
+const variantId = "gid://shopify/ProductVariant/700";
+let quote = "CAD 90";
+let audits = 0;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
@@ -37,8 +41,41 @@ globalThis.fetch = async (input, init) => {
     });
     return Response.json({ choices: [{ message: { content } }] });
   }
+  if (host === "api.perplexity.ai") {
+    audits++;
+    const prompt = JSON.stringify(await request.json());
+    if (!prompt.includes("variant=700")) {
+      return Response.json({ choices: [{ message: { content: "USD 89" } }],
+        citations: ["https://" + shop + "/products/oak-chair"] });
+    }
+    assert.match(prompt, /variant=700/);
+    assert.match(prompt, /country=CA/);
+    assert.doesNotMatch(prompt, /129.00/);
+    return Response.json({
+      choices: [{ message: { content: quote } }],
+      citations: ["https://" + shop + "/products/oak-chair?variant=700&country=CA"],
+    });
+  }
   assert.equal(host, shop);
-  const { query } = await request.json();
+  const { query, variables } = await request.json();
+  if (query.includes("CurrentOffer")) {
+    assert.equal(variables.context.country, "CA");
+    assert.equal(variables.id, variantId);
+    return Response.json({
+      data: {
+        productVariant: {
+          id: variantId,
+          product: { id: productId },
+          title: "Oak",
+          sku: "CH-7",
+          contextualPricing: {
+            price: { amount: "129.00", currencyCode: "CAD" },
+            compareAtPrice: null,
+          },
+        },
+      },
+    });
+  }
   if (query.includes("metafieldsSet")) {
     writes++;
     return Response.json({
@@ -64,12 +101,21 @@ globalThis.fetch = async (input, init) => {
 test("signed Shopify delivery → durable queue → retry → single AI charge → price update", async (t) => {
   t.after(async () => {
     globalThis.fetch = originalFetch;
-    for (const model of [db.productJob, db.productGeoRecord, db.apiUsage, db.session, db.shopSettings])
+    for (const model of [
+      db.watchTarget,
+      db.hallucinationAlert,
+      db.productJob,
+      db.productGeoRecord,
+      db.apiUsage,
+      db.session,
+      db.shopSettings,
+    ])
       await model.deleteMany({ where: { shop } });
     await db.$disconnect();
     await globalThis.prisma?.$disconnect();
   });
   assert.equal(await db.productJob.count(), 0, "Use an empty test queue");
+  assert.equal(await db.shopSettings.count(), 0, "Use an empty test database");
   const { routes } = await import("../build/server/index.js");
   const deliver = (kind, event, signature = hmac) =>
     routes["routes/webhooks.products." + kind].module.action({
@@ -154,4 +200,52 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal(row.apiCost, 0.0125);
   assert.equal(row.backlog, 0);
   assert.equal(row.failedJobs, 0);
+
+  const monitor = async () => {
+    const result = await routes["routes/cron.monitor"].module.action({
+      request: new Request("https://test.invalid/cron/monitor", {
+        method: "POST",
+        headers: { "x-cron-secret": process.env.CRON_SECRET },
+      }),
+    });
+    return result.json();
+  };
+  const reset = () => db.shopSettings.update({ where: { shop }, data: { lastPriceCheckAt: null } });
+  const dataTarget = { shop, productId, title: "Chair", variantId, country: "CA", engine: "perplexity" };
+  const target = await db.watchTarget.create({ data: dataTarget });
+  await assert.rejects(db.watchTarget.create({ data: dataTarget }), (err) => err.code === "P2002");
+  const runs = await Promise.all([monitor(), monitor()]);
+  assert.equal(
+    runs.reduce((n, run) => n + run.priceAudited, 0),
+    1
+  );
+  assert.equal(audits, 1);
+  const alert = await db.hallucinationAlert.findFirstOrThrow({ where: { shop } });
+  assert.equal(alert.variantId, variantId);
+  assert.equal(alert.country, "CA");
+  assert.equal(alert.verifiedValue, "129.00 CAD");
+  assert.equal(alert.fixed, false);
+  assert.equal((await db.watchTarget.findUnique({ where: { id: target.id } })).lastStatus, "PRICE_MISMATCH");
+  await db.watchTarget.update({ where: { id: target.id }, data: { enabled: false } });
+  await reset();
+  assert.equal((await monitor()).priceAudited, 0);
+  assert.equal(audits, 1);
+  await db.watchTarget.update({ where: { id: target.id }, data: { enabled: true } });
+  quote = "CAD 129";
+  await reset();
+  assert.equal((await monitor()).priceResults[0].status, "PASS");
+  assert.equal((await db.hallucinationAlert.findUnique({ where: { id: alert.id } })).fixed, true);
+  assert.equal(audits, 2);
+  const whole = await db.watchTarget.create({ data: { shop, productId, title: "Chair", engine: "perplexity" } });
+  await reset();
+  assert.equal((await monitor()).priceResults[0].product, "Chair");
+  assert.equal((await db.watchTarget.findUnique({ where: { id: whole.id } })).lastStatus, "PASS");
+  await reset();
+  assert.match((await monitor()).priceResults[0].product, /CH-7/);
+  await db.watchTarget.deleteMany({ where: { shop } });
+  await reset();
+  assert.equal((await monitor()).priceResults[0].product, "Chair");
+  await db.shopSettings.update({ where: { shop }, data: { plan: "FREE", lastPriceCheckAt: null } });
+  assert.equal((await monitor()).priceAudited, 0);
+  assert.equal(audits, 5);
 });

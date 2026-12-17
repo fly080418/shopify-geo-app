@@ -154,3 +154,78 @@ test("unknown and invalid rates are visible as unpriced requests", () => {
   for (const rate of [undefined, "", "  ", "-1", "NaN", "Infinity", "0.01usd"])
     assert.deepEqual(priceCall(undefined, rate), { costMicros: 0n, unpriced: 1 });
 });
+
+import { orderSummary } from "../app/services/order-attribution.server.ts";
+
+function tagged(amount, source = "chatgpt", currencyCode = "USD") {
+  return {
+    cancelledAt: null, test: false,
+    customAttributes: [
+      { key: "AI Search Source", value: source }, { key: "shopper note", value: "private text" },
+    ],
+    netPaymentSet: { shopMoney: { amount, currencyCode } },
+  };
+}
+
+test("order report aggregates only eligible tags and never mixes shop currencies", async () => {
+  const nodes = [
+    tagged("0.10"), tagged("0.20"), tagged("1000", "chatgpt", "JPY"), tagged("12.345", "Gemini", "KWD"),
+    tagged("0"), tagged("-2"), tagged("123", "not-chatgpt"), { ...tagged("99"), test: true },
+    { ...tagged("49"), cancelledAt: "2026-12-10" }, { ...tagged("20"), customAttributes: [] },
+    { ...tagged("29"), customAttributes: [...tagged("29").customAttributes, { key: "AI Search Source", value: "claude" }] },
+  ];
+  const summary = await orderSummary({ graphql: async (query, { variables }) => {
+    assert.match(query, /netPaymentSet/);
+    assert.doesNotMatch(query, /customer|email|phone|shippingAddress/);
+    assert.match(variables.filter, /2026-11-17T00:00:00.000Z/);
+    return Response.json({ data: { orders: { nodes, pageInfo: { hasNextPage: false } } } });
+  } }, Date.parse("2026-12-17T00:00:00Z"));
+  assert.equal(summary.scanned, nodes.length);
+  assert.equal(summary.partial, false);
+  assert.deepEqual(summary.rows, [
+    { source: "chatgpt", currency: "USD", orders: 2, net: "0.30" },
+    { source: "chatgpt", currency: "JPY", orders: 1, net: "1000.00" },
+    { source: "gemini", currency: "KWD", orders: 1, net: "12.345" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(summary), /private text/);
+});
+
+test("order report follows cursors, discloses its limit, and rejects partial GraphQL errors", async () => {
+  let calls = 0;
+  const report = await orderSummary({ graphql: async (_, { variables }) => {
+    assert.equal(variables.after, calls ? String(calls) : null);
+    calls++;
+    return Response.json({ data: { orders: { nodes: Array(100).fill(tagged("1")),
+      pageInfo: { hasNextPage: true, endCursor: String(calls) } } } });
+  } });
+  assert.equal(report.scanned, 500);
+  assert.equal(report.partial, true);
+  assert.equal(report.rows[0].net, "500.00");
+  await assert.rejects(orderSummary({ graphql: async () => Response.json({ errors: [{ message: "denied" }] }) }));
+});
+
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+test("theme tags only recognized sources and updates the last successful AI source", async () => {
+  const liquid = readFileSync(new URL("../extensions/geo-schema-embed/blocks/geo_schema.liquid", import.meta.url), "utf8");
+  const script = liquid.split("<script>")[1].split("</script>")[0].replace(/{%.*?%}/g, "");
+  const memo = new Map();
+  const sources = [];
+  let success = false;
+  const context = {
+    URL, URLSearchParams, window: {}, document: { referrer: "" }, location: { pathname: "/chair" },
+    sessionStorage: { getItem: k => memo.get(k), setItem: (k, v) => memo.set(k, v) },
+    fetch: async (path, init) => {
+      if (path === "/cart/update.js") sources.push(JSON.parse(init.body).attributes["AI Search Source"]);
+      return { ok: success };
+    },
+  };
+  for (const source of ["fake-chatgpt", "chatgpt", "chatgpt.com", "chatgpt", "claude.ai", "chatgpt"]) {
+    context.location.search = "?utm_source=" + source;
+    success = sources.length > 0;
+    runInNewContext(script, context);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(sources, ["chatgpt", "chatgpt", "claude", "chatgpt"]);
+});

@@ -1,3 +1,4 @@
+import { readOffer } from "../services/variant-pricing.server";
 import { unauthenticated } from "../shopify.server";
 import { fetchShopifyProductById } from "../services/shopify-sync.server";
 import { recordPriceAudit } from "../services/price-alert.server";
@@ -17,7 +18,7 @@ import { sendPriceAlertEmail } from "../services/mailer.server";
  * Cloud Scheduler calls GET/POST /cron/monitor with header `x-cron-secret`, `Authorization: Bearer`,
  * or `?secret=` matching CRON_SECRET.
  * 1) Re-runs due live web rank checks from RankHistory;
- * 2) Automatically runs blind Price Error Guard audits on top optimized SKUs for paid/alert-enabled shops,
+ * 2) Checks one watched offer or one optimized product per due paid shop,
  *    recording HallucinationAlert rows and sending real email alerts via Resend when discrepancies are detected.
  */
 
@@ -124,33 +125,64 @@ async function runMonitor(request: Request): Promise<Response> {
 
   const priceResults: Array<{ shop: string; product: string; status: string; emailed: boolean }> = [];
   for (const s of targetShops) {
+    const watched = await prisma.watchTarget.findFirst({
+      where: { shop: s.shop, enabled: true },
+      orderBy: [{ lastCheckAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }],
+    });
+    const paused = !watched && await prisma.watchTarget.count({ where: { shop: s.shop } }) > 0;
     const selection = { shop: s.shop, isOptimized: true };
     const orderBy = { productId: "asc" } as const;
-    const record = await prisma.productGeoRecord.findFirst({
-      where: { ...selection, productId: { gt: s.monitorCursor } }, orderBy,
-    }) ?? await prisma.productGeoRecord.findFirst({ where: selection, orderBy });
-    // Claim one interval atomically before any external calls, even for an empty shop.
+    const record = watched ?? (paused ? null : (
+      await prisma.productGeoRecord.findFirst({
+        where: { ...selection, productId: { gt: s.monitorCursor } }, orderBy,
+      }) ?? await prisma.productGeoRecord.findFirst({ where: selection, orderBy })
+    ));
+    const checkedAt = new Date(now);
     const claim = await prisma.shopSettings.updateMany({
       where: { shop: s.shop, plan: s.plan, lastPriceCheckAt: s.lastPriceCheckAt },
-      data: { lastPriceCheckAt: new Date(now), monitorCursor: record?.productId ?? "" },
+      data: { lastPriceCheckAt: checkedAt, ...(!watched && !paused ? { monitorCursor: record?.productId ?? "" } : {}) },
     });
     if (!claim.count || !record) continue;
+    const engine = (watched?.engine ?? "perplexity") as CitationEngine;
+    if (watched) {
+      const started = await prisma.watchTarget.updateMany({
+        where: { id: watched.id, shop: s.shop, enabled: true, lastCheckAt: watched.lastCheckAt },
+        data: { lastCheckAt: checkedAt, lastStatus: "RUNNING" },
+      });
+      if (!started.count) continue;
+    }
+    const finish = async (lastStatus: string) => {
+      if (!watched) return true;
+      const updated = await prisma.watchTarget.updateMany({
+        where: { id: watched.id, shop: s.shop, lastCheckAt: checkedAt, enabled: true },
+        data: { lastStatus },
+      });
+      return updated.count === 1;
+    };
     try {
+      if (!ALLOWED_ENGINES.includes(engine)) throw new Error("Unsupported engine");
       const { admin } = await unauthenticated.admin(s.shop);
       const product = await fetchShopifyProductById(admin, record.productId);
-      if (!product) continue;
+      if (!product) {
+        await finish("PRODUCT_UNAVAILABLE");
+        continue;
+      }
+      const offer = watched?.variantId
+        ? await readOffer(admin, record.productId, watched.variantId, watched.country) : null;
       const audit = await auditAiHallucination({
         usageShop: s.shop,
-        shopDomain: s.primaryDomain || s.shop, engine: "perplexity", product,
+        shopDomain: s.primaryDomain || s.shop, engine, product: offer ? { ...product, ...offer } : product,
       });
-      const event = await recordPriceAudit(s.shop, record.productId, "perplexity", audit);
+      if (!await finish(audit.status)) continue;
+      const event = await recordPriceAudit(s.shop, record.productId, engine, audit);
+      const label = [product.title, offer?.variantLabel, offer?.country].filter(Boolean).join(" · ");
       let emailed = false;
       if (event === "opened") {
         if (s.weeklyReportEnabled && s.weeklyReportEmail) {
           const mailRes = await sendPriceAlertEmail({
             to: s.weeklyReportEmail,
             shop: s.shop,
-            productTitle: product.title,
+            productTitle: label,
             shopifyPrice: audit.actualPrice,
             aiQuotedPrice: audit.aiClaimedPrice || audit.status,
             engine: audit.engineLabel || "Perplexity Sonar",
@@ -159,8 +191,10 @@ async function runMonitor(request: Request): Promise<Response> {
         }
       }
 
-      priceResults.push({ shop: s.shop, product: product.title, status: audit.status, emailed });
+      priceResults.push({ shop: s.shop, product: label, status: audit.status, emailed });
     } catch (err) {
+      await finish("CHECK_FAILED");
+      priceResults.push({ shop: s.shop, product: record.title, status: "CHECK_FAILED", emailed: false });
       console.error(`[cron/monitor] price audit failed for ${s.shop}:`, err);
     }
   }
@@ -170,7 +204,8 @@ async function runMonitor(request: Request): Promise<Response> {
     checkedAt: new Date().toISOString(),
     rankChecked: rankResults.length,
     rankDueTotal: due.length,
-    priceAudited: priceResults.length,
+    priceAudited: priceResults.filter(r => r.status !== "CHECK_FAILED").length,
+    priceFailed: priceResults.filter(r => r.status === "CHECK_FAILED").length,
     priceAlertsTriggered: priceResults.filter(
       (r) => r.status === "PRICE_MISMATCH" || r.status === "CURRENCY_MISMATCH"
     ).length,

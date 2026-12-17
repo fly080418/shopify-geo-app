@@ -207,3 +207,21 @@ model ApiUsage {
   @@unique([shop, day, operation, model])
   @@index([day])
 }
+
+model WatchTarget {
+  id            String    @id @default(cuid())
+  shop          String
+  productId     String
+  title         String
+  variantId     String    @default("")
+  variantLabel  String    @default("")
+  country       String    @default("")
+  engine        String
+  enabled       Boolean   @default(true)
+  lastCheckAt   DateTime?
+  lastStatus    String    @default("")
+  createdAt     DateTime  @default(now())
+
+  @@unique([shop, productId, variantId, country, engine])
+  @@index([shop, enabled, lastCheckAt])
+}

@@ -7,6 +7,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, session, topic } = await authenticate.webhook(request);
   console.log(`Received ${topic} webhook for ${shop}`);
 
+  await prisma.watchTarget.deleteMany({ where: { shop } });
   await cancelProductJobs(prisma, shop);
   if (session) {
     await prisma.session.deleteMany({ where: { shop } });

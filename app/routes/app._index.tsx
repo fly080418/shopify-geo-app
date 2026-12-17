@@ -1,3 +1,4 @@
+import { OrderAttribution } from "../components/OrderAttribution";
 import { useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
@@ -1175,7 +1176,7 @@ export default function GeoDashboard() {
                 : "Auto-pushes GA4 ai_search_referral events & tags Shopify orders with AI Search Source via App Embed"
             }
           >
-            📊 {uiLocale === "zh" ? "GA4 与订单级 AI 归因已就绪" : "GA4 & Order Attribution Ready"}
+            📊 {uiLocale === "zh" ? "主题支持 GA4 和 AI 来源标记" : "GA4 & cart tagging via theme embed"}
           </span>
           {data.plan !== "FREE" ? (
             <span style={{ fontSize: 12, color: "#334155", fontWeight: 600 }}>
@@ -1199,6 +1200,8 @@ export default function GeoDashboard() {
           </Link>
         )}
       </div>
+
+      <OrderAttribution zh={uiLocale === "zh"} />
 
       {/* 4 列 Stripe 风格极简 KPI 指标卡 */}
       <div className="rp-kpi-grid">
