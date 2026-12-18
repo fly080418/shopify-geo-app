@@ -1,0 +1,33 @@
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_1570f2b3ac4fbd 1094-1106,1203-1204
+extensions/geo-schema-embed/blocks/geo_schema.liquid
+  s_a72616805f5a9d::t_1570f2b3ac4fbd 14-25,27-35,37-73,75-81
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_1570f2b3ac4fbd 217,259-287
+APP_STORE_LISTING.md
+  s_a72616805f5a9d::t_09ed8abe25eeab 76
+  s_a72616805f5a9d::t_d759394e48ddee 1,8,30,34,36,38,40,42-46,48,50-51,53-58,60,62,64-69,71,73-75,77-78
+app/routes/privacy.tsx
+  s_a72616805f5a9d::t_d759394e48ddee 25,33-45,71-80,83-92,96-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "42dfdf69d73368726fedee91c58bce9c2be5acc8",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":325,"deletions":191}},
+        "stats_total_additions": 325,
+        "stats_total_deletions": 191
+      }
+    }
+  }
+}
