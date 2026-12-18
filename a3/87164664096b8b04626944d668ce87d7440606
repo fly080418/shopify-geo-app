@@ -1,0 +1,45 @@
+app/routes/app._index.tsx
+  s_93af12c97802f0::t_90fc1dcb17264c 1043
+  h_6f55f487e8e163 816-819,851-853,943,1135-1136,1138,1142,1153,1173,1190,1249,1268,1314,1319,1324,1329,1424,1621,1632,1641,1643-1644,1691,1856
+app/styles/rankpulse.css
+  s_93af12c97802f0::t_b7972b11bf5135 549-578
+  s_93af12c97802f0::t_b597c4668aa8c0 2-19
+  s_93af12c97802f0::t_f7a03017e0ce7f 261,266,271,276
+  s_93af12c97802f0::t_bc4ef7ee0a4769 188
+  s_93af12c97802f0::t_29b1e9239081a6 396
+  s_93af12c97802f0::t_8f93e013e454d0 520-521
+  s_93af12c97802f0::t_e96716e560b763 488-489
+  h_6f55f487e8e163 48-49,387,412-413,415,433,474,482,505,518,525-526
+app/routes/app.studio.tsx
+  s_93af12c97802f0::t_6bb120d79d05d5 921-923,929,932,937,950,954-955
+  h_6f55f487e8e163 817,1024-1025,1027-1028,1301,1332
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "a387164664096b8b04626944d668ce87d7440606",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "overridden": {
+        "s_93af12c97802f0": 29
+      }
+    }
+  },
+  "sessions": {
+    "s_93af12c97802f0": {
+      "agent_id": {
+        "tool": "workbuddy",
+        "id": "d5c46e45-7124-4496-9874-82b0966b1404",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash":{"additions":88,"deletions":62}},
+        "stats_total_additions": 88,
+        "stats_total_deletions": 62
+      }
+    }
+  }
+}
