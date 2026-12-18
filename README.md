@@ -209,3 +209,12 @@ It does not estimate demand, sales or search volume.
 Loading a check fills the form without calling a provider. Running it uses one query.
 To update JSON-LD and FAQs, select the product for that specific result and confirm
 the update (one optimization). The price checker’s product selection is independent.
+
+### Buyer question suggestions
+
+Choose a reference product in AI Shopping Monitor. Load its current category and
+options from Shopify, or use just the title. Add an optional use case and select
+English or Chinese. Product names and user input keep their original language.
+These templates run locally without provider calls or search volume estimates.
+Use and edit fills the query without changing the target, engine or product
+selected for updates. Review the question before spending a query credit.

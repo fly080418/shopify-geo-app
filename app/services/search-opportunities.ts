@@ -6,7 +6,7 @@ type Check = {
   keyword: string; engine: string; brandOrDomain: string; rank: number | null; createdAt: Date;
 };
 
-const common = new Set("the and for from with best top most affordable cheap buy online shop product products under over near where what which how are can does this that your you good great new price review reviews".split(" "));
+const common = new Set("the and for from with best top most affordable cheap buy online shop product products under over near where what which how are can does this that your you good great new price review reviews compare category in should alternatives is suitable its limitations option specifications check before buying consider choosing of".split(" "));
 
 function terms(value: string) {
   return new Set((value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])

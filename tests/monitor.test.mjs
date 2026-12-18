@@ -404,3 +404,42 @@ test("opportunity priority puts observed declines ahead of unknowns and caps sug
   assert.equal(picks[1].drop, 0);
   assert.deepEqual(shortlist([decline[0], { ...decline[1], createdAt: new Date("2026-10-01") }]), []);
 });
+
+import { buyerQuestions, productForQuestions } from "../app/services/buyer-questions.ts";
+
+test("buyer suggestions use selected facts and can match a product on recheck", () => {
+  const facts = productForQuestions({ title: "Oak Chair", vendor: "Atlas", productType: "Dining Chairs",
+    material: "Walnut, Steel", size: "Large", color: "Blue", description: "other data", sku: "SKU123" });
+  assert.equal("description" in facts, false);
+  assert.equal("sku" in facts, false);
+  const ideas = buyerQuestions(facts, "small apartments", false, "atlas.example");
+  assert.equal(ideas.length, 4);
+  assert.match(ideas[0].query, /Dining Chairs/);
+  assert.doesNotMatch(ideas[0].query, /Atlas|Oak Chair/i);
+  assert.match(ideas[2].query, /Walnut/);
+  for (const idea of ideas) {
+    assert.match(idea.query, /small apartments/);
+    assert.doesNotMatch(idea.query, /Steel|Large|Blue|SKU123/);
+  }
+  assert.equal(shortlist([{ ...result, keyword: ideas[1].query }])[0].productId, "1");
+});
+
+test("discovery avoids vendor and tracked domain even with punctuation or spaces", () => {
+  for (const [productType, scenario] of [["Acme-Home decor", ""], ["Chairs", "North Star offices"]]) {
+    const ideas = buyerQuestions({ title: "Chair", vendor: "Acme Home", productType }, scenario, false, "https://www.northstar.example");
+    assert.equal(ideas.some(q => q.kind === "Category discovery"), false);
+  }
+});
+
+test("title-only prompts avoid invented specs and support Chinese", () => {
+  assert.deepEqual(buyerQuestions({ title: "   " }, "", false, ""), []);
+  const ideas = buyerQuestions({ title: "实木\n餐椅" }, "小户型", true, "");
+  assert.equal(ideas.length, 2);
+  for (const { query } of ideas) {
+    assert.match(query, /实木 餐椅/);
+    assert.match(query, /小户型/);
+  }
+  const plain = buyerQuestions({ title: "Chair" }, "", false, "");
+  assert.equal(plain.length, 2);
+  assert.equal(shortlist([{ ...result, keyword: plain[1].query }])[0].title, "Oak Chair");
+});

@@ -1,3 +1,4 @@
+import { BuyerQuestions } from "../components/BuyerQuestions";
 import { searchOpportunities } from "../services/search-opportunities";
 import { markOnce } from "../services/merchant-metrics";
 import { rankSeries } from "../services/dashboard";
@@ -1317,6 +1318,11 @@ export default function CitationLabPage() {
             </BlockStack>
           </Card>
         )}
+        <BuyerQuestions products={data.storeProducts} zh={isZh} busy={isSubmitting} target={brandOrDomain}
+          onLoad={question => {
+            setQuery(question);
+            document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+          }} />
         <Card>
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">{isZh ? "值得复查的搜索词" : "Search opportunities"}</Text>
