@@ -214,7 +214,7 @@ test("theme tags only recognized sources and updates the last successful AI sour
   const sources = [];
   let success = false;
   const context = {
-    URL, URLSearchParams, window: {}, document: { referrer: "" }, location: { pathname: "/chair" },
+    URL, URLSearchParams, window: { Shopify: { customerPrivacy: { analyticsProcessingAllowed: () => true } } }, document: { referrer: "", addEventListener() {} }, location: { pathname: "/chair" },
     sessionStorage: { getItem: k => memo.get(k), setItem: (k, v) => memo.set(k, v) },
     fetch: async (path, init) => {
       if (path === "/cart/update.js") sources.push(JSON.parse(init.body).attributes["AI Search Source"]);
@@ -255,4 +255,33 @@ test("page audit counts each issue once per product and distinguishes an empty p
     { geoScore: 50, issues: ["title", "image", "image"] },
     { geoScore: 81, issues: ["image", "tags", "price"] },
   ]), { average: 66, issues: [["image", 2], ["title", 1], ["tags", 1]] });
+});
+
+test("theme waits for analytics permission before storage, tracking, GA4 and cart writes", () => {
+  const liquid = readFileSync(new URL("../extensions/geo-schema-embed/blocks/geo_schema.liquid", import.meta.url), "utf8");
+  const script = liquid.split("<script>")[1].split("</script>")[0].replace(/{%.*?%}/g, "");
+  const listeners = {};
+  const calls = [];
+  let allowed = false;
+  const Shopify = { loadFeatures(features, ready) {
+    assert.equal(features[0].name, "consent-tracking-api");
+    this.customerPrivacy = { analyticsProcessingAllowed: () => allowed };
+    ready(null);
+  } };
+  runInNewContext(script, {
+    URL, URLSearchParams, window: { Shopify, gtag: () => calls.push("ga4") },
+    document: { readyState: "loading", referrer: "https://chatgpt.com/",
+      addEventListener: (key, handler) => { listeners[key] = handler; } },
+    location: { pathname: "/products/chair" },
+    sessionStorage: { getItem: () => calls.push("read") && null, setItem: () => calls.push("write") },
+    fetch: async path => { calls.push(path); return { ok: false }; },
+  });
+  listeners.visitorConsentCollected();
+  listeners.DOMContentLoaded();
+  listeners.visitorConsentCollected();
+  assert.deepEqual(calls, []);
+  allowed = true;
+  listeners.visitorConsentCollected();
+  listeners.visitorConsentCollected();
+  assert.deepEqual(calls, ["read", "write", "/apps/geo?track=1&src=chatgpt&path=%2Fproducts%2Fchair", "ga4", "read", "/cart/update.js"]);
 });

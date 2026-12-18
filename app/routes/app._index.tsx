@@ -1091,6 +1091,19 @@ export default function GeoDashboard() {
             "Monthly product optimizations used up. You can still review audits and history."}</span>
           <Link to="/app/billing">{zh ? "比较套餐额度" : "Compare plan limits"}</Link>
         </div>}
+        <details>
+          <summary>{zh ? "首次使用？设置店铺主题" : "First visit? Set up your storefront"}</summary>
+          <ol style={{ paddingLeft: 20, listStyle: "decimal" }}>
+            <li>{zh ? "先检查一件商品，核对描述和价格后再优化。" : "Review one product’s description and price before optimizing it."}</li>
+            <li>{zh ? "在 Shopify 在线商店的主题编辑器中打开应用嵌入，启用 AI Search GEO Schema 并保存。" :
+              "In Shopify, open Online Store → Themes. Edit the live theme, open App embeds, enable AI Search GEO Schema and save."}</li>
+            <li>{zh ? "按需开启 GA4 和购物车标记。访客允许分析时才记录来源。" :
+              "Review the GA4 and cart tagging switches. Referral tracking runs only when Shopify allows analytics."}</li>
+            <li>{zh ? "打开商品页，检查页面源代码中的 JSON-LD，确认没有重复或过期报价。" :
+              "Open the product page and check its JSON-LD for duplicate or outdated offers."}</li>
+          </ol>
+          <a href="/privacy" target="_blank" rel="noreferrer">{zh ? "隐私政策" : "Privacy policy"}</a>
+        </details>
         <div className="rp-steps">
           <a href="#product-audit">{zh ? "1 · 查看商品诊断" : "1 · Review products"}
             <small>{zh ? "本页已优化 " : "Optimized on this page · "}{data.products.filter(p => p.isOptimized).length} / {data.products.length}</small>
@@ -1187,8 +1200,8 @@ export default function GeoDashboard() {
             className="rp-pill rp-pill-green"
             title={
               uiLocale === "zh"
-                ? "开启 Theme App Embed 后自动推送 GA4 ai_search_referral 事件并在 Shopify 订单中标记 AI 来源"
-                : "Auto-pushes GA4 ai_search_referral events & tags Shopify orders with AI Search Source via App Embed"
+                ? "主题嵌入支持可选 GA4 事件和购物车来源标记，需允许分析"
+                : "Optional GA4 events and cart tags require analytics permission and the corresponding embed settings"
             }
           >
             📊 {uiLocale === "zh" ? "主题支持 GA4 和 AI 来源标记" : "GA4 & cart tagging via theme embed"}

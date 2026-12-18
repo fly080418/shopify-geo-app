@@ -22,14 +22,26 @@ export default function PrivacyPolicyPage() {
 
       <h2>1. Information We Collect</h2>
       <p>
-        When you install the App, we access only the minimum Shopify store data
-        required to operate:
+        The information we use depends on which features you enable.
       </p>
       <ul>
         <li>
           <strong>Store &amp; Product Catalog Data:</strong> Product titles,
           descriptions, vendors, categories, tags, prices, and public URLs used to
           calculate GEO scores and generate Schema.org JSON-LD and llms.txt files.
+        </li>
+        <li>
+          <strong>Store administration.</strong> We store Shopify sessions and access tokens, store domains,
+          plan and usage records, product checks, generated content, monitoring targets and price alerts.
+          Agency accounts may reference stores assigned to them for reporting.
+        </li>
+        <li>
+          <strong>Storefront referrals.</strong> The theme embed checks whether Shopify allows analytics
+          before using browser session storage or reporting recognized AI referrals. It reads the referring
+          hostname or the utm_source parameter and sends the source and landing path to RankPulse.
+          Depending on your embed settings, it can also send an event to your analytics setup and add
+          the source and landing path to the Shopify cart. These attributes may appear on the order.
+          We also record crawler activity separately.
         </li>
         <li>
           <strong>Optional order reporting.</strong> When you authorize order access and open the report,
@@ -56,22 +68,34 @@ export default function PrivacyPolicyPage() {
         visitor data with third-party advertisers.
       </p>
 
+      <p>
+        <strong>Email delivery.</strong> We use Resend to deliver requested checklists, price alerts and
+        weekly reports. It receives the recipient address and message contents. Weekly reports use the
+        Shopify store email saved at signup. Turn them off on the dashboard, or turn them off and on
+        again to refresh the address. Manage immediate price alerts separately in AI Shopping Monitor.
+      </p>
+      <p>
+        <strong>Shared reports.</strong> Anyone with a public report link can view its results, including
+        the store domain, query and AI findings. Avoid submitting confidential information.
+      </p>
       <h2>3. Data Retention, Unsubscribe &amp; Deletion</h2>
       <p>
-        When you uninstall the App, all active store sessions are immediately deleted.
-        Upon receiving Shopify&apos;s mandatory shop redaction webhook (or upon direct
-        email request), all remaining store configuration and product audit records are
-        permanently erased. Waitlist emails collected via <code>/check</code> are
-        retained for up to 12 months (or until you request removal). For rate-limiting on{" "}
-        <code>/check</code>, we store only a one-way daily-salted SHA-256 hash rather
-        than raw IP addresses. You may unsubscribe or request full data deletion at any
-        time by emailing <strong>fly070418@gmail.com</strong>.
+        We keep store settings and audit records to provide the service. When we process Shopify’s
+        uninstall notification, we remove app sessions and queued product jobs and disable monitoring and
+        email subscriptions. Shopify’s shop deletion notification triggers removal of store records,
+        linked agency assignments and matching public reports and waitlist entries from our database.
+        Data already stored in Shopify or your analytics tools is managed separately in those services.
       </p>
-
+      <p>
+        The public checker uses a daily IP hash for rate limits. Cleanup runs periodically during use.
+        Public reports become eligible for removal after 90 days and waitlist entries after 365 days.
+        Actual deletion can occur later, depending on activity.
+      </p>
       <h2>4. Contact Us</h2>
       <p>
-        For privacy inquiries or data deletion requests, please contact:{" "}
-        <strong>fly070418@gmail.com</strong>
+        For privacy questions, access, removal or unsubscribe requests, email{" "}
+        <a href="mailto:fly070418@gmail.com">fly070418@gmail.com</a> with the relevant store domain
+        or report link. Please do not send passwords or access tokens.
       </p>
     </main>
   );

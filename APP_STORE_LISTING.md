@@ -1,15 +1,11 @@
-# Shopify App Store Listing Copy (V3.0) — RankPulse: AI SEO & GEO
-
-> ⚠️ **发布节奏提醒**：正式版当前正在审核中，请**等正式版拿到 Approved 后、合并 `dev` → `main` 上线时**，再把下方 V3.0 文案复制更新到 Shopify Partners 后台 **App Store listing** 与 **Managed Pricing**。
-
----
+# RankPulse Shopify App Store listing draft
 
 ## 1. Basic Info（基础信息）
 
 * **App name** (<= 30 chars):
   `RankPulse: AI SEO & GEO`
 * **App card subtitle** (<= 62 chars):
-  `Catch AI Price Errors, Fix Store GEO Schema & 2K Visuals`
+  `Check AI price quotes against your Shopify catalog`
 * **App URL**:
   `https://rankpulse-geo-585472031705.europe-west1.run.app`
 * **Privacy policy URL**:
@@ -31,83 +27,52 @@
 
 ## 3. App Introduction（一句话简介，<= 100 chars）
 
-`Detect AI price/spec errors with live evidence, fix JSON-LD & FAQs in 1 click, and upgrade visuals.`
+`Compare AI quotes with Shopify prices, review sources and update product structured data.`
 
 ---
 
-## 4. App Details（完整英文介绍）
+## 4. App details
 
-When shoppers ask **ChatGPT Shopping and Perplexity** about your products, AI engines frequently quote **outdated prices, wrong currencies, or missing stock status** — silently costing you high-intent orders.
+Check what an AI shopping answer says about a product. Pick a variant and market, compare the quoted price and currency with Shopify, and inspect the cited pages when available.
 
-**RankPulse: AI SEO & GEO (Price Error Guard)** helps Shopify merchants and agencies catch, fix, and verify AI product fact errors with live web evidence:
+Review missing product details, generate FAQs and publish structured data through a theme app embed. Run the same check again to see whether the answer changed. Results vary by query and source. Updating a product cannot guarantee a change in an external answer.
 
-* **Price Error Guard (Blind Live Audits on Perplexity & ChatGPT):** Run real-time blind web queries against your SKUs without leaking Shopify prices, compare AI's exact quoted price & currency against Shopify, and inspect verifiable raw AI answers and source citations.
-* **1-Click Grounded Fixes + Verified Re-Audit Closure:** Sync verified `Product + Offer + FAQPage + ImageObject` JSON-LD into secure app-owned Shopify metafields (`$app:geo`), then re-run live audits to confirm external price discrepancies are resolved.
-* **Live AI Visibility Observations & Competitor Context:** Check where your store appears in live Perplexity & ChatGPT buyer answers, see which brands are recommended ahead of you, and track visibility trends over time.
-* **AI Image Studio (Optional Add-On):** Upgrade product photography with 1K/2K studio & lifestyle visuals that keep your original product unchanged and sync directly to your Shopify CDN gallery.
-* **Multi-Store Agency White-Label Portal:** Built for Shopify agencies managing multiple client stores — view open price alerts across all clients and export white-label PDF audit reports with verifiable AI evidence.
+## 5. Feature highlights
 
----
+- Review price differences for selected products, variants and markets.
+- Find incomplete product details and add JSON-LD to product pages.
+- Compare past answers for the same keyword, brand and AI engine.
+- Track AI referrals and optionally review tagged orders in aggregate.
+- Generate product images and review them before publishing.
 
-## 5. Key Benefits（3 条核心卖点）
+## 6. Pricing reference for the submission team
 
-1. **AI Price & Fact Discrepancy Audit**
-   Detect when live ChatGPT & Perplexity answers misquote your product prices or specs — with verifiable raw AI answer evidence and 1-click grounded JSON-LD fixes.
-2. **Live AI Rank & Competitor Gap Execution**
-   Check your real-time Top 5 AI web rankings, uncover exact product gaps vs. top competitors, and apply incremental JSON-LD & FAQ fixes in 1 click.
-3. **GEO-Synced 2K AI Product Visuals**
-   Generate anti-hallucination 1K/2K studio & lifestyle product photos, sync them directly to your Shopify gallery, and update `Product` `ImageObject` metadata.
+Check the live Shopify pricing configuration before publishing. Monthly prices are in USD.
+History is the number of recent rank checks shown across the store.
 
----
+| Plan | Monthly price | Product optimizations | AI queries | Image credits | History |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Free | $0 | 5 | 5 | 4 | 3 |
+| Starter | $19 | 200 | 50 | 60 | 25 |
+| Pro | $49 | 999,999 | 300 | 200 | 200 |
+| Scale | $99 | 999,999 | 1,000 | 500 | 500 |
 
-## 6. Pricing Plans Copy（最新三档套餐 + 图片加油包）
+Auto-Pilot is available on Pro and Scale. Optional image credit packs cost $9 for 40 credits or $19 for 120 credits.
 
-* **Free** — `$0 / month`
-  - Full Store GEO Score & structured signal coverage audit
-  - Up to 5 AI product optimizations / month (JSON-LD + FAQ + Alt-Text)
-  - 4 AI Image Credits / month (1K = 1 credit, 2K = 2 credits)
-  - Live AI Web Rank check (Last 3 history records)
-  - Hosted `llms.txt` endpoint & Theme JSON-LD Embed
-* **Starter** — `$19 / month` *(MOST POPULAR)*
-  - Up to 200 AI product optimizations / month + Batch mode
-  - 60 AI Image Credits / month (+ optional `$9/40cr` & `$19/120cr` packs)
-  - Live AI Rank History (25 checks) & per-engine AI Referral Traffic breakdown
-  - Visible FAQ Accordion block & 6-language AI output (EN/ZH/JA/DE/FR/ES)
-  - Hosted `llms.txt` + `llms-full.txt` & real-time `products/update` auto-sync
-* **Pro** — `$49 / month` *(FULL POWER)*
-  - Unlimited AI product optimizations + Auto-Pilot for new products
-  - 200 AI Image Credits / month + Category Visual Director
-  - Full Live AI Rank History (200 checks + Trend Chart)
-  - Competitor Gap Analysis + 1-Click Auto-Fix loop
-  - Priority support & schema updates
-* *(V4 Roadmap Tier)* **Scale (AI Shelf Win-Rate)** — `$99 / month`
-  - Dedicated SKU-level AI referral order & AOV attribution (requires `read_orders` scope in V4)
-  - High-volume AI discrepancy monitoring & 500 AI Image Credits / month
+## 7. Demo storyboard
 
----
+| Time | Screen | Voiceover |
+| --- | --- | --- |
+| 0–6 s | Open AI Shopping Monitor and select a product | What price does an AI answer show for this product? |
+| 6–14 s | Show a completed check and its sources | Compare the quote with Shopify and review the source. |
+| 14–23 s | Show the product audit and schema score | Find missing product details and publish structured data. |
+| 23–30 s | Show a repeat check and history | Repeat the same check and see what changed. |
 
-## 7. 30 秒高转化 AI 宣传视频分镜脚本（适用于 App Store / YouTube Shorts / TikTok / X）
+## 8. Reviewer instructions
 
-| 时间 | 画面（直接录 Staging 真实界面） | 英文旁白 / 字幕（Hook） |
-|---|---|---|
-| **0–5s** | 打开 **AI Citation Lab**，输入 `best snowboard for beginners`，点 **Check Live Web Rank (Top 5)**，瞬间弹出真实 Perplexity Top 5 榜单与排名 | *"Are ChatGPT and Perplexity recommending your Shopify store — or your competitors?"* |
-| **5–12s** | 向下滚动展示 **🔍 与排名前三竞品的差距**，点击 **✦ Auto-Fix** 一键补齐 JSON-LD 与 FAQ | *"RankPulse checks your live AI web rank, finds exact gaps vs. the Top 3 leaders, and fixes your JSON-LD & FAQs in 1 click."* |
-| **12–22s** | 切换到 **AI Image Studio**，点击 **⚡ 1-Click Smart Optimize**，展示左侧普通原图 → 右侧 2K 头部大牌风格主图对比，点击同步到 Shopify | *"Need better product photos too? Our AI Visual Director benchmarks top brands in your niche and generates 2K studio photos in seconds."* |
-| **22–30s** | 回到首页展示 **Price Error Guard 告警状态 + GEO 覆盖率大屏** + Logo 收尾 | *"Monitor AI price accuracy and help improve how AI engines describe your products. Try RankPulse free on the Shopify App Store."* |
-
----
-
-## 7. App Review Notes（提审/更新必贴的政策澄清说明）
-
-> 直接复制到 Shopify Partner Dashboard 的 **App review instructions / Notes for reviewer**：
-
-```text
-1. Embedded App Functionality (Policy 2.2.2):
-All core merchant workflows run natively inside the Shopify Admin embedded interface (Price Error Guard live blind audits, 1-click $app:geo JSON-LD & FAQ remediation, AI Image Studio, llms.txt management, and Managed Pricing billing). External routes (/check and /report/:id) are optional standalone public lead-gen tools and are never required for installed merchants.
-
-2. Agency Portal Clarification (Policy 1.1.14):
-The optional /agency portal is strictly a B2B SaaS reporting workspace for Shopify agencies to monitor and export white-label audit reports for their own existing client stores. RankPulse does NOT operate a marketplace, does NOT broker or connect merchants to third-party agencies/freelancers, does NOT route merchant leads, and takes zero commissions on agency services.
-
-3. Data & Privacy Compliance:
-RankPulse does not request or store any customer PII (no read_orders or read_customers scopes). All 3 mandatory GDPR compliance webhooks (customers/data_request, customers/redact, shop/redact) are implemented and verified.
-```
+1. Open RankPulse in Shopify Admin with a test product that has a price and a published product page. Review the dashboard audit. It covers up to 50 products per page.
+2. Optimize a test product. In the theme editor, enable AI Search GEO Schema under App embeds and save. Inspect the product page source for JSON-LD. The score reflects product data completeness.
+3. In AI Shopping Monitor, select a product and run a price check. If evidence is insufficient, the check may be inconclusive. Repeat a rank query using the same keyword, brand and engine to see the trend.
+4. GA4 events and cart source tags are optional theme settings. Referral tracking checks Shopify analytics permission. The separate order report requires optional `read_orders` access. Decline it to continue using product audits. An empty report is expected without tagged orders.
+5. Open Plans & Billing to compare allowances. A paid plan is optional for the initial audit. The public checker and agency portal are separate tools and are not required for these steps.
+6. Weekly email and immediate price alerts are independent opt-ins. Uninstalling stops app jobs and subscriptions to these emails when the uninstall webhook is processed.

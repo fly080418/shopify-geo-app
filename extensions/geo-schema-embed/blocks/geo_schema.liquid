@@ -11,52 +11,74 @@
 {% if block.settings.enabled %}
   <script>
     (function(){
-      try{
-        var s="",h="";
-        if(document.referrer){
-          h=new URL(document.referrer).hostname.toLowerCase();
-          if(h==="chatgpt.com"||h.endsWith(".chatgpt.com")||h==="openai.com"||h.endsWith(".openai.com"))s="chatgpt";
-          else if(h==="perplexity.ai"||h.endsWith(".perplexity.ai"))s="perplexity";
-          else if(h==="claude.ai"||h.endsWith(".claude.ai"))s="claude";
-          else if(h==="gemini.google.com")s="gemini";
-        }
-        if(!s&&location.search){
-          var u=new URLSearchParams(location.search).get("utm_source");
-          if(u){
-            var ul=u.trim().toLowerCase();
-            if(["chatgpt","chatgpt.com","openai","openai.com"].includes(ul))s="chatgpt";
-            else if(["perplexity","perplexity.ai"].includes(ul))s="perplexity";
-            else if(["claude","claude.ai"].includes(ul))s="claude";
-            else if(["gemini","gemini.google.com"].includes(ul))s="gemini";
+      var recorded = false;
+      function recordReferral() {
+        try{
+          var privacy = window.Shopify && window.Shopify.customerPrivacy;
+          if (recorded || !privacy || privacy.analyticsProcessingAllowed() !== true) return;
+          var s="",h="";
+          if(document.referrer){
+            h=new URL(document.referrer).hostname.toLowerCase();
+            if(h==="chatgpt.com"||h.endsWith(".chatgpt.com")||h==="openai.com"||h.endsWith(".openai.com"))s="chatgpt";
+            else if(h==="perplexity.ai"||h.endsWith(".perplexity.ai"))s="perplexity";
+            else if(h==="claude.ai"||h.endsWith(".claude.ai"))s="claude";
+            else if(h==="gemini.google.com")s="gemini";
           }
-        }
-        if(!s)return;
-        var lp=location.pathname;
-        var k="rp_ai_attr_"+s;
-        var firstHit=!sessionStorage.getItem(k);
-        if(firstHit){try{sessionStorage.setItem(k,"1");}catch(_){}}
-        fetch("/apps/geo?track=1&src="+encodeURIComponent(s)+"&path="+encodeURIComponent(lp),{keepalive:true}).catch(function(){});
-        {% if block.settings.ga4_attribution %}
-        if(firstHit){
-          if(typeof window.gtag==="function"){
-            window.gtag("event","ai_search_referral",{ai_engine:s,landing_page:lp,referrer_host:h||"utm"});
-          }else if(Array.isArray(window.dataLayer)){
-            window.dataLayer.push({event:"ai_search_referral",ai_engine:s,landing_page:lp,referrer_host:h||"utm"});
+          if(!s&&location.search){
+            var u=new URLSearchParams(location.search).get("utm_source");
+            if(u){
+              var ul=u.trim().toLowerCase();
+              if(["chatgpt","chatgpt.com","openai","openai.com"].includes(ul))s="chatgpt";
+              else if(["perplexity","perplexity.ai"].includes(ul))s="perplexity";
+              else if(["claude","claude.ai"].includes(ul))s="claude";
+              else if(["gemini","gemini.google.com"].includes(ul))s="gemini";
+            }
           }
+          if(!s)return;
+          recorded = true;
+          var lp=location.pathname;
+          var k="rp_ai_attr_"+s;
+          var firstHit=!sessionStorage.getItem(k);
+          if(firstHit){try{sessionStorage.setItem(k,"1");}catch(_){}}
+          fetch("/apps/geo?track=1&src="+encodeURIComponent(s)+"&path="+encodeURIComponent(lp),{keepalive:true}).catch(function(){});
+          {% if block.settings.ga4_attribution %}
+          if(firstHit){
+            if(typeof window.gtag==="function"){
+              window.gtag("event","ai_search_referral",{ai_engine:s,landing_page:lp,referrer_host:h||"utm"});
+            }else if(Array.isArray(window.dataLayer)){
+              window.dataLayer.push({event:"ai_search_referral",ai_engine:s,landing_page:lp,referrer_host:h||"utm"});
+            }
+          }
+          {% endif %}
+          {% if block.settings.order_attribution %}
+          if(sessionStorage.getItem("rp_cart_ai_source")!==s){
+            var root=(window.Shopify&&window.Shopify.routes&&window.Shopify.routes.root)||"/";
+            fetch(root+"cart/update.js",{
+              method:"POST",
+              headers:{"Content-Type":"application/json"},
+              keepalive:true,
+              body:JSON.stringify({attributes:{"AI Search Source":s,"AI Landing Page":lp}})
+            }).then(function(r){if(r.ok)sessionStorage.setItem("rp_cart_ai_source",s);}).catch(function(){});
+          }
+          {% endif %}
+        }catch(e){}
+      }
+      function loadPrivacy() {
+        var shopify = window.Shopify;
+        if (!shopify) return;
+        if (shopify.customerPrivacy) return recordReferral();
+        if (typeof shopify.loadFeatures === "function") {
+          shopify.loadFeatures([{ name: "consent-tracking-api", version: "1.0" }], function(error) {
+            if (!error) recordReferral();
+          });
         }
-        {% endif %}
-        {% if block.settings.order_attribution %}
-        if(sessionStorage.getItem("rp_cart_ai_source")!==s){
-          var root=(window.Shopify&&window.Shopify.routes&&window.Shopify.routes.root)||"/";
-          fetch(root+"cart/update.js",{
-            method:"POST",
-            headers:{"Content-Type":"application/json"},
-            keepalive:true,
-            body:JSON.stringify({attributes:{"AI Search Source":s,"AI Landing Page":lp}})
-          }).then(function(r){if(r.ok)sessionStorage.setItem("rp_cart_ai_source",s);}).catch(function(){});
-        }
-        {% endif %}
-      }catch(e){}
+      }
+      document.addEventListener("visitorConsentCollected", recordReferral);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", loadPrivacy, { once: true });
+      } else {
+        loadPrivacy();
+      }
     })();
   </script>
 {% endif %}
