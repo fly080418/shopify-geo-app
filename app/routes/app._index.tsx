@@ -843,7 +843,11 @@ export default function GeoDashboard() {
     (p) => p.geoScore >= 50 && p.geoScore < 80
   ).length;
   const lowCount = data.products.filter((p) => p.geoScore < 50).length;
-  const maxBar = Math.max(1, highCount, midCount, lowCount);
+  const bands = [
+    { label: zh ? "资料完善" : "High", range: "80–100", count: highCount, color: "#5747c8" },
+    { label: zh ? "有待补充" : "Moderate", range: "50–79", count: midCount, color: "#23ae94" },
+    { label: zh ? "优先复查" : "Low", range: "0–49", count: lowCount, color: "#ed9860" },
+  ];
 
   const filteredProducts = useMemo(() => {
     return data.products.filter((p) => {
@@ -1271,76 +1275,33 @@ export default function GeoDashboard() {
 
       {/* 2:1 黄金比例 Semrush 风格数据可视化大屏 */}
       <div className="rp-analytics-grid">
-        {/* 左侧：商品 GEO 分数分布柱状图 */}
-        <div className="rp-panel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>
-                {t.distTitle}
-              </div>
-              <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-                {t.distSubtitle}
-              </div>
+        <section className="rp-panel">
+          <h2 className="rp-heading">{t.distTitle}</h2>
+          <p className="rp-hint">{zh ? "按当前页商品的资料完整度分组" : "Product data completeness on this page"}</p>
+          <div className="rp-distribution">
+            <div className="rp-donut">
+              <svg viewBox="0 0 120 120" fill="none" strokeWidth="13" aria-hidden="true">
+                <circle cx="60" cy="60" r="50" stroke="#eeeef7" />
+                {bands.map((band, i) => band.count > 0 && (
+                  <circle key={band.range} cx="60" cy="60" r="50" pathLength="100" stroke={band.color}
+                    strokeDasharray={100 * band.count / data.products.length + " 100"}
+                    strokeDashoffset={-100 * bands.slice(0, i).reduce((n, b) => n + b.count, 0) / data.products.length}
+                    transform="rotate(-90 60 60)" />
+                ))}
+              </svg>
+              <strong>{data.products.length}</strong>{zh ? "件商品" : "Products"}
             </div>
-            <span className="rp-pill rp-pill-blue">{t.realtimeAudit}</span>
+            <ul>{bands.map(band => (
+              <li key={band.range}>
+                <i style={{ background: band.color }} />{band.label} <small>{band.range}</small>
+                <b>{band.count}</b>
+              </li>
+            ))}</ul>
           </div>
+        </section>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, 1fr)",
-              gap: 24,
-              alignItems: "end",
-              height: 150,
-              padding: "12px 16px 4px",
-              background:
-                "repeating-linear-gradient(to top, transparent, transparent 36px, #f1f5f9 36px, #f1f5f9 37px)",
-              borderRadius: 12,
-            }}
-          >
-            {[
-              { label: "AI-Ready (80–100)", count: highCount, color: "linear-gradient(180deg, #10b981 0%, #059669 100%)" },
-              { label: "Needs Work (50–79)", count: midCount, color: "linear-gradient(180deg, #f59e0b 0%, #d97706 100%)" },
-              { label: "Critical (0–49)", count: lowCount, color: "linear-gradient(180deg, #ef4444 0%, #dc2626 100%)" },
-            ].map((bar) => {
-              const h = Math.max(16, Math.round((bar.count / maxBar) * 100));
-              return (
-                <div
-                  key={bar.label}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    height: "100%",
-                    gap: 6,
-                  }}
-                >
-                  <span style={{ fontSize: 14, fontWeight: 700 }}>{bar.count}</span>
-                  <div
-                    style={{
-                      width: "100%",
-                      maxWidth: 64,
-                      height: `${h}%`,
-                      background: bar.color,
-                      borderRadius: "8px 8px 3px 3px",
-                      boxShadow: "0 4px 10px rgba(15, 23, 42, 0.08)",
-                    }}
-                  />
-                  <span style={{ fontSize: 11, color: "#475569", fontWeight: 500 }}>
-                    {bar.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 右侧：4 大 AI 搜索引擎就绪度面板 */}
         <div className="rp-panel">
-          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
-            {t.engineTitle}
-          </div>
+          <h2 className="rp-heading">{t.engineTitle}</h2>
           <div style={{ fontSize: 12, color: "#64748b", marginBottom: 16 }}>
             {t.engineSubtitle}
           </div>
@@ -1567,7 +1528,11 @@ export default function GeoDashboard() {
       </div>
 
       {/* 现代极简商品审计数据表 */}
-      <div className="rp-table-card">
+      <div className="rp-table-card" id="product-audit">
+        <div className="rp-row rp-inventory">
+          <h2 className="rp-heading">{zh ? "商品诊断" : "Product audit"}</h2>
+          <span>{filteredProducts.length} / {data.products.length} {zh ? "件商品" : "products on this page"}</span>
+        </div>
         <div className="rp-table-toolbar">
           <div className="rp-seg-tabs">
             <button
@@ -1624,7 +1589,7 @@ export default function GeoDashboard() {
             </button>
             <input
               type="text"
-              className="rp-search-input"
+              className="rp-search-input" aria-label={t.searchPlaceholder}
               placeholder={t.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1633,7 +1598,7 @@ export default function GeoDashboard() {
         </div>
 
         <div style={{ overflowX: "auto" }}>
-          <table id="product-audit" className="rp-table">
+          <table className="rp-table" aria-label={zh ? "商品诊断" : "Product audit"}>
             <thead>
               <tr>
                 <th>{t.colProduct}</th>
@@ -1659,11 +1624,13 @@ export default function GeoDashboard() {
                     activeProductId === item.id;
                   return (
                     <tr key={item.id}>
-                      <td>
+                      <td data-label={t.colProduct}>
                         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                          <span className={`rp-prod-avatar ${item.isOptimized ? "ready" : ""}`}>
+                          {item.imageUrl ? (
+                            <img className="rp-thumbnail" src={item.imageUrl} alt="" loading="lazy" width="42" height="42" />
+                          ) : <span className={`rp-prod-avatar ${item.isOptimized ? "ready" : ""}`}>
                             {(item.title || "P").slice(0, 1).toUpperCase()}
-                          </span>
+                          </span>}
                           <div>
                             <div style={{ fontWeight: 600, color: "#0f172a" }}>
                               {item.title}
@@ -1675,7 +1642,7 @@ export default function GeoDashboard() {
                         </div>
                       </td>
 
-                      <td>
+                      <td data-label={t.colScore}>
                         <div style={{ width: 110 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
                             <span>{item.geoScore}</span>
@@ -1705,7 +1672,7 @@ export default function GeoDashboard() {
                         )}
                       </td>
 
-                      <td>
+                      <td data-label={t.colSchema}>
                         {item.isOptimized ? (
                           <span className="rp-pill rp-pill-green">{t.schemaActive}</span>
                         ) : (
@@ -1713,7 +1680,7 @@ export default function GeoDashboard() {
                         )}
                       </td>
 
-                      <td>
+                      <td data-label={t.colImageSeo}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                           {item.imageAltText ? (
                             <span className="rp-pill rp-pill-green" title={item.imageAltText}>
@@ -1738,12 +1705,12 @@ export default function GeoDashboard() {
                             className="rp-btn-secondary rp-btn-sm"
                             style={{ textDecoration: "none" }}
                           >
-                            {uiLocale === "zh" ? "🎨 模板换图" : "🎨 Studio"}
+                            {uiLocale === "zh" ? "图片工作室" : "Studio ↗"}
                           </Link>
                         </div>
                       </td>
 
-                      <td style={{ maxWidth: 260, color: "#64748b", fontSize: 12 }}>
+                      <td data-label={t.colDiagnosis} style={{ maxWidth: 260, color: "#64748b", fontSize: 12 }}>
                         {item.issues.length > 0 ? (
                           <span>
                             {item.issues[0]}
@@ -1758,8 +1725,8 @@ export default function GeoDashboard() {
                         )}
                       </td>
 
-                      <td style={{ textAlign: "right" }}>
-                        <div style={{ display: "inline-flex", gap: 8 }}>
+                      <td data-label={t.colActions} style={{ textAlign: "right" }}>
+                        <div style={{ display: "inline-flex", flexWrap: "wrap", gap: 8 }}>
                           {item.isOptimized && item.schemaJsonLd && (
                             <button
                               type="button"

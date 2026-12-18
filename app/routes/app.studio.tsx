@@ -775,38 +775,18 @@ export default function AiImageStudioPage() {
 
   return (
     <Page
-      title={isZh ? "AI 商品图工作室 (Seedream 5.5)" : "AI Image Studio (Seedream 5.5)"}
-      subtitle={
-        isZh
-          ? "按高转化电商模板一键优化商品主图，保持原商品不变形，满意直接同步至 Shopify 相册"
-          : "1-click template product photography powered by Seedream 5.5 — keep product intact, upgrade lighting & background"
-      }
+      title={isZh ? "AI 商品图工作室" : "AI Image Studio"}
+      subtitle={isZh ? "选择商品和拍摄风格，生成后对照原图检查细节。" :
+        "Choose a product and style, then compare the generated image with the original."}
       backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 18, paddingBottom: 32 }}>
-        {/* 独立图片生成额度条 */}
-        <div
-          className="rp-card"
-          style={{
-            padding: "12px 18px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span className={`rp-pill ${remainingCredits > 0 ? "rp-pill-green" : "rp-pill-red"}`}>
-              {isZh ? "AI 生图额度" : "AI Image Credits"}: {remainingCredits} {isZh ? "可用" : "available"} · {data.extraImageCredits} {isZh ? "已购余额" : "purchased remaining"}
-            </span>
-            <span style={{ fontSize: 12, color: "#64748b" }}>
-              {isZh
-                ? `剩余 ${remainingCredits} 积分（1K 标清 = 1 积分 · 2K 高清 = 2 积分）`
-                : `${remainingCredits} credits left (1K Standard = 1 cr · 2K HD = 2 cr)`}
-            </span>
+      <div className="rp-studio">
+        <div className="rp-credit-bar">
+          <div>
+            <strong>{remainingCredits} {isZh ? "可用积分" : "credits available"}</strong>
+            <p>{isZh ? "已购余额" : "Purchased balance"} · {data.extraImageCredits} · 1K · 1 {isZh ? "积分" : "credit"} · 2K · 2 {isZh ? "积分" : "credits"}</p>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <div className="rp-credit-actions">
             <button
               type="button"
               className="rp-btn-secondary rp-btn-sm"
@@ -875,68 +855,21 @@ export default function AiImageStudioPage() {
           </Banner>
         )}
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(320px, 1.05fr) minmax(320px, 1.15fr)",
-            gap: 20,
-            alignItems: "start",
-          }}
-        >
-          {/* 左侧：极简双模式操作区 */}
-          <div className="rp-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
-            {/* 模式切换 Tab */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: 6,
-                padding: 4,
-                background: "#f1f5f9",
-                borderRadius: 10,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setStudioMode("quick")}
-                style={{
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  background: studioMode === "quick" ? "#ffffff" : "transparent",
-                  color: studioMode === "quick" ? "#0f172a" : "#64748b",
-                  boxShadow:
-                    studioMode === "quick" ? "0 1px 4px rgba(15,23,42,0.08)" : "none",
-                }}
-              >
-                {isZh ? "⚡ 一键智能优化" : "⚡ 1-Click Smart"}
+        <div className="rp-studio-grid">
+          <div className="rp-studio-pane">
+            <h2 className="rp-heading">{isZh ? "创作设置" : "Image settings"}</h2>
+            <div className="rp-modes">
+              <button type="button" onClick={() => setStudioMode("quick")} aria-pressed={studioMode === "quick"}>
+                {isZh ? "快速生成" : "Quick edit"}
               </button>
-              <button
-                type="button"
-                onClick={() => setStudioMode("custom")}
-                style={{
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  background: studioMode === "custom" ? "#ffffff" : "transparent",
-                  color: studioMode === "custom" ? "#0f172a" : "#64748b",
-                  boxShadow:
-                    studioMode === "custom" ? "0 1px 4px rgba(15,23,42,0.08)" : "none",
-                }}
-              >
-                {isZh ? "🎨 精调模板与头部拍法" : "🎨 Templates & Director"}
+              <button type="button" onClick={() => setStudioMode("custom")} aria-pressed={studioMode === "custom"}>
+                {isZh ? "自定义模板" : "Custom style"}
               </button>
             </div>
 
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
-                {isZh ? "选择商品（锁死原商品形状与 Logo 不变形）" : "Select Product (Strict Anti-Hallucination Lock)"}
+                {isZh ? "选择商品" : "Select product"}
               </div>
               <select
                 value={selectedProduct?.id || ""}
@@ -985,7 +918,7 @@ export default function AiImageStudioPage() {
               style={{
                 padding: 14,
                 borderRadius: 12,
-                background: "linear-gradient(135deg, #0f172a 0%, #064e3b 100%)",
+                background: "linear-gradient(125deg, #211e47, #453894)",
                 color: "#ffffff",
                 display: "flex",
                 flexDirection: "column",
@@ -993,12 +926,12 @@ export default function AiImageStudioPage() {
               }}
             >
               <div style={{ fontSize: 14, fontWeight: 800 }}>
-                {isZh ? "⚡ 一键智能优化商品图（全自动）" : "⚡ 1-Click Smart Image Optimize"}
+                {isZh ? "智能商品图" : "Smart product photo"}
               </div>
               <div style={{ fontSize: 12, color: "#cbd5e1" }}>
                 {isZh
-                  ? "自动分析同类目头部爆款拍法 → Seedream 5.5 生成 2K 无水印主图 → 可直接同步至 Shopify 商品相册"
-                  : "Auto-analyze top category leaders → Generate 2K no-watermark image → Auto-sync to Shopify gallery"}
+                  ? "使用 Seedream 5.5 生成商品图。生成前请确认下方的自动同步选项。"
+                  : "Generate a product photo with Seedream 5.5. Check the sync option below before generating."}
               </div>
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#a7f3d0", cursor: "pointer" }}>
                 <input
@@ -1017,8 +950,8 @@ export default function AiImageStudioPage() {
                   width: "100%",
                   padding: "11px 16px",
                   fontSize: 14,
-                  background: "#10b981",
-                  borderColor: "#10b981",
+                  background: "#b3f5e2",
+                  color: "#163d38",
                 }}
               >
                 {isBusy && activeIntent === "one_click_optimize"
@@ -1026,8 +959,8 @@ export default function AiImageStudioPage() {
                     ? "⚡ 正在自动分析头部风格并生成 2K 主图（约 20 秒）..."
                     : "⚡ Analyzing leaders & generating 2K photo (~20s)..."
                   : isZh
-                    ? "⚡ 立即一键智能优化主图"
-                    : "⚡ 1-Click Smart Optimize Now"}
+                    ? "生成商品图"
+                    : "Generate product photo"}
               </button>
               <div
                 style={{
@@ -1344,12 +1277,9 @@ export default function AiImageStudioPage() {
           </div>
 
           {/* 右侧：原图 vs AI 优化图对比 */}
-          <div className="rp-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
-              {isZh ? "效果对比（原图 vs AI 优化图）" : "Before & After Comparison"}
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div className="rp-studio-pane">
+            <h2 className="rp-heading">{isZh ? "原图与生成图" : "Before and after"}</h2>
+            <div className="rp-compare">
               <div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: "#64748b", marginBottom: 6 }}>
                   {isZh ? "Shopify 原图" : "Original Product Image"}
@@ -1382,7 +1312,7 @@ export default function AiImageStudioPage() {
 
               <div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: "#059669", marginBottom: 6 }}>
-                  {isZh ? "✦ AI 模板优化图 (2K 无水印)" : "✦ AI Optimized (2K No Watermark)"}
+                  {isZh ? "AI 生成图" : "Generated image"}
                 </div>
                 <div
                   style={{

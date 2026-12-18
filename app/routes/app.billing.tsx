@@ -8,7 +8,6 @@ import {
   Banner,
   BlockStack,
   Button,
-  InlineGrid,
   InlineStack,
   Page,
 } from "@shopify/polaris";
@@ -165,15 +164,18 @@ export default function BillingPage() {
           </Banner>
         )}
 
-        <p>Compare monthly allowances in USD. Shopify confirms pricing and billing terms before you switch.</p>
-        <InlineGrid columns={{ xs: 1, sm: 2, lg: 4 }} gap="400">
+        <section className="rp-billing-intro">
+          <div><small>YOUR PLAN</small><h2>{activePlan}</h2></div>
+          <p>Monthly allowances in USD. Shopify confirms the price and billing terms before you switch.</p>
+        </section>
+        <div className="rp-pricing">
           {plans.map(plan => (
             <section key={plan.id} className="rp-plan" data-current={plan.id === activePlan}>
               <div className="rp-row">
                 <strong>{plan.id}</strong>
                 {plan.id === activePlan && <Badge tone="success">Current</Badge>}
               </div>
-              <h2>$<span>{plan.price}</span> / month</h2>
+              <h2><span>${plan.price}</span> / month</h2>
               <dl>
                 {[
                   ["Product optimizations", plan.optimizations.toLocaleString("en-US")],
@@ -190,7 +192,7 @@ export default function BillingPage() {
               </Button>
             </section>
           ))}
-        </InlineGrid>
+        </div>
       </BlockStack>
     </Page>
   );
