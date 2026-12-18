@@ -1,0 +1,29 @@
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_56a7be515eac2a 928-931,933-935,937,940,959-961,978-982,984-993,995-1037
+app/styles/rankpulse.css
+  s_a72616805f5a9d::t_8c9bcef4be3523 1,9,28-32,364,368,380-411,413-447,451-454
+  s_a72616805f5a9d::t_d6e6652c603151 412,448-450
+app/routes/app.citation.tsx
+  s_a72616805f5a9d::t_56a7be515eac2a 938-952
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "71608844d82a2bd8d59927a0180ee1383d693a94",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":262,"deletions":377}},
+        "stats_total_additions": 262,
+        "stats_total_deletions": 377
+      }
+    }
+  }
+}
