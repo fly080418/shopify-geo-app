@@ -83,6 +83,7 @@ async function processJob(job: ProductJob): Promise<Persist | undefined> {
       priceStale: false,
       schemaScoreBefore: auditProductGeo(product).score,
       schemaScoreAfter: audit.score,
+      rankBaselineId: null,
       lastOptimizedAt: new Date(),
     };
     return async (tx) => {
@@ -172,6 +173,7 @@ async function processJob(job: ProductJob): Promise<Persist | undefined> {
         aiSummary: syncedSummary,
         faqJson: syncedFaqJson,
         schemaJsonLd,
+        rankBaselineId: schemaJsonLd !== existing.schemaJsonLd ? null : undefined,
         priceStale,
       },
     });

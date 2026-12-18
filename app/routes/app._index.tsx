@@ -379,7 +379,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           where: { shop_productId: { shop, productId: target.id } },
           update: {
             imageAltText: llmOutput.imageAltText,
-            ...(updatedSchema ? { schemaJsonLd: updatedSchema } : {}),
+            ...(updatedSchema ? { schemaJsonLd: updatedSchema, rankBaselineId: updatedSchema !== existing?.schemaJsonLd ? null : undefined } : {}),
           },
           create: {
             shop,
@@ -495,7 +495,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         where: { shop_productId: { shop, productId: target.id } },
         update: {
           imageAltText: llmOutput.imageAltText,
-          ...(updatedSchema ? { schemaJsonLd: updatedSchema } : {}),
+          ...(updatedSchema ? { schemaJsonLd: updatedSchema, rankBaselineId: updatedSchema !== existing?.schemaJsonLd ? null : undefined } : {}),
         },
         create: {
           shop,
@@ -605,6 +605,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             schemaJsonLd,
             isOptimized: true,
             priceStale: false,
+            rankBaselineId: null,
             lastOptimizedAt: new Date(),
           },
           create: {
@@ -622,6 +623,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             schemaJsonLd,
             isOptimized: true,
             priceStale: false,
+            rankBaselineId: null,
             lastOptimizedAt: new Date(),
           },
         });
@@ -732,6 +734,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         schemaJsonLd,
         isOptimized: true,
         priceStale: false,
+        rankBaselineId: null,
         lastOptimizedAt: new Date(),
       },
       create: {
@@ -749,6 +752,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         schemaJsonLd,
         isOptimized: true,
         priceStale: false,
+        rankBaselineId: null,
         lastOptimizedAt: new Date(),
       },
     });

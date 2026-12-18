@@ -1,3 +1,4 @@
+import { rankOutcomes } from "../services/rank-insights";
 import type { loader as gapLoader } from "./app.catalog-gaps";
 import { CatalogGaps } from "../components/CatalogGaps";
 import { rankWritingFocus } from "../services/catalog-gaps";
@@ -101,6 +102,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     where: { shop }, orderBy: [{ updatedAt: "desc" }, { productId: "asc" }], take: 250,
     select: { productId: true, title: true, handle: true, priceStale: true, issuesJson: true, geoScore: true },
   }) : [];
+  const updates = rankHistory.length ? await prisma.productGeoRecord.findMany({
+    where: { shop, isOptimized: true, rankBaselineId: { in: rankHistory.map(row => row.id) } },
+    orderBy: { lastOptimizedAt: "desc" }, take: 5,
+    select: { title: true, productId: true, rankBaselineId: true, lastOptimizedAt: true },
+  }) : [];
   const opportunities = searchOpportunities(rankSeries(rankHistory), candidates);
 
   const storeProducts = await prisma.productGeoRecord.findMany({
@@ -194,6 +200,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     optimizedCount,
     initialQuery: requestedQuery || opportunities[0]?.keyword || rankHistory[0]?.keyword || storeProducts[0]?.title || "",
     opportunities,
+    outcomes: rankOutcomes(rankHistory, updates),
     shares: recommendationShare(rankHistory),
     storeProducts,
     ucpReady,
@@ -496,6 +503,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         data: {
           aiSummary: prevSummary,
           faqJson: prevFaqJson,
+          rankBaselineId: null,
           schemaJsonLd: prevSchemaJsonLd,
         },
       });
@@ -595,6 +603,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         schemaJsonLd,
         isOptimized: true,
         priceStale: false,
+        rankBaselineId: rankCheckId || null,
         lastOptimizedAt: new Date(),
       },
       create: {
@@ -611,6 +620,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         schemaJsonLd,
         isOptimized: true,
         priceStale: false,
+        rankBaselineId: rankCheckId || null,
         lastOptimizedAt: new Date(),
       },
     });
@@ -1459,6 +1469,34 @@ export default function CitationLabPage() {
             ))}
           </BlockStack>
         </Card>
+        {data.outcomes.length > 0 && <Card>
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">{isZh ? "优化前后追踪" : "Visibility after updates"}</Text>
+            <p>{isZh ? "仅统计套餐历史内相同问题、品牌或域名和引擎的检查。位置从原始检查对比到最新复查。命中次数不代表具体商品获推荐，也不能证明变化由优化引起。" :
+              "Original check → latest recheck. Counts include matching checks in your plan history. A brand or domain hit does not prove this product was recommended or the update caused a change."}</p>
+            {data.outcomes.map(row => {
+              const position = (rank: number | null) => rank === null ? (isZh ? "未确认" : "Unconfirmed") : "#" + rank;
+              const count = (sample: typeof row.before) => sample.total ?
+                sample.hits + "/" + sample.total + " (" + Math.round(100 * sample.hits / sample.total) + "%)" : "—";
+              return <BlockStack key={row.productId} gap="100">
+                <strong>{row.title} · {row.at.slice(0, 16).replace("T", " ")} UTC</strong>
+                <p>{row.keyword} · {row.brandOrDomain} · {row.engine}</p>
+                <p>{row.engine === "google_aio" ? (isZh ? "引用位置" : "Citation position") :
+                  (isZh ? "推荐位置" : "Recommendation position")} · {position(row.baseline)} → {row.after.total ?
+                    position(row.latest) : (isZh ? "待复查" : "Awaiting recheck")}</p>
+                <p>{isZh ? "命中次数 / 检查次数" : "Hits / checks"} · {count(row.before)} → {count(row.after)}</p>
+                <InlineStack>
+                  <Button disabled={isSubmitting} onClick={() => {
+                    setQuery(row.keyword);
+                    setBrandOrDomain(row.brandOrDomain);
+                    setEngine(row.engine as CitationEngine);
+                    document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+                  }}>{isZh ? "填入复查条件（免费）" : "Load check settings (free)"}</Button>
+                </InlineStack>
+              </BlockStack>;
+            })}
+          </BlockStack>
+        </Card>}
         <div className="rp-panel" id="rank-check">
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">

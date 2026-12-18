@@ -61,3 +61,28 @@ export function weeklyInsights(rows: WeeklyCheck[], previous: WeeklyCheck[]) {
   }
   return lines;
 }
+
+type TimedCheck = WeeklyCheck & { id: string; createdAt: Date };
+type Update = { title: string; productId: string; rankBaselineId: string | null; lastOptimizedAt: Date | null };
+
+// Input is the shop's plan-limited history, newest first. Never substitute an unrelated baseline.
+export function rankOutcomes(history: TimedCheck[], updates: Update[]) {
+  const sample = (checks: TimedCheck[]) => ({
+    hits: checks.filter(c => c.rank !== null).length, total: checks.length,
+  });
+  return updates.flatMap(update => {
+    const base = history.find(c => c.id === update.rankBaselineId);
+    const at = update.lastOptimizedAt;
+    if (!base || !at || base.createdAt >= at) return [];
+    const series = history.filter(c => c.keyword === base.keyword &&
+      c.engine === base.engine && c.brandOrDomain === base.brandOrDomain);
+    const before = series.filter(c => c.createdAt < at);
+    const after = series.filter(c => c.createdAt > at);
+    return [{
+      productId: update.productId, title: update.title, at: at.toISOString(),
+      keyword: base.keyword, engine: base.engine, brandOrDomain: base.brandOrDomain,
+      baseline: base.rank, latest: after[0]?.rank ?? null,
+      before: sample(before), after: sample(after),
+    }];
+  });
+}

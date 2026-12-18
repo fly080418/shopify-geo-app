@@ -196,6 +196,7 @@ async function main() {
     `ALTER TABLE ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "monitorCursor" TEXT NOT NULL DEFAULT ''`,
     `CREATE INDEX IF NOT EXISTS "ShopSettings_lastPriceCheckAt_shop_idx" ON ${s}."ShopSettings"("lastPriceCheckAt","shop")`,
       `ALTER TABLE ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "priceStale" BOOLEAN NOT NULL DEFAULT false`,
+      `ALTER TABLE ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "rankBaselineId" TEXT`,
       `ALTER TABLE ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "schemaScoreBefore" INTEGER`,
       `ALTER TABLE ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "schemaScoreAfter" INTEGER`,
       `CREATE INDEX IF NOT EXISTS "ProductGeoRecord_shop_isOptimized_updatedAt_idx" ON ${s}."ProductGeoRecord"("shop", "isOptimized", "updatedAt")`,

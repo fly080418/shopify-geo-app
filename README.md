@@ -241,3 +241,7 @@ Apply the additive column and regenerate Prisma Client before deployment.
 ### Product information gaps
 
 Select a product from a ranking result to check its current Shopify fields without an additional AI call or credit. The report compares the buyer question and up to three other recommendations with catalog keywords and options. Google AI Overview uses the question only. Missing terms do not prove a feature is absent. Verify details in Shopify, save and refresh. The separate paid JSON-LD and FAQ update uses Shopify facts and predefined query topics, excluding competitor claims and generated advice.
+
+### Visibility after updates
+
+New updates from ranking results link the product to the original check. The ranking page shows up to five recent linked products while their baselines remain in plan history. Positions compare the selected check with the latest subsequent check. Hit rates use all retained checks strictly before and after the update with the same query, target and engine. These are brand/domain observations, not product attribution or evidence of causality. Loading settings is free. Running a check uses the usual quota. Run the existing database initializer before serving the new version to add the nullable ProductGeoRecord.rankBaselineId column.

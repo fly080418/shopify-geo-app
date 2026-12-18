@@ -79,6 +79,7 @@ model ProductGeoRecord {
   priceStale        Boolean  @default(false)
   schemaScoreBefore Int?
   schemaScoreAfter  Int?
+  rankBaselineId    String?
   lastOptimizedAt   DateTime?
   updatedAt         DateTime @updatedAt
 
