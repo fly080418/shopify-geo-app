@@ -1,0 +1,144 @@
+import type { MetaFunction } from "@remix-run/node";
+import { Link } from "@remix-run/react";
+
+const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
+
+export const meta: MetaFunction = () => {
+  const title = "Sample AI Visibility Scorecard for a Shopify Store | RankPulse";
+  const desc =
+    "See what a RankPulse AI visibility scorecard looks like: live position, top competing brands, cited sources and the product data gap to fix. Then run the same free check for your store.";
+  const image = `${SITE_URL}/og-image`;
+  return [
+    { title },
+    { name: "description", content: desc },
+    { tagName: "link", rel: "canonical", href: `${SITE_URL}/sample-report` },
+    { property: "og:title", content: title },
+    { property: "og:description", content: desc },
+    { property: "og:type", content: "article" },
+    { property: "og:url", content: `${SITE_URL}/sample-report` },
+    { property: "og:image", content: image },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: desc },
+    { name: "twitter:image", content: image },
+  ];
+};
+
+const competitors = [
+  { rank: 1, brand: "Alpine Ride Co.", reason: "Product page with explicit price, size guide and FAQ; cited in the answer's sources." },
+  { rank: 2, brand: "SnowLine Outfitters", reason: "Comparison article mentions price range and shipping time in plain HTML." },
+  { rank: 3, brand: "Nordic Board Shop", reason: "Structured Product + Offer markup and visible buyer FAQ." },
+  { rank: 4, brand: "Summit Gear Hub", reason: "Reddit thread and review page referenced by the engine." },
+  { rank: 5, brand: "Budget Boards", reason: "Category page lists price bands and stock status." },
+];
+
+export default function SampleReport() {
+  return (
+    <div className="sr">
+      <style>{`
+        .sr { min-height: 100vh; background: #fafafa; color: #0f172a; padding: 32px 20px 72px;
+          font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        .sr * { box-sizing: border-box; }
+        .sr-wrap { max-width: 840px; margin: 0 auto; }
+        .sr-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+          margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; }
+        .sr-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0f172a; font-weight: 800; letter-spacing: -.02em; }
+        .sr-mark { width: 32px; height: 32px; border-radius: 9px; background: #5142c5; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+        .sr-tag { font-size: 12px; font-weight: 700; color: #5142c5; }
+        .sr-note { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; line-height: 1.5; margin-bottom: 20px; }
+        .sr-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px;
+          box-shadow: 0 12px 32px rgba(15,23,42,.06); margin-bottom: 24px; }
+        .sr-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px;
+          margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #f1f5f9; }
+        .sr-meta { font-size: 12px; color: #64748b; font-weight: 500; }
+        .sr-dom { margin: 6px 0 4px; font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+        .sr-query { font-size: 14px; color: #475569; }
+        .sr-pill { padding: 9px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; }
+        .sr-pill.ranked { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .sr-pill.missed { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .sr-sec-title { font-size: 13px; font-weight: 800; margin-bottom: 10px; }
+        .sr-rows { display: grid; gap: 8px; }
+        .sr-row { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; display: flex; gap: 12px; }
+        .sr-rank { background: #0f172a; color: #fff; font-weight: 800; font-size: 12px; padding: 3px 8px; border-radius: 6px; height: fit-content; }
+        .sr-gap { padding: 12px 14px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; }
+        .sr-gap b { display: block; font-size: 12px; color: #b45309; margin-bottom: 4px; }
+        .sr-gap span { font-size: 13px; color: #92400e; line-height: 1.55; }
+        .sr-cta { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 26px; text-align: center;
+          box-shadow: 0 8px 24px rgba(15,23,42,.04); }
+        .sr-cta h2 { margin: 0 0 8px; font-size: 20px; font-weight: 800; }
+        .sr-cta p { margin: 0 0 18px; font-size: 14px; color: #475569; line-height: 1.55; }
+        .sr-btns { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+        .sr-btn { padding: 11px 22px; border-radius: 10px; background: #5142c5; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+        .sr-btn:hover { background: #4031aa; }
+        .sr-btn-ghost { padding: 11px 18px; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-weight: 600; font-size: 13px; text-decoration: none; }
+        @media (max-width: 560px) { .sr-card { padding: 20px; } .sr-dom { font-size: 22px; } }
+      `}</style>
+      <div className="sr-wrap">
+        <div className="sr-top">
+          <Link to="/" className="sr-brand">
+            <span className="sr-mark">R</span>
+            RankPulse <span className="sr-tag">AI Visibility Scorecard</span>
+          </Link>
+          <Link to="/check?utm_source=sample_report&utm_medium=nav" style={{ fontSize: 13, fontWeight: 700, color: "#5142c5", textDecoration: "none" }}>
+            Run your free check →
+          </Link>
+        </div>
+
+        <div className="sr-note">
+          <strong>Sample report (illustrative data).</strong> This is an example of the scorecard shared after a free
+          RankPulse check. Real reports contain the live engine answer, the exact date and the sources cited.
+        </div>
+
+        <div className="sr-card">
+          <div className="sr-head">
+            <div>
+              <div className="sr-meta">Live Observation · Perplexity Sonar · Sample data</div>
+              <h1 className="sr-dom">example-store.myshopify.com</h1>
+              <div className="sr-query">
+                Buyer Query: <strong>&ldquo;best affordable snowboard for beginners&rdquo;</strong>
+              </div>
+            </div>
+            <span className="sr-pill missed">✕ Not Mentioned in Top Results</span>
+          </div>
+
+          <div style={{ marginBottom: 22 }}>
+            <div className="sr-sec-title">Top 5 Brands Currently Recommended</div>
+            <div className="sr-rows">
+              {competitors.map((b) => (
+                <div className="sr-row" key={b.rank}>
+                  <span className="sr-rank">#{b.rank}</span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{b.brand}</div>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{b.reason}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="sr-gap">
+            <b>Key Signal Gap to Fix</b>
+            <span>
+              Product pages render price and availability only after JavaScript, and lack Product / Offer JSON-LD and
+              buyer FAQs. The AI answer cites retailers that expose price, shipping time and review data in plain HTML.
+            </span>
+          </div>
+        </div>
+
+        <div className="sr-cta">
+          <h2>Does AI recommend your Shopify store — or your competitors?</h2>
+          <p>
+            Run the same free 15-second live audit for your store: robots.txt, no-JS price markup, JSON-LD, your live
+            position and the brands recommended instead. No login required.
+          </p>
+          <div className="sr-btns">
+            <Link to="/check?utm_source=sample_report&utm_medium=cta&utm_campaign=free_audit" className="sr-btn">
+              Run Free AI Audit →
+            </Link>
+            <Link to="/" className="sr-btn-ghost">Back to home</Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

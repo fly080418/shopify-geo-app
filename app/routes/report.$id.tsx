@@ -100,7 +100,7 @@ export default function PublicShareableReport() {
             This AI visibility report link may have expired or does not exist.
           </p>
           <Link
-            to="/check"
+            to="/check?utm_source=scorecard&utm_medium=report"
             style={{ display: "inline-block", padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", textDecoration: "none", fontWeight: 700, fontSize: 14 }}
           >
             Run a Free Live Audit →
@@ -280,7 +280,7 @@ export default function PublicShareableReport() {
           </p>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <Link
-              to="/check"
+              to="/check?utm_source=scorecard&utm_medium=report"
               style={{ padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", fontWeight: 700, fontSize: 14, textDecoration: "none" }}
             >
               Run Free AI Audit →

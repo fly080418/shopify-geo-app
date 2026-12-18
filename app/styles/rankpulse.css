@@ -576,3 +576,14 @@ html[lang="zh-CN"] .rp-table th { letter-spacing: 0; text-transform: none; }
   .rp-table .rp-btn-sm { min-height: 40px; }
   .rp-seg-tab { padding: 9px 14px; }
 }
+
+/* In-app review prompt */
+.rp-review-prompt {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  margin-bottom: 16px; padding: 12px 18px;
+  background: var(--rp-brand-soft); border: 1px solid var(--rp-brand-line); border-radius: var(--rp-radius-md);
+}
+.rp-review-prompt > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rp-review-prompt strong { font-size: 13px; font-weight: 600; color: #232247; }
+.rp-review-prompt span { font-size: 12px; line-height: 1.5; color: #5a5e7c; }
+.rp-review-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

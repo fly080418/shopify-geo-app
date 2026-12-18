@@ -14,14 +14,40 @@ import {
 import { auditAiHallucination, checkLiveAiRank, type CitationEngine } from "../services/llm-optimizer.server";
 import { sendCheckChecklistEmail } from "../services/mailer.server";
 
-export const meta: MetaFunction = () => [
-  { title: "Free AI Search Visibility Checker for Shopify Stores | RankPulse" },
-  {
-    name: "description",
-    content:
-      "Check if Perplexity AI recommends your Shopify store in live web answers. See your rank, top competing brands, and what to fix.",
-  },
-];
+const CHECK_SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
+
+export const meta: MetaFunction = () => {
+  const title = "Free AI Search Visibility Checker for Shopify Stores | RankPulse";
+  const desc =
+    "Check if Perplexity or ChatGPT recommends your Shopify store in live web answers. See your rank, top competing brands, the sources cited and what to fix. Free, no login.";
+  const image = `${CHECK_SITE_URL}/og-image`;
+  return [
+    { title },
+    { name: "description", content: desc },
+    { tagName: "link", rel: "canonical", href: `${CHECK_SITE_URL}/check` },
+    { property: "og:title", content: title },
+    { property: "og:description", content: desc },
+    { property: "og:type", content: "website" },
+    { property: "og:url", content: `${CHECK_SITE_URL}/check` },
+    { property: "og:image", content: image },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: desc },
+    { name: "twitter:image", content: image },
+  ];
+};
+
+const checkJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "RankPulse Free AI Visibility Checker",
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  url: `${CHECK_SITE_URL}/check`,
+  description:
+    "Free live audit that checks whether AI shopping answers mention a Shopify store, which competitors are recommended, and whether the storefront is readable by AI crawlers.",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
 
 // Waitlist 轻量内存限流（主限流与日预算均通过按日加盐哈希持久化在 Postgres PublicCheckDay，多实例共享）
 const ipWaitlistHits = new Map<string, number[]>();
@@ -572,6 +598,7 @@ export default function PublicAiVisibilityCheck() {
         overflowX: "hidden",
       }}
     >
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(checkJsonLd) }} />
       <style>{`
         @keyframes rpAurora1 {
           0%, 100% { transform: translate(0, 0) scale(1); }
@@ -1456,7 +1483,7 @@ export default function PublicAiVisibilityCheck() {
                   type="button"
                   onClick={() => {
                     const origin = typeof window !== "undefined" ? window.location.origin : "https://rankpulse.app";
-                    const snippet = `<a href="${origin}/check" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#0f172a;color:#6ee7b7;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid #10b981;">✓ Verified AI-Ready Store (${lastChecked.crawl?.technicalScore}/100) · RankPulse</a>`;
+                    const snippet = `<a href="${origin}/check?utm_source=verified_badge&utm_medium=embed" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#0f172a;color:#6ee7b7;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid #10b981;">✓ Verified AI-Ready Store (${lastChecked.crawl?.technicalScore}/100) · RankPulse</a>`;
                     if (typeof navigator !== "undefined" && navigator.clipboard) {
                       navigator.clipboard.writeText(snippet).then(() => setBadgeCopied(true)).catch(() => {});
                     }

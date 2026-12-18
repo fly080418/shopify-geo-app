@@ -17,6 +17,10 @@ function getMailConfig() {
   return { apiKey, from };
 }
 
+function publicAppUrl() {
+  return (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
+}
+
 export async function sendTransactionalEmail(params: {
   to: string;
   subject: string;
@@ -77,13 +81,16 @@ export async function sendCheckChecklistEmail(params: {
       <ol style="padding-left:20px;font-size:14px;color:#1e293b;">${itemsHtml}</ol>
       <p style="margin-top:20px;font-size:13px;color:#475569;">
         Run another free 15-second audit anytime at
-        <a href="https://rankpulsegeo.com/check" style="color:#059669;font-weight:700;">https://rankpulsegeo.com/check</a>.
+        <a href="${publicAppUrl()}/check?utm_source=email&utm_medium=transactional&utm_campaign=checklist" style="color:#059669;font-weight:700;">${publicAppUrl()}/check</a>.
+      </p>
+      <p style="margin-top:16px;font-size:11px;color:#94a3b8;">
+        Sent by RankPulse — AI visibility &amp; price error guard for Shopify.
       </p>
     </div>
   `;
   const text = `Your RankPulse AI Checklist for ${safeStore} (${safeKw}):\n\n${params.checklist
     .map((c, i) => `${i + 1}. ${c}`)
-    .join("\n")}\n\nRe-audit anytime: https://rankpulsegeo.com/check`;
+    .join("\n")}\n\nRe-audit anytime: ${publicAppUrl()}/check?utm_source=email&utm_medium=transactional&utm_campaign=checklist`;
 
   return sendTransactionalEmail({
     to: params.to,
@@ -118,9 +125,13 @@ export async function sendPriceAlertEmail(params: {
       <p style="margin-top:16px;font-size:13px;color:#475569;">
         Open RankPulse → AI Shopping Monitor in Shopify Admin to review the source and recheck.
       </p>
+      <p style="margin-top:12px;font-size:12px;color:#475569;">
+        Know another store with an AI price error? Share the free checker:
+        <a href="${publicAppUrl()}/check?utm_source=email&utm_medium=price_alert&utm_campaign=share" style="color:#059669;font-weight:700;">${publicAppUrl()}/check</a>
+      </p>
     </div>
   `;
-  const text = `[RankPulse Price Alert] ${params.shop}\nProduct: ${params.productTitle}\nShopify Live: ${params.shopifyPrice}\nAI (${params.engine}) Quoted: ${params.aiQuotedPrice}\n\nOpen RankPulse in Shopify Admin to fix & re-audit.`;
+  const text = `[RankPulse Price Alert] ${params.shop}\nProduct: ${params.productTitle}\nShopify Live: ${params.shopifyPrice}\nAI (${params.engine}) Quoted: ${params.aiQuotedPrice}\n\nOpen RankPulse in Shopify Admin to fix & re-audit.\nFree checker for another store: ${publicAppUrl()}/check?utm_source=email&utm_medium=price_alert&utm_campaign=share`;
 
   return sendTransactionalEmail({
     to: params.to,

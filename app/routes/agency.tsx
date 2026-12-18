@@ -681,6 +681,14 @@ export default function AgencyPortal() {
               <span>Prepared by {agency.name}</span>
               <span>Confidential Client Audit · {generatedAt.slice(0, 10)}</span>
             </div>
+            {!agency.brandLogoUrl && (
+              <div style={{ marginTop: 8, fontSize: 11, color: "#64748b" }}>
+                Generated with RankPulse ·{" "}
+                <a href="/check?utm_source=agency_report&utm_medium=pdf&utm_campaign=free_audit" style={{ color: "#5142c5", fontWeight: 600 }}>
+                  Run a free AI visibility check →
+                </a>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -876,6 +884,12 @@ export default function AgencyPortal() {
                   </ul>
                 </div>
               )}
+              <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: 10, fontSize: 11, color: "#64748b" }}>
+                Generated with RankPulse ·{" "}
+                <a href="/check?utm_source=prospect_audit&utm_medium=report&utm_campaign=free_audit" style={{ color: "#5142c5", fontWeight: 600 }}>
+                  Run a free AI visibility check →
+                </a>
+              </div>
             </div>
           </div>
         )}

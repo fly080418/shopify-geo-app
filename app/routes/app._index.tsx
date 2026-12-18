@@ -191,6 +191,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return json({
     shop,
+    reviewUrl: (process.env.SHOPIFY_APP_REVIEW_URL || "").trim(),
     aiTraffic,
     watched: await prisma.watchTarget.count({ where: { shop, enabled: true } }),
     digestNextAt: settings.digestNextAt,
@@ -795,6 +796,7 @@ export default function GeoDashboard() {
     "best affordable snowboard for beginners"
   );
   const [uiLocale, setUiLocale] = useState<UiLocale>("en");
+  const [reviewPromptDismissed, setReviewPromptDismissed] = useState(true);
   const [pendingAction, setPendingAction] = useState<{
     intent: string;
     productId?: string;
@@ -816,6 +818,25 @@ export default function GeoDashboard() {
   useEffect(() => {
     document.documentElement.lang = uiLocale === "zh" ? "zh-CN" : "en";
   }, [uiLocale]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("rp_review_prompt_dismissed");
+      const dismissedRecently = Boolean(raw) && Date.now() - Number(raw) < 60 * 24 * 3600 * 1000;
+      setReviewPromptDismissed(dismissedRecently);
+    } catch {
+      setReviewPromptDismissed(false);
+    }
+  }, []);
+
+  const dismissReviewPrompt = () => {
+    setReviewPromptDismissed(true);
+    try {
+      window.localStorage.setItem("rp_review_prompt_dismissed", String(Date.now()));
+    } catch {
+      // ignore storage failures
+    }
+  };
 
   const handleLocaleChange = (loc: UiLocale) => {
     setUiLocale(loc);
@@ -981,6 +1002,39 @@ export default function GeoDashboard() {
           </button>
         </div>
       </div>
+
+      {Boolean(data.reviewUrl) &&
+        data.optimizedCount > 0 &&
+        !data.catalogFailed &&
+        !reviewPromptDismissed && (
+          <div className="rp-review-prompt">
+            <div>
+              <strong>{zh ? "RankPulse 帮到你了？" : "Finding RankPulse useful?"}</strong>
+              <span>
+                {zh
+                  ? "留一条真实评价，帮更多独立站卖家发现 AI 搜索与价格错误问题。"
+                  : "A short review helps other merchants find AI visibility and price issues sooner."}
+              </span>
+            </div>
+            <div className="rp-review-actions">
+              <a
+                className="rp-btn-primary rp-btn-sm"
+                href={data.reviewUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {zh ? "去写评价" : "Leave a review"}
+              </a>
+              <button
+                type="button"
+                className="rp-btn-secondary rp-btn-sm"
+                onClick={dismissReviewPrompt}
+              >
+                {zh ? "稍后" : "Later"}
+              </button>
+            </div>
+          </div>
+        )}
 
       <div className="rp-overview">
         <section className="rp-health">
