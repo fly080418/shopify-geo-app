@@ -274,11 +274,17 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal((await monitor()).priceAudited, 0);
   assert.equal(audits, 1);
   await db.watchTarget.update({ where: { id: target.id }, data: { enabled: true } });
+  quote = "CAD 129 to 159";
+  await reset();
+  assert.equal((await monitor()).priceResults[0].status, "INCONCLUSIVE");
+  const pending = await db.hallucinationAlert.findUniqueOrThrow({ where: { id: alert.id } });
+  assert.equal(pending.fixed, false);
+  assert.equal(pending.aiClaimedValue, alert.aiClaimedValue);
   quote = "CAD 129";
   await reset();
   assert.equal((await monitor()).priceResults[0].status, "PASS");
   assert.equal((await db.hallucinationAlert.findUnique({ where: { id: alert.id } })).fixed, true);
-  assert.equal(audits, 2);
+  assert.equal(audits, 3);
   const whole = await db.watchTarget.create({ data: { shop, productId, title: "Chair", engine: "perplexity" } });
   await reset();
   assert.equal((await monitor()).priceResults[0].product, "Chair");
@@ -290,7 +296,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal((await monitor()).priceResults[0].product, "Chair");
   await db.shopSettings.update({ where: { shop }, data: { plan: "FREE", lastPriceCheckAt: null } });
   assert.equal((await monitor()).priceAudited, 0);
-  assert.equal(audits, 5);
+  assert.equal(audits, 6);
 
   process.env.RESEND_API_KEY = "local-only";
   const runWeekly = (secret = process.env.CRON_SECRET) =>

@@ -745,7 +745,7 @@ export interface HallucinationAuditResult {
   aiClaimedPrice: string;
   rawAiAnswer: string;
   citations: string[];
-  accuracyScore: number;
+  reason: string;
   status:
     | "PASS"
     | "PRICE_MISMATCH"
@@ -895,7 +895,7 @@ export async function auditAiHallucination(params: {
     citations = [...new Set([...citations, ...links.filter((x): x is string => !!x && /^https?:\/\//i.test(x))])];
   }
 
-  const { status, aiClaimedPrice, sources, matchesCompareAt } = compareQuote(rawAiAnswer, citations, params.shopDomain, params.product);
+  const { status, aiClaimedPrice, sources, matchesCompareAt, reason } = compareQuote(rawAiAnswer, citations, params.shopDomain, params.product);
   const normalizedTarget = params.product.price;
   const expectedCur = params.product.currencyCode;
 
@@ -927,14 +927,6 @@ export async function auditAiHallucination(params: {
     discrepancies.push("Recommendation: Product JSON-LD Offer markup is not active on this SKU yet.");
   }
 
-  let accuracyScore = 100;
-  if (status === "PRICE_MISMATCH") accuracyScore -= 50;
-  else if (status === "CURRENCY_MISMATCH") accuracyScore -= 35;
-  else if (status === "PRICE_NOT_FOUND") accuracyScore -= 25;
-  else if (status === "CURRENCY_AMBIGUOUS" || status === "INCONCLUSIVE") accuracyScore -= 30;
-  if (!params.product.hasGeoMetafield) accuracyScore -= 15;
-  accuracyScore = Math.max(10, accuracyScore);
-
   return {
     productId: params.product.id,
     variantId: params.product.variantId,
@@ -947,7 +939,7 @@ export async function auditAiHallucination(params: {
     aiClaimedPrice,
     rawAiAnswer,
     citations: citations.slice(0, 8),
-    accuracyScore,
+    reason,
     status,
     engineLabel,
     discrepancies,

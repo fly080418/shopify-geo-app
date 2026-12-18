@@ -314,3 +314,38 @@ test("current tier estimates separate unknown costs and preserve fractional USD"
   assert.deepEqual(rows.find(r => r.plan === "PRO"), { plan: "PRO", count: 1, list: 49, cost: 0.0125, unpriced: 1 });
   assert.equal(rows.find(r => r.plan === "FREE").list, 0);
 });
+
+test("international quotes keep grouped amounts and currency prefixes intact", () => {
+  for (const [text, currencyCode, price] of [
+    ["EUR 1\u202f299,90", "EUR", "1299.90"], ["1\u00a0299,90 €", "EUR", "1299.90"],
+    ["CHF 1’299.00", "CHF", "1299"], ["NZD 1 299.00", "NZD", "1299"],
+    ["CA$99", "CAD", "99"], ["AU$99", "AUD", "99"], ["US$99", "USD", "99"],
+    ["₹1,299", "INR", "1299"], ["SGD 99", "SGD", "99"],
+  ]) assert.equal(check(text, { ...product, currencyCode, price }), "PASS", text);
+  assert.equal(check("CA$99"), "CURRENCY_MISMATCH");
+  assert.equal(samplePrice("Chair CA$99"), null);
+});
+
+test("ambiguous terms, partial numbers and contradictory currencies cannot decide a price alert", () => {
+  for (const answer of ["USD 99 to 129", "USD 99– 129", "USD 99 per month", "Save USD 99",
+    "USD 99 off", "USD 99 with coupon", "MSRP USD 99", "USD 99 or 109",
+    "USD 99.999.99", "USD 99 50", "USD 99 CAD", "99 USD – 120", "CA$99 USD",
+    "USD 99.00.00", "USD 99 / year", "USD 99 (was 120)", "USD 99, now 79"])
+    assert.equal(check(answer), "INCONCLUSIVE", answer);
+  assert.equal(check("See https://example.com/products/chair-12-34 for USD 99"), "PASS");
+});
+
+test("review hints distinguish missing sources, catalog ranges and conditional pricing", () => {
+  for (const [answer, links, target, reason] of [
+    ["USD 99", [], product, "missing"],
+    ["USD 99", [url], { ...product, maxPrice: "149" }, "variant"],
+    ["USD 99 or USD 129", [url], product, "multiple"],
+    ["USD 99 with coupon", [url], product, "terms"],
+    ["CA$99 USD", [url], product, "currency"],
+    ["USD 99.00.00", [url], product, "amount"],
+  ]) {
+    const result = compareQuote(answer, links, "example.com", target);
+    assert.equal(result.status, "INCONCLUSIVE");
+    assert.equal(result.reason, reason);
+  }
+});

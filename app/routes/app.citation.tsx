@@ -651,6 +651,34 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 };
 
+function auditLabel(audit: HallucinationAuditResult, zh: boolean) {
+  const labels = {
+    PASS: ["Price and currency match", "价格与币种一致"],
+    PRICE_MISMATCH: ["Price mismatch", "价格不一致"],
+    CURRENCY_MISMATCH: ["Currency mismatch", "币种不一致"],
+    PRICE_NOT_FOUND: ["No price observed", "未找到报价"],
+    CURRENCY_AMBIGUOUS: ["Currency unclear", "币种不明确"],
+    INCONCLUSIVE: ["Needs verification", "证据不足，待核实"],
+  };
+  return labels[audit.status][zh ? 1 : 0];
+}
+
+function evidenceHint(audit: HallucinationAuditResult, zh: boolean) {
+  const hints: Record<string, string[]> = {
+    missing: ["No product page was cited. Repeat the check for a published product.", "未引用商品页，请确认商品已发布后复查。"],
+    source: ["Check whether every citation matches the product, variant and market.", "请核对各条引用的商品、规格和市场。"],
+    catalog: ["Verify the price in Shopify before retrying.", "请先确认 Shopify 中的价格有效。"],
+    variant: ["Shopify lists a price range. Select a specific variant.", "Shopify 返回的是价格区间，请选择具体规格。"],
+    multiple: ["The answer contains multiple prices. Check one offer at a time.", "回答包含多个价格，请逐个核对报价。"],
+    terms: ["Check for a range, discount or payment terms before comparing.", "请先排查区间价、优惠条件或分期金额。"],
+    amount: ["The amount format is unclear. Inspect the original answer.", "金额格式不明确，请核对原文。"],
+    currency: ["Currency indicators conflict. Check the currency code on the product page.", "币种标记冲突，请核对商品页的币种代码。"],
+    CURRENCY_AMBIGUOUS: ["The symbol alone cannot identify the currency.", "仅凭货币符号无法确定币种。"],
+    PRICE_NOT_FOUND: ["Check that the product page displays a selling price.", "请确认商品页展示了实际售价。"],
+  };
+  return hints[audit.reason || audit.status]?.[zh ? 1 : 0] ?? "";
+}
+
 export default function CitationLabPage() {
   const data = useLoaderData<typeof loader>();
   const [seriesKey, setSeriesKey] = useState("");
@@ -994,12 +1022,12 @@ export default function CitationLabPage() {
                   >
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
-                        {item.productTitle} ({item.accuracyScore}/100)
+                        {item.productTitle} · {auditLabel(item, isZh)}
                       </div>
                       <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
                         Shopify: <strong>{item.actualPrice}</strong> · AI:{" "}
                         <strong>{item.aiClaimedPrice}</strong>
-                        {item.discrepancies[0] ? ` — ${item.discrepancies[0]}` : ""}
+                        {isNotice ? " — " + evidenceHint(item, isZh) : item.discrepancies[0] ? ` — ${item.discrepancies[0]}` : ""}
                       </div>
                     </div>
                     <Button
@@ -1052,33 +1080,14 @@ export default function CitationLabPage() {
               >
                 <InlineStack align="space-between" blockAlign="center">
                   <strong>
-                    {hallucinationAudit.productTitle} —{" "}
-                    {isZh ? "信息准确率" : "Accuracy"}: {hallucinationAudit.accuracyScore}/100
+                    {hallucinationAudit.productTitle}
                   </strong>
                   <Badge
                     tone={
                       isMismatch ? "critical" : isNotice ? "attention" : "success"
                     }
                   >
-                    {hallucinationAudit.status === "PASS"
-                      ? isZh
-                        ? "✓ 价格与币种一致"
-                        : "✓ Grounded & Accurate"
-                    : hallucinationAudit.status === "INCONCLUSIVE"
-                      ? isZh ? "证据不足，待核实" : "Inconclusive · Review evidence"
-                    : hallucinationAudit.status === "PRICE_NOT_FOUND"
-                      ? isZh ? "未找到报价" : "No price observed"
-                        : hallucinationAudit.status === "CURRENCY_AMBIGUOUS"
-                          ? isZh
-                            ? "ℹ 币种符号不明确"
-                            : "ℹ Currency Ambiguous"
-                          : hallucinationAudit.status === "CURRENCY_MISMATCH"
-                            ? isZh
-                              ? "⚠ 币种不一致"
-                              : "⚠ Currency Mismatch"
-                            : isZh
-                              ? "⚠ 价格不一致风险"
-                              : "⚠ Price Discrepancy"}
+                    {auditLabel(hallucinationAudit, isZh)}
                   </Badge>
                 </InlineStack>
                 <div style={{ fontSize: 12, color: "#334155" }}>
@@ -1140,18 +1149,22 @@ export default function CitationLabPage() {
                     {hallucinationAudit.rawAiAnswer}
                   </div>
                 )}
-                {hallucinationAudit.discrepancies.length > 0 && (
+                {isNotice && <p role="status">
+                  {evidenceHint(hallucinationAudit, isZh)}{" "}
+                  {isZh ? "本次检查不会新增或关闭错价提醒。" : "This check leaves price alerts unchanged."}
+                </p>}
+                {!isNotice && hallucinationAudit.discrepancies.length > 0 && (
                   <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#991b1b" }}>
                     {hallucinationAudit.discrepancies.map((d, i) => (
                       <li key={i}>{d}</li>
                     ))}
                   </ul>
                 )}
-                <div style={{ fontSize: 12, color: "#065f46" }}>
+                {isMismatch && <div style={{ fontSize: 12, color: "#065f46" }}>
                   <strong>{isZh ? "纠偏建议：" : "Recommended Fix: "}</strong>
                   {hallucinationAudit.correctionSummary}
-                </div>
-                {hallucinationAudit.variantId ? (
+                </div>}
+                {isMismatch && (hallucinationAudit.variantId ? (
                   <p>{isZh ? "请在 Shopify 中核对该规格的市场定价。全店商品标记不会自动修改。" :
                     "Review this variant in Shopify Markets. A product-wide schema edit cannot correct a market-specific offer."}</p>
                 ) : (
@@ -1180,7 +1193,7 @@ export default function CitationLabPage() {
                       : "✦ 1-Click Ground Specs & Price in JSON-LD"}
                   </Button>
                 </div>
-                )}
+                ))}
               </div>
               );
             })()}
