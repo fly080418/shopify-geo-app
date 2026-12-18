@@ -54,6 +54,7 @@ Product:
 - Category: ${product.productType || "N/A"}
 - Price: ${product.price} ${product.currencyCode}
 - Tags: ${product.tags.join(", ")}
+- Shopify options (do not infer combinations or availability): ${JSON.stringify({ material: product.material, size: product.size, color: product.color })}
 - Raw Description: ${(product.description || "").slice(0, 1500)}`;
 
   try {

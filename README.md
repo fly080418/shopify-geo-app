@@ -237,3 +237,7 @@ domain checks, historical rows without snapshots and Google Overview references
 are excluded. These observations do not estimate market share or search volume.
 New checks store the recommendation snapshot in RankHistory.recommendationsJson.
 Apply the additive column and regenerate Prisma Client before deployment.
+
+### Product information gaps
+
+Select a product from a ranking result to check its current Shopify fields without an additional AI call or credit. The report compares the buyer question and up to three other recommendations with catalog keywords and options. Google AI Overview uses the question only. Missing terms do not prove a feature is absent. Verify details in Shopify, save and refresh. The separate paid JSON-LD and FAQ update uses Shopify facts and predefined query topics, excluding competitor claims and generated advice.

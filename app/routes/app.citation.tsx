@@ -1,3 +1,6 @@
+import type { loader as gapLoader } from "./app.catalog-gaps";
+import { CatalogGaps } from "../components/CatalogGaps";
+import { rankWritingFocus } from "../services/catalog-gaps";
 import { RecommendationShare } from "../components/RecommendationShare";
 import { captureBrands, recommendationShare } from "../services/recommendation-share";
 import { saveQuery } from "../services/saved-search";
@@ -17,6 +20,7 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
+  useFetcher,
   useSubmit,
 } from "@remix-run/react";
 import {
@@ -566,7 +570,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       usageShop: shop,
       targetLanguage: settings.targetLanguage,
       brandVoice: settings.brandVoice,
-      focusContext: `Verified Price: ${target.price} ${target.currencyCode}\nTarget Buyer Query: "${query}"\nMissing Signals to Add: ${missingSignals}${preserveContext}`,
+      focusContext: rankCheckId ? rankWritingFocus(query) : `Verified Price: ${target.price} ${target.currencyCode}\nTarget Buyer Query: "${query}"\nMissing Signals to Add: ${missingSignals}${preserveContext}`,
     });
 
     const schemaJsonLd = buildProductJsonLd({
@@ -807,6 +811,16 @@ export default function CitationLabPage() {
       ? actionData.liveRank : null;
   const resultCheck = actionData && "checkId" in actionData ? actionData : null;
   const selectedRankProduct = rankPick && resultCheck && rankPick.checkId === resultCheck.checkId ? rankPick : null;
+  const gap = useFetcher<typeof gapLoader>();
+  const pendingGap = gap.state !== "idle";
+  const signals = !pendingGap && selectedRankProduct && gap.data?.productId === selectedRankProduct.productId
+    && gap.data.checkId === selectedRankProduct.checkId ? gap.data.signals : null;
+  function reviewRankProduct(item: NonNullable<typeof rankPick>) {
+    setRankPick(item);
+    setRankPickerError(false);
+    gap.load("/app/catalog-gaps?" + new URLSearchParams({ productId: item.productId, checkId: item.checkId }));
+  }
+
   const suggested = data.opportunities.find(o => o.keyword === liveRank?.query &&
     o.brandOrDomain === liveRank.brandOrDomain && o.engine === resultCheck?.checkedEngine);
   const hallucinationAudit: HallucinationAuditResult | null =
@@ -838,7 +852,7 @@ export default function CitationLabPage() {
   };
 
   const handleApplyFixFromRank = () => {
-    if (!liveRank || !selectedRankProduct || !resultCheck) return;
+    if (!liveRank || !selectedRankProduct || !resultCheck || !signals) return;
     const fd = new FormData();
     fd.append("intent", "apply_fix");
     fd.append("skipSim", "true");
@@ -847,10 +861,6 @@ export default function CitationLabPage() {
     fd.append("engine", resultCheck.checkedEngine);
     fd.append("productId", selectedRankProduct.productId);
     fd.append("productTitle", "");
-    fd.append(
-      "missingSignals",
-      [...liveRank.competitorGaps, ...liveRank.optimizationSteps].join("; ")
-    );
     submit(fd, { method: "post" });
   };
 
@@ -1609,8 +1619,6 @@ export default function CitationLabPage() {
                 })}
               </div>
 
-              {(liveRank.competitorGaps.length > 0 ||
-                liveRank.optimizationSteps.length > 0) && (
                 <div
                   style={{
                     marginTop: 6,
@@ -1626,7 +1634,7 @@ export default function CitationLabPage() {
                   {liveRank.competitorGaps.length > 0 && (
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e", marginBottom: 6 }}>
-                        {isZh ? "🔍 排名前三的商品有哪些特征" : "🔍 Features observed in top recommendations"}
+                        {isZh ? "🔍 AI 提及的特征（待核实）" : "🔍 AI-reported features to verify"}
                       </div>
                       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155", display: "flex", flexDirection: "column", gap: 4 }}>
                         {liveRank.competitorGaps.map((g, i) => (
@@ -1639,7 +1647,7 @@ export default function CitationLabPage() {
                   {liveRank.optimizationSteps.length > 0 && (
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "#065f46", marginBottom: 6 }}>
-                        {isZh ? "🛠 具体怎么优化（可执行动作）" : "🛠 Actionable Optimization Plan"}
+                        {isZh ? "🛠 AI 建议（请先核实）" : "🛠 AI suggestions to review"}
                       </div>
                       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155", display: "flex", flexDirection: "column", gap: 4 }}>
                         {liveRank.optimizationSteps.map((s, i) => (
@@ -1652,7 +1660,7 @@ export default function CitationLabPage() {
                   <BlockStack gap="200">
                     <InlineStack gap="200">
                       {suggested && resultCheck && <Button disabled={isSubmitting} onClick={() =>
-                        setRankPick({ checkId: resultCheck.checkId, productId: suggested.productId, title: suggested.title })}>
+                        reviewRankProduct({ checkId: resultCheck.checkId, productId: suggested.productId, title: suggested.title })}>
                         {isZh ? "选择建议商品" : "Select suggestion"} · {suggested.title}
                       </Button>}
                       <Button disabled={isSubmitting} onClick={async () => {
@@ -1661,16 +1669,27 @@ export default function CitationLabPage() {
                         try {
                           const rows = await bridge.resourcePicker({ type: "product", multiple: false, filter: { variants: false } });
                           const first = rows?.[0];
-                          if (first) setRankPick({ checkId: resultCheck.checkId, productId: first.id, title: first.title });
+                          if (first) reviewRankProduct({ checkId: resultCheck.checkId, productId: first.id, title: first.title });
                         } catch { setRankPickerError(true); }
-                      }}>{isZh ? "选择要更新的商品" : "Choose product to update"}</Button>
+                      }}>{isZh ? "选择商品进行对比" : "Choose product to compare"}</Button>
                     </InlineStack>
                     {rankPickerError && <p role="alert">{isZh ? "请在 Shopify 后台选择商品。" : "Open the picker in Shopify Admin."}</p>}
                     {selectedRankProduct && <strong>{selectedRankProduct.title} · {selectedRankProduct.productId.split("/").pop()}</strong>}
+                    {selectedRankProduct && (pendingGap ?
+                      <p role="status">{isZh ? "正在读取商品资料…" : "Checking product details…"}</p> :
+                      signals && resultCheck ?
+                        <CatalogGaps signals={signals} items={liveRank.topResults} query={liveRank.query}
+                          engine={resultCheck.checkedEngine} target={liveRank.brandOrDomain} zh={isZh}
+                          editUrl={"https://admin.shopify.com/store/" + data.shop.replace(".myshopify.com", "") +
+                            "/products/" + selectedRankProduct.productId.split("/").pop()}
+                          retry={() => reviewRankProduct(selectedRankProduct)} /> :
+                        <Button onClick={() => reviewRankProduct(selectedRankProduct)}>
+                          {isZh ? "商品读取失败，重试" : "Product unavailable. Retry"}
+                        </Button>)}
                     <Button
                       variant="primary"
                       loading={isSubmitting && activeIntent === "apply_fix"}
-                      disabled={isSubmitting || !selectedRankProduct}
+                      disabled={isSubmitting || !selectedRankProduct || !signals}
                       onClick={handleApplyFixFromRank}
                     >
                       {isZh
@@ -1679,7 +1698,6 @@ export default function CitationLabPage() {
                     </Button>
                   </BlockStack>
                 </div>
-              )}
             </BlockStack>
           </Card>
         )}
