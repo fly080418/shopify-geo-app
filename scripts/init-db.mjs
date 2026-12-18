@@ -1,10 +1,10 @@
+import { schemaName, schemaProbe } from "./schema-check.mjs";
 import { PrismaClient } from "@prisma/client";
 
 async function main() {
   const dbUrl = process.env.DATABASE_URL || "";
-  const match = dbUrl.match(/[?&]schema=([a-zA-Z0-9_]+)/);
-  const schema = match ? match[1] : "public";
-  const s = `"${schema}"`;
+  const schema = schemaName(dbUrl);
+  const s = '"' + schema.replaceAll('"', '""') + '"';
 
   const prisma = new PrismaClient();
   try {
@@ -221,7 +221,8 @@ async function main() {
         console.warn(`Non-fatal RLS enable skipped for ${table}:`, rlsErr instanceof Error ? rlsErr.message : rlsErr);
       }
     }
-    console.log(`Ensured all columns, tables, and RLS in schema ${s}.`);
+    await prisma.$queryRawUnsafe(schemaProbe(dbUrl));
+    console.log("Verified all Prisma tables and scalar column names.");
   } catch (err) {
     console.error("init-db fatal error:", err);
     process.exitCode = 1;

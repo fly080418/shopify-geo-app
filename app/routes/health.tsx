@@ -1,3 +1,4 @@
+import { schemaProbe } from "../../scripts/schema-check.mjs";
 import { json } from "@remix-run/node";
 import prisma from "../db.server";
 
@@ -6,25 +7,16 @@ import prisma from "../db.server";
  */
 export const loader = async () => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    // 校验关键表与最新列是否已同步到数据库，防止 schema 缺失被静默掩盖
-    await Promise.all([
-      prisma.hallucinationAlert.findFirst({
-        select: { id: true, productId: true, rawAnswer: true, citationsJson: true },
-      }),
-      prisma.productGeoRecord.findFirst({ select: { id: true, priceStale: true } }),
-      prisma.publicCheckDay.findFirst({ select: { day: true } }),
-      prisma.waitlistLead.findFirst({ select: { id: true } }),
-    ]);
+    await prisma.$queryRawUnsafe(schemaProbe(process.env.DATABASE_URL || ""));
     return json(
       { status: "ok", db: "connected", schema: "verified", timestamp: new Date().toISOString() },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
-    console.error("Health check DB/schema error:", err);
+    console.error("Health check DB/schema error", err instanceof Error ? err.name : "unknown");
     return json(
       { status: "degraded", db: "error", schema: "mismatch_or_unreachable" },
-      { status: 503 }
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
 };

@@ -31,4 +31,4 @@ COPY --from=builder /app/scripts ./scripts
 EXPOSE 8080
 
 # 启动前限时直调 prisma db push（120s 超时 + SIGKILL，绕过 npx shim 防止孤儿进程抢锁），随后同步执行 init-db 强校验并启动服务
-CMD ["sh", "-c", "(timeout -k 5 120 ./node_modules/.bin/prisma db push --skip-generate || true) && node scripts/init-db.mjs && exec ./node_modules/.bin/remix-serve ./build/server/index.js"]
+CMD ["sh", "-c", "(timeout -k 5 120 ./node_modules/.bin/prisma db push --skip-generate || echo >&2 'Prisma push failed or timed out. Checking schema after bootstrap.') && node scripts/init-db.mjs && exec ./node_modules/.bin/remix-serve ./build/server/index.js"]

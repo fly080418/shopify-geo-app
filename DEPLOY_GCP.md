@@ -1,29 +1,27 @@
-# Google Cloud Run + Supabase 零成本生产部署指南
+# RankPulse 的 Cloud Run 部署与验收
 
-## 1. 创建免费 PostgreSQL 数据库（Supabase）
-1. 打开 [supabase.com](https://supabase.com) 注册并新建一个免费项目（Region 选 `US East` 离 Shopify 最近）。
-2. 在 **Settings → Database → Connection string (URI)** 复制连接字符串（记为 `DATABASE_URL`）。
-3. 将 `prisma/schema.prisma` 中的 `provider = "sqlite"` 改为 `provider = "postgresql"`。
+## 配置隔离
 
-## 2. 开通 Google Cloud 并一键部署到 Cloud Run
-1. 打开 [console.cloud.google.com](https://console.cloud.google.com) 绑定香港外币卡（自动领 \$300 赠金 + Cloud Run 永久免费额度）。
-2. 在本地安装 `gcloud` CLI 后登录：
-   ```powershell
-   gcloud auth login
-   gcloud config set project 你的GCP项目ID
-   ```
-3. 在 `d:\mycode\shopify-geo-app` 目录下执行一键部署（自动用 Dockerfile 构建并上线，生成免费 HTTPS 域名）：
-   ```powershell
-   gcloud run deploy shopify-geo-app `
-     --source . `
-     --region us-central1 `
-     --allow-unauthenticated `
-     --set-env-vars "NODE_ENV=production,SHOPIFY_API_KEY=07721456ab6ad906a0f4c86db40a398a,SHOPIFY_API_SECRET=你的Secret,SCOPES=read_products,write_products,write_app_proxy,DATABASE_URL=你的Supabase连接串,LLM_API_BASE_URL=https://api.deepseek.com/v1,LLM_API_KEY=你的DeepSeek密钥,LLM_MODEL=deepseek-chat"
-   ```
-4. 部署完成后，控制台会输出一个永久 HTTPS 网址（如 `https://shopify-geo-app-xxxx.a.run.app`）。
+项目使用 PostgreSQL。为 staging 和 prod 分别准备数据库、Shopify 应用、HTTPS 地址和密钥。
+从 .env.example 复制配置，测试环境使用 .env.staging，生产使用 .env。请勿提交密钥。
+在仓库根目录执行以下只读预检。预检不连接 Shopify 或 Cloud Run，也不验证凭据是否有效。
 
-## 3. 把公网地址绑定回 Shopify
-1. 再补设一次 `SHOPIFY_APP_URL` 环境变量为刚才生成的 HTTPS 网址。
-2. 打开 `shopify.app.toml`：
-   - 将 `application_url`、`redirect_urls`、以及取消注释的 `webhooks` 和 `app_proxy` 里的域名全部替换成该 HTTPS 网址。
-3. 运行 `npx shopify app deploy` 发布正式版本，即可在 Shopify Partners 后台提交 **App Store 官方审核**！
+~~~powershell
+./scripts/deploy.ps1 -Env staging -CheckOnly
+./scripts/deploy.ps1 -Env prod -CheckOnly
+~~~
+
+部署脚本不会为 staging 回退读取 .env。异步任务需要 CRON_SECRET，并需另行配置调度。
+仅测试环境可设置 SHOPIFY_BILLING_TEST=true。生产部署脚本明确关闭测试计费。
+RP_DAILY_AI_REQUESTS 留空可关闭每日上限。使用 --update-env-vars 时省略的其他变量会保留原有云端值。
+部署前核对目标项目、服务、环境变量及密钥管理方式，避免在共享终端记录带有凭据的命令。
+
+## 测试环境验收
+
+1. 在独立测试数据库执行 README 中的本地集成测试，并运行 ./tests/deploy.test.ps1。
+2. 核对 gcloud 当前项目和区域后，执行 ./scripts/deploy.ps1 -Env staging。脚本会更新测试服务。
+3. 检查启动日志与 GET /health。返回 200 说明生成的 Prisma 客户端所需表和标量列都能解析。
+   503 表示数据库不可用或结构不完整。探针不验证字段类型、索引、RLS 策略或外部服务。
+4. 在开发店验证安装授权、商品诊断、主题嵌入、访客分析权限、测试订阅和取消、异步任务、卸载及重新安装。
+   确认实际 Shopify 应用配置和运行时授权一致，特别是知识库所需的 read_metaobjects 和可选 read_orders。
+5. 验收完成并备份生产数据库后，明确指定 -Env prod 才会部署生产服务。部署 Cloud Run 不会发布 Shopify 主题扩展或提交应用审核。

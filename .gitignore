@@ -4,3 +4,5 @@ build
 prisma/dev.sqlite
 prisma/dev.sqlite-journal
 .shopify
+.env.*
+!.env.example

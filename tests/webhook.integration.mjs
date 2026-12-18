@@ -129,6 +129,22 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal(await db.productJob.count(), 0, "Use an empty test queue");
   assert.equal(await db.shopSettings.count(), 0, "Use an empty test database");
   const { routes } = await import("../build/server/index.js");
+  const health = routes["routes/health"].module.loader;
+  const healthy = await health();
+  assert.equal(healthy.status, 200);
+  assert.equal(healthy.headers.get("cache-control"), "no-store");
+  const originalUrl = process.env.DATABASE_URL;
+  try {
+    const missing = new URL(originalUrl);
+    missing.searchParams.set("schema", "missing_" + randomUUID().replaceAll("-", ""));
+    process.env.DATABASE_URL = missing.toString();
+    const degraded = await health();
+    assert.equal(degraded.status, 503);
+    assert.equal((await degraded.json()).status, "degraded");
+  } finally {
+    process.env.DATABASE_URL = originalUrl;
+  }
+  assert.equal((await health()).status, 200);
   const deliver = (kind, event, signature = hmac) =>
     routes["routes/webhooks.products." + kind].module.action({
       request: new Request("https://test.invalid/webhooks/products/" + kind, {

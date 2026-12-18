@@ -130,3 +130,18 @@ test("store milestones survive revalidation and concurrent writes", async t => {
   await markOnce(client, name, "firstManualAt");
   assert.deepEqual((await read()).firstManualAt, recorded);
 });
+
+import { schemaProbe } from "../scripts/schema-check.mjs";
+
+test("schema probe catches missing columns even with no merchant rows", async t => {
+  const client = new PrismaClient();
+  t.after(() => client.$disconnect());
+  const probe = schemaProbe(process.env.DATABASE_URL);
+  assert.deepEqual(await client.$queryRawUnsafe(probe), []);
+  await assert.rejects(client.$transaction(async tx => {
+    await tx.$executeRawUnsafe('ALTER TABLE "rp_test"."ShopSettings" RENAME COLUMN "returnedD30At" TO "missing_test_column"');
+    await tx.$queryRawUnsafe(probe);
+    throw new Error("Probe missed column");
+  }), err => err.code === "P2010" && err.meta?.code === "42703");
+  assert.deepEqual(await client.$queryRawUnsafe(probe), []);
+});
