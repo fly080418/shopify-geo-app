@@ -543,3 +543,20 @@
     transition: none !important;
   }
 }
+
+.rp-overview, .rp-plan {
+  display: grid; gap: 16px; padding: 20px; background: white;
+  border: 1px solid #dde4ea; border-radius: 16px; color: #152d36;
+}
+.rp-overview { margin-bottom: 18px; }
+.rp-overview h2, .rp-plan h2 { font-size: 19px; font-weight: 650; line-height: 1.4; }
+.rp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.rp-steps { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 10px; }
+.rp-steps > * { padding: 14px; border-radius: 10px; background: #f2f7f6; color: #105b53; font-weight: 600; }
+.rp-steps small, .rp-overview p { display: block; margin-top: 6px; color: #475569; font-size: 13px; font-weight: 400; }
+.rp-steps button { margin-top: 8px; background: transparent; padding: 0; border: none; cursor: pointer; color: #105b53; text-decoration: underline; }
+.rp-plan[data-current="true"] { border-color: #16846c; background: #f6fcfa; }
+.rp-plan h2 span { font-size: 30px; }
+.rp-plan dl .rp-row { padding: 10px 0; border-top: 1px solid #e4ebef; }
+.rp-plan dd { margin: 0; font-weight: 650; }
+#product-audit { scroll-margin-top: 80px; }

@@ -37,6 +37,9 @@ model ShopSettings {
   aiQueryCount        Int      @default(0)
   extraImageCredits   Int      @default(0)
   quotaResetAt        DateTime @default(now())
+  digestEmail String @default("")
+  digestNextAt DateTime?
+  digestRetryAt DateTime?
   weeklyReportEmail   String   @default("")
   weeklyReportEnabled Boolean  @default(false)
   lastPriceCheckAt    DateTime?

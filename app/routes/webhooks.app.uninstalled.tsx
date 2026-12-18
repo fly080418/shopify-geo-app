@@ -16,9 +16,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   await prisma.shopSettings
     .updateMany({
       where: { shop },
-      data: { plan: "FREE", autoOptimize: false },
-    })
-    .catch(() => {});
+      data: { plan: "FREE", autoOptimize: false, digestEmail: "", digestNextAt: null, digestRetryAt: null, weeklyReportEnabled: false, weeklyReportEmail: "" },
+    });
 
   return new Response(null, { status: 200 });
 };

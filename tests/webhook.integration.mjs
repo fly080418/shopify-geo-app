@@ -29,10 +29,16 @@ let modelCalls = 0,
 const variantId = "gid://shopify/ProductVariant/700";
 let quote = "CAD 90";
 let audits = 0;
+const emails = [];
+let failDelivery = false;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   const host = new URL(request.url).hostname;
+  if (host === "api.resend.com") {
+    emails.push({ key: request.headers.get("Idempotency-Key"), ...await request.json() });
+    return Response.json({}, { status: failDelivery ? 503 : 200 });
+  }
   if (host === "ai.invalid") {
     modelCalls++;
     const content = JSON.stringify({
@@ -248,4 +254,37 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   await db.shopSettings.update({ where: { shop }, data: { plan: "FREE", lastPriceCheckAt: null } });
   assert.equal((await monitor()).priceAudited, 0);
   assert.equal(audits, 5);
+
+  process.env.RESEND_API_KEY = "local-only";
+  const runWeekly = (secret = process.env.CRON_SECRET) =>
+    routes["routes/cron.weekly"].module.action({
+      request: new Request("https://test.invalid/cron/weekly", {
+        method: "POST", headers: { "x-cron-secret": secret },
+      }),
+    });
+  const change = data => db.shopSettings.update({ where: { shop }, data });
+  await change({ weeklyReportEmail: "instant@example.org", weeklyReportEnabled: true });
+  assert.equal((await runWeekly("wrong")).status, 401);
+  await runWeekly();
+  assert.equal(emails.length, 0);
+  const digestNextAt = new Date(Date.now() - 1000);
+  await change({ digestNextAt, digestEmail: "digest@example.org" });
+  failDelivery = true;
+  assert.equal((await runWeekly()).status, 503);
+  await runWeekly();
+  assert.equal(emails.length, 1);
+  assert.ok(emails[0].key);
+  failDelivery = false;
+  await change({ digestRetryAt: null });
+  await Promise.all([runWeekly(), runWeekly()]);
+  await runWeekly();
+  assert.equal(emails.length, 2);
+  assert.deepEqual(emails[1].to, ["digest@example.org"]);
+  assert.equal(emails[0].key, emails[1].key);
+  assert.match(emails[1].text, /Open price alerts/);
+  assert.equal(+(await db.shopSettings.findUniqueOrThrow({ where: { shop } })).digestNextAt,
+    +digestNextAt + 7 * 86400000);
+  await change({ digestNextAt, digestEmail: "" });
+  await runWeekly();
+  assert.equal(emails.length, 2);
 });

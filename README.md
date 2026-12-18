@@ -158,3 +158,16 @@ For local integration tests use a dedicated empty PostgreSQL database on localho
 - Deploy the additive WatchTarget table and indexes before this build. In AI Shopping Monitor, paid shops can browse the Shopify catalog, choose a configured engine and save either the product or a specific variant and destination. A duplicate selection re-enables the same entry. The scheduler checks one enabled entry per due store, prioritizing unchecked and then least recently checked entries. At a daily store interval, five entries typically take at least five days for one rotation. Pausing all entries suspends price checks. Removing the final entry restores automatic rotation. Store uninstall and data redaction delete watch targets.
 - Deploy the app configuration and theme extension to a development store first. The optional read_orders scope must be available and Shopify order-data access approved where applicable. Do not add this permission to the required installation scopes. The dashboard only requests access when a merchant opens the report. Storefront tagging needs the app embed and order-attribution checkbox enabled.
 - The report aggregates the newest 500 orders created in the last 30 days on demand. Values are net payments in shop currency, grouped by the AI Search Source cart attribute and currency. Positive partially refunded payments count at the remaining amount. Canceled, test, fully refunded, unpaid and ambiguously tagged orders are excluded. A partial flag indicates more results. No order records are saved. Cart attributes can be missing, stale or edited and are not proof of incremental revenue.
+
+## Optional weekly email
+
+Apply the updated Prisma schema and run node scripts/init-db.mjs before serving traffic.
+Configure RESEND_API_KEY, MAIL_FROM and CRON_SECRET (at least eight characters).
+Schedule POST /cron/weekly every five minutes with an Authorization Bearer token
+matching CRON_SECRET. Monitor HTTP 503 responses for delivery or configuration failures.
+Each call handles up to ten due stores. A failed delivery waits 15 minutes before retry.
+Missed weeks are skipped except for the most recent completed seven-day window.
+
+All plans can opt in from the dashboard. The recipient is the Shopify store email
+at signup. Turn off and re-enable to refresh a changed address. First delivery is due
+seven days after signup. Instant price notifications remain independent.

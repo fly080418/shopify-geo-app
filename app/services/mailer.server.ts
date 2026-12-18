@@ -22,16 +22,18 @@ export async function sendTransactionalEmail(params: {
   subject: string;
   html: string;
   text: string;
+  deliveryKey?: string;
 }): Promise<MailSendResult> {
   const { apiKey, from } = getMailConfig();
   if (!apiKey) {
-    console.info(`[mailer] RESEND_API_KEY not configured; skipping email to=${params.to} subject="${params.subject}"`);
+    console.info(`[mailer] RESEND_API_KEY not configured; skipping delivery`);
     return { sent: false, skipped: true };
   }
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
+        ...(params.deliveryKey ? { "Idempotency-Key": params.deliveryKey } : {}),
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },

@@ -8,6 +8,7 @@ import {
   useLoaderData,
   useNavigation,
   useSubmit,
+  useFetcher,
 } from "@remix-run/react";
 import { Banner, BlockStack, Box, Divider, Modal, Text } from "@shopify/polaris";
 import {
@@ -192,6 +193,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     shop,
     aiTraffic,
+    watched: await prisma.watchTarget.count({ where: { shop, enabled: true } }),
+    digestNextAt: settings.digestNextAt,
     openPriceAlertsCount,
     openPriceAlerts,
     hasLlmsTxt: Boolean(settings.llmsTxtContent),
@@ -760,6 +763,7 @@ export default function GeoDashboard() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
+  const digest = useFetcher<{ ok: boolean }>();
   const submit = useSubmit();
 
   const [previewItem, setPreviewItem] = useState<ProductRow | null>(null);
@@ -797,6 +801,7 @@ export default function GeoDashboard() {
   };
 
   const t = UI_TRANSLATIONS[uiLocale];
+  const zh = uiLocale === "zh";
 
   const isSubmitting = navigation.state !== "idle";
   const activeIntent =
@@ -1028,74 +1033,41 @@ export default function GeoDashboard() {
         </div>
       </div>
 
-      {/* 主入口：Price Error Guard（AI 价格与事实纠错） */}
-      <div
-        style={{
-          marginBottom: 18,
-          padding: "18px 20px",
-          borderRadius: 14,
-          border: data.openPriceAlertsCount > 0 ? "1px solid #fca5a5" : "1px solid #c7d2fe",
-          background:
-            data.openPriceAlertsCount > 0
-              ? "linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%)"
-              : "linear-gradient(135deg, #eef2ff 0%, #f0f9ff 100%)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 12,
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+      <div className="rp-overview">
+        <div className="rp-row">
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 18 }}>🛡</span>
-              <strong style={{ fontSize: 16, color: "#0f172a" }}>
-                {uiLocale === "zh"
-                  ? "Price Error Guard — AI 价格与事实纠错主控台"
-                  : "Price Error Guard — Catch & Fix AI Price Hallucinations"}
-              </strong>
-              <span
-                style={{
-                  padding: "2px 9px",
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  background: data.openPriceAlertsCount > 0 ? "#fee2e2" : "#d1fae5",
-                  color: data.openPriceAlertsCount > 0 ? "#991b1b" : "#065f46",
-                }}
-              >
-                {data.openPriceAlertsCount > 0
-                  ? uiLocale === "zh"
-                    ? `${data.openPriceAlertsCount} 条待纠偏`
-                    : `${data.openPriceAlertsCount} Open Alert(s)`
-                  : uiLocale === "zh"
-                    ? "0 条未解决错价"
-                    : "0 Open Errors"}
-              </span>
-            </div>
-            <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>
-              {uiLocale === "zh"
-                ? "对比 Shopify 与 AI 搜索报价，查看引用来源，更新商品数据后再次核实。"
-                : "Compare AI quotes with Shopify, inspect the cited product page and recheck after updating your data."}
-            </div>
+            <h2>{data.openPriceAlertsCount
+              ? (zh ? "待复查错价 " : "Price alerts to review · ") + data.openPriceAlertsCount
+              : data.watched
+                ? (zh ? "暂无待处理错价" : "No open price alerts")
+                : (zh ? "从一件商品开始核价" : "Check your first product price")}</h2>
+            <p>{zh ? "核对 Shopify 与 AI 报价，查看引用来源。没有提醒不代表已检查所有商品。" :
+              "Compare AI quotes with Shopify and inspect sources. No alerts does not mean every product was checked."}</p>
           </div>
-          <Link
-            to="/app/citation"
-            className="rp-btn-primary"
-            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}
-          >
-            <span>🔍</span>
-            <span>
-              {data.openPriceAlertsCount > 0
-                ? uiLocale === "zh"
-                  ? "立即纠偏并复查 →"
-                  : "Fix & Re-audit Alerts →"
-                : uiLocale === "zh"
-                  ? "扫描最贵 Top 3 SKU 报价 →"
-                  : "Audit Top 3 SKU Prices →"}
-            </span>
+          <Link className="rp-btn-primary" to="/app/citation">
+            {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")}
           </Link>
         </div>
-
+        <div className="rp-steps">
+          <a href="#product-audit">{zh ? "1 · 查看商品诊断" : "1 · Review products"}
+            <small>{zh ? "本页已优化 " : "Optimized on this page · "}{data.products.filter(p => p.isOptimized).length} / {data.products.length}</small>
+          </a>
+          <Link to="/app/citation">{zh ? "2 · 设置监控" : "2 · Set up monitoring"}
+            <small>{zh ? "已启用的监控项 " : "Enabled targets · "}{data.watched}</small>
+          </Link>
+          <div>
+            <strong>{zh ? "3 · 每周报告（可选）" : "3 · Weekly report (optional)"}</strong>
+            <small>{data.digestNextAt
+              ? (zh ? "下次计划发送 " : "Next scheduled · ") + data.digestNextAt.slice(0, 10) + " UTC"
+              : (zh ? "每周向 Shopify 店铺邮箱发送排名和错价摘要" : "Email rank and price summaries to the Shopify store address.")}</small>
+            <digest.Form action="/app/digest" method="post">
+              <button disabled={digest.state !== "idle"} name="mode" value={data.digestNextAt ? "off" : "on"}>
+                {data.digestNextAt ? (zh ? "取消周报" : "Unsubscribe") : (zh ? "开启周报" : "Enable weekly email")}
+              </button>
+            </digest.Form>
+            {digest.data?.ok === false && <small role="alert">{zh ? "保存失败，请检查店铺邮箱或联系支持。" : "Could not save. Check the store email or contact support."}</small>}
+          </div>
+        </div>
         {data.openPriceAlerts.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {data.openPriceAlerts.map((al) => (
@@ -1655,7 +1627,7 @@ export default function GeoDashboard() {
         </div>
 
         <div style={{ overflowX: "auto" }}>
-          <table className="rp-table">
+          <table id="product-audit" className="rp-table">
             <thead>
               <tr>
                 <th>{t.colProduct}</th>
