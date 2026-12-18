@@ -15,6 +15,24 @@ async function main() {
 
     // 幂等补齐新增字段与新表（绕过 PgBouncer 下 prisma db push 偶尔挂起的问题）
     const ddlStatements = [
+      `CREATE TABLE IF NOT EXISTS ${s}."RankWatch" (
+    "id" TEXT NOT NULL,
+    "shop" TEXT NOT NULL,
+    "keyword" TEXT NOT NULL,
+    "brandOrDomain" TEXT NOT NULL,
+    "engine" TEXT NOT NULL,
+    "nextCheckAt" TIMESTAMP(3),
+    "checkedAt" TIMESTAMP(3),
+    "rank" INTEGER,
+    "previousRank" INTEGER,
+    "status" TEXT NOT NULL DEFAULT 'SAVED',
+    "notifyEmail" TEXT NOT NULL DEFAULT '',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "RankWatch_pkey" PRIMARY KEY ("id")
+)`,
+      `CREATE INDEX IF NOT EXISTS "RankWatch_nextCheckAt_idx" ON ${s}."RankWatch"("nextCheckAt")`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "RankWatch_shop_keyword_brandOrDomain_engine_key" ON ${s}."RankWatch"("shop", "keyword", "brandOrDomain", "engine")`,
       `CREATE TABLE IF NOT EXISTS ${s}."WatchTarget" (
     "id" TEXT NOT NULL,
     "shop" TEXT NOT NULL,
@@ -199,6 +217,7 @@ async function main() {
 
     // 开启全表 Row Level Security（防 Supabase Data API / anon key 未授权扫库；Prisma 服务端直连不受影响）
     const rlsTables = [
+      "RankWatch",
       "ProductJob",
       "ApiUsage",
       "WatchTarget",

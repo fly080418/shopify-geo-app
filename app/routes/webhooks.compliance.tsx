@@ -52,6 +52,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             }
           }
           await Promise.all([
+            tx.rankWatch.deleteMany({ where: { shop } }),
             tx.watchTarget.deleteMany({ where: { shop } }),
             tx.productJob.deleteMany({ where: { shop } }),
             tx.apiUsage.deleteMany({ where: { shop } }),

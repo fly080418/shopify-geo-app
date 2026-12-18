@@ -30,6 +30,8 @@ let modelCalls = 0,
 const variantId = "gid://shopify/ProductVariant/700";
 let quote = "CAD 90";
 let audits = 0;
+let rankCalls = 0;
+let rankMode = "drop";
 let subscriptions = [];
 const agencyKey = randomUUID();
 const emails = [];
@@ -51,8 +53,15 @@ globalThis.fetch = async (input, init) => {
     return Response.json({ choices: [{ message: { content } }] });
   }
   if (host === "api.perplexity.ai") {
-    audits++;
     const prompt = JSON.stringify(await request.json());
+    if (prompt.includes("live shopping search engine")) {
+      rankCalls++;
+      if (rankMode === "fail") return Response.json({}, { status: 503 });
+      const topResults = [{ brand: "Elm" }, { brand: "Maple" }];
+      if (rankMode === "drop") topResults.push({ brand: "Oak" });
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ topResults }) } }] });
+    }
+    audits++;
     if (!prompt.includes("variant=700")) {
       return Response.json({ choices: [{ message: { content: "USD 89" } }],
         citations: ["https://" + shop + "/products/oak-chair"] });
@@ -117,6 +126,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
       db.watchTarget,
       db.hallucinationAlert,
       db.rankHistory,
+      db.rankWatch,
       db.productJob,
       db.productGeoRecord,
       db.apiUsage,
@@ -346,6 +356,49 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   await runWeekly();
   assert.equal(emails.length, 2);
 
+  const watchKey = { shop, keyword: "oak chair", brandOrDomain: "Oak", engine: "perplexity" };
+  const due = new Date(0);
+  const watch = await db.rankWatch.create({ data: {
+    ...watchKey, nextCheckAt: due, rank: 1, notifyEmail: "drop@example.org",
+  } });
+  const saved = await db.rankWatch.create({ data: { ...watchKey, brandOrDomain: "Elm" } });
+  const readWatch = () => db.rankWatch.findUniqueOrThrow({ where: { id: watch.id } });
+  const reschedule = () => db.rankWatch.update({ where: { id: watch.id }, data: { nextCheckAt: due } });
+  const used = async () => (await db.shopSettings.findUniqueOrThrow({ where: { shop } })).aiQueryCount;
+  assert.equal((await monitor()).rankChecked, 0);
+  await change({ plan: "STARTER", aiQueryCount: 50, lastPriceCheckAt: new Date() });
+  assert.equal((await monitor()).rankChecked, 0);
+  assert.equal((await readWatch()).status, "QUOTA");
+  assert.equal(rankCalls, 0);
+  await change({ aiQueryCount: 0 });
+  await reschedule();
+  const runsByRank = await Promise.all([monitor(), monitor()]);
+  assert.equal(runsByRank.reduce((n, run) => n + run.rankChecked, 0), 1);
+  assert.equal(rankCalls, 1);
+  assert.equal(await used(), 1);
+  assert.equal((await readWatch()).status, "DROPPED");
+  assert.equal((await readWatch()).rank, 3);
+  assert.equal((await readWatch()).previousRank, 1);
+  assert.equal(emails.length, 3);
+  assert.deepEqual(emails[2].to, ["drop@example.org"]);
+  assert.match(emails[2].text, /#1 to #3/);
+  assert.equal((await monitor()).rankChecked, 0);
+  assert.equal(await db.rankHistory.count({ where: watchKey }), 1);
+  rankMode = "fail";
+  await reschedule();
+  await monitor();
+  assert.equal(await used(), 1);
+  assert.equal((await readWatch()).status, "FAILED");
+  assert.equal((await readWatch()).rank, 3);
+  rankMode = "missing";
+  await reschedule();
+  await monitor();
+  assert.equal((await readWatch()).status, "UNCONFIRMED");
+  assert.equal(emails.length, 3);
+  assert.equal(await used(), 2);
+  assert.equal((await db.rankWatch.findUniqueOrThrow({ where: { id: saved.id } })).checkedAt, null);
+  await change({ plan: "FREE" });
+
   const notify = (route, topic, signature = hmac) =>
     routes["routes/webhooks." + route].module.action({
       request: new Request("https://test.invalid/webhooks/" + route.replaceAll(".", "/"), {
@@ -400,6 +453,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     assert.equal((await notify("app.uninstalled", "app/uninstalled")).status, 200);
   assert.equal(await db.session.count({ where: { shop } }), 0);
   assert.equal(await db.productJob.count({ where: { shop } }), 0);
+  assert.equal(await db.rankWatch.count({ where: { shop } }), 0);
   const inactive = await settings();
   assert.equal(inactive.plan, "FREE");
   assert.equal(inactive.autoOptimize, false);

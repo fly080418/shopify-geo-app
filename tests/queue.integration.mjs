@@ -145,3 +145,31 @@ test("schema probe catches missing columns even with no merchant rows", async t 
   }), err => err.code === "P2010" && err.meta?.code === "42703");
   assert.deepEqual(await client.$queryRawUnsafe(probe), []);
 });
+
+import { saveQuery } from "../app/services/saved-search.ts";
+
+test("saved searches isolate brands and stores and enforce the cap under concurrent saves", async t => {
+  const client = new PrismaClient();
+  const stores = [randomUUID(), randomUUID()];
+  t.after(async () => {
+    const where = { shop: { in: stores } };
+    await client.rankWatch.deleteMany({ where });
+    await client.rankHistory.deleteMany({ where });
+    await client.shopSettings.deleteMany({ where });
+    await client.$disconnect();
+  });
+  await client.shopSettings.createMany({ data: stores.map(shop => ({ shop })) });
+  const key = { shop: stores[0], keyword: "chair", brandOrDomain: "Oak", engine: "perplexity" };
+  await client.rankHistory.create({ data: { ...key, rank: 4 } });
+  const save = (brand, shop = stores[0]) => saveQuery(client, shop, key.keyword, brand, key.engine);
+  await Promise.all([save("Oak"), save("Oak"), save("Maple"), save("Oak", stores[1])]);
+  const rows = await client.rankWatch.findMany({ where: { shop: { in: stores } } });
+  assert.equal(rows.length, 3);
+  assert.equal(rows.filter(row => row.rank === 4).length, 1);
+  assert.ok(rows.every(row => row.nextCheckAt === null && row.notifyEmail === ""));
+  await client.rankWatch.createMany({ data: Array.from({ length: 47 }, (_, i) => ({ ...key, keyword: "k" + i })) });
+  const results = await Promise.all([save("Last A"), save("Last B")]);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(await save("Oak"), true);
+  assert.equal(await client.rankWatch.count({ where: { shop: stores[0] } }), 50);
+});

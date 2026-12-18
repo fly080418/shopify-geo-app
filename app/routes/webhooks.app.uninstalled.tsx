@@ -10,6 +10,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (topic !== "APP_UNINSTALLED") return new Response(null, { status: 400 });
   await prisma.$transaction(async tx => {
     await cancelShopJobs(tx, shop);
+    await tx.rankWatch.deleteMany({ where: { shop } });
     await tx.watchTarget.deleteMany({ where: { shop } });
     await tx.session.deleteMany({ where: { shop } });
     await tx.shopSettings.updateMany({

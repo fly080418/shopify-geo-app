@@ -236,3 +236,21 @@ model WatchTarget {
   @@unique([shop, productId, variantId, country, engine])
   @@index([shop, enabled, lastCheckAt])
 }
+
+model RankWatch {
+  id            String    @id @default(cuid())
+  shop          String
+  keyword       String
+  brandOrDomain String
+  engine        String
+  nextCheckAt   DateTime?
+  checkedAt     DateTime?
+  rank          Int?
+  previousRank  Int?
+  status        String    @default("SAVED")
+  notifyEmail   String    @default("")
+  createdAt     DateTime  @default(now())
+
+  @@unique([shop, keyword, brandOrDomain, engine])
+  @@index([nextCheckAt])
+}

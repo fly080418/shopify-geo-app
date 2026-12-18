@@ -1,3 +1,5 @@
+import { saveQuery } from "../services/saved-search";
+import { rankEngines, rankIntervalHours } from "../services/rank-watch.server";
 import { BuyerQuestions } from "../components/BuyerQuestions";
 import { searchOpportunities } from "../services/search-opportunities";
 import { markOnce } from "../services/merchant-metrics";
@@ -60,6 +62,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     where: { shop, isOptimized: true },
   });
   const settings = await getMonthlyShopSettings(shop);
+  const searches = await prisma.rankWatch.findMany({
+    where: { shop }, orderBy: { createdAt: "desc" },
+    select: { id: true, keyword: true, brandOrDomain: true, engine: true, nextCheckAt: true,
+      rank: true, previousRank: true, checkedAt: true, status: true, notifyEmail: true },
+  });
   const watchlist = await prisma.watchTarget.findMany({
     where: { shop }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
@@ -170,6 +177,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     shop,
     plan: settings.plan,
     watchlist,
+    searches: searches.map(({ notifyEmail, ...row }) => ({ ...row, emailEnabled: Boolean(notifyEmail) })),
+    intervalHours: rankIntervalHours(),
+    remainingQueries: Math.max(0, (AI_QUERY_LIMITS[settings.plan] ?? 5) - settings.aiQueryCount),
     weeklyReportEmail: settings.weeklyReportEmail,
     weeklyReportEnabled: settings.weeklyReportEnabled,
     historyLimit,
@@ -209,19 +219,56 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const actionSettings = await getMonthlyShopSettings(shop);
   const primaryDomain = actionSettings.primaryDomain || shop;
   const engineRaw = String(formData.get("engine") || "chatgpt");
-  const ALLOWED_ENGINES: CitationEngine[] = ["perplexity", "chatgpt", "gemini", "claude", "google_aio"];
-  const engine = (ALLOWED_ENGINES as string[]).includes(engineRaw)
+  const engine = (rankEngines as string[]).includes(engineRaw)
     ? (engineRaw as CitationEngine)
     : "chatgpt";
 
-  if (intent === "watch_add") {
-    if (actionSettings.plan === "FREE") return json({ error: "Scheduled checks require a paid plan." }, { status: 403 });
-    const providers = {
+  const providers = {
       perplexity: process.env.PERPLEXITY_API_KEY || process.env.OPENROUTER_API_KEY,
       chatgpt: process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY,
       google_aio: process.env.SERPAPI_API_KEY, gemini: process.env.OPENROUTER_API_KEY,
       claude: process.env.OPENROUTER_API_KEY,
     };
+  if (intent === "search_save") {
+    const target = String(formData.get("brandOrDomain") || "").trim();
+    if (!query || query.length > 400 || !target || target.length > 150 || engineRaw !== engine)
+      return json({ error: "Enter a query (up to 400 characters), target (up to 150) and valid engine." }, 400);
+    if (!await saveQuery(prisma, shop, query, target, engine))
+      return json({ error: "Remove a saved search before adding more (50 maximum)." }, 409);
+    return json({ searchSaved: true });
+  }
+  if (intent.startsWith("search_")) {
+    const where = { shop, id: String(formData.get("id") || "") };
+    const item = await prisma.rankWatch.findFirst({ where });
+    if (!item) return json({ error: "Saved search not found." }, 404);
+    if (intent === "search_remove") await prisma.rankWatch.deleteMany({ where });
+    else if (intent === "search_pause") await prisma.rankWatch.updateMany({
+      where, data: { nextCheckAt: null, status: "SAVED", notifyEmail: "" },
+    });
+    else if (intent === "search_start") {
+      if (actionSettings.plan === "FREE") return json({ error: "Scheduled checks require a paid plan." }, 403);
+      if (!providers[item.engine as CitationEngine] || (process.env.CRON_SECRET?.trim().length ?? 0) < 8)
+        return json({ error: "Scheduled checks are unavailable for this engine." }, 422);
+      const next = item.checkedAt ? +item.checkedAt + rankIntervalHours() * 3600000 : Date.now();
+      await prisma.rankWatch.updateMany({ where: { ...where, nextCheckAt: null },
+        data: { nextCheckAt: new Date(Math.max(Date.now(), next)), status: "SCHEDULED" } });
+    } else if (intent === "search_email_off") {
+      await prisma.rankWatch.updateMany({ where, data: { notifyEmail: "" } });
+    } else if (intent === "search_email_on") {
+      if (actionSettings.plan === "FREE" || !item.nextCheckAt || !process.env.RESEND_API_KEY?.trim())
+        return json({ error: "Email alerts require an active schedule and mail configuration." }, 422);
+      const response = await admin.graphql("query RankRecipient { shop { email } }");
+      const result = await response.json() as { data?: { shop?: { email?: string } }, errors?: unknown[] };
+      const email = result.data?.shop?.email?.trim();
+      if (result.errors?.length || !email || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email))
+        return json({ error: "Unable to verify the Shopify store email." }, 422);
+      await prisma.rankWatch.updateMany({ where: { ...where, nextCheckAt: { not: null } }, data: { notifyEmail: email } });
+    } else return json({ error: "Unknown saved search action." }, 400);
+    return json({ searchChanged: true });
+  }
+
+  if (intent === "watch_add") {
+    if (actionSettings.plan === "FREE") return json({ error: "Scheduled checks require a paid plan." }, { status: 403 });
     if (!providers[engine]) return json({ error: "Select a configured search engine for scheduled checks." }, { status: 422 });
     const productId = String(formData.get("productId") || "");
     const variantId = String(formData.get("variantId") || "");
@@ -1318,6 +1365,47 @@ export default function CitationLabPage() {
             </BlockStack>
           </Card>
         )}
+        <Card>
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">{isZh ? "已收藏搜索词" : "Saved searches"} · {data.searches.length}/50</Text>
+            <p>{isZh ? "收藏免费。付费套餐可开启定时复查，每次成功检查消耗 1 次查询。暂停会同时关闭邮件。" :
+              "Saving is free. Paid plans can schedule checks. Each successful check uses one query. Pausing turns off email."}</p>
+            <p>{isZh ? "最短间隔（小时）" : "Minimum interval (hours)"} · {data.intervalHours} · {isZh ? "本期剩余" : "Queries left"} · {data.remainingQueries}</p>
+            {data.searches.map(row => (
+              <div key={row.id} style={{ borderTop: "1px solid #ddd", paddingTop: 10, overflowWrap: "anywhere" }}>
+                <BlockStack gap="200">
+                  <strong>{row.keyword} · {row.brandOrDomain} · {row.engine}</strong>
+                  {row.checkedAt && <p>{row.checkedAt.slice(0, 16).replace("T", " ")} UTC · {row.previousRank !== null && "#" + row.previousRank + " → "}{rankLabel(row.rank)}</p>}
+                  {row.status === "DROPPED" && <Badge tone="critical">{isZh ? "位置下降，请检查引用来源" : "Position dropped · Review sources"}</Badge>}
+                  {row.status === "UNCONFIRMED" && <p>{isZh ? "本次未确认位置" : "No confirmed position"}</p>}
+                  {row.status === "QUOTA" && <p>{isZh ? "查询额度已用完，等待重试" : "Query limit reached. Waiting to retry."}</p>}
+                  {row.status === "FAILED" && <p>{isZh ? "检查失败，稍后重试" : "Check failed. Retry pending."}</p>}
+                  {row.nextCheckAt && <p>{data.plan === "FREE" ? (isZh ? "免费套餐暂停执行" : "Inactive on Free") :
+                    row.status === "RUNNING" ? (isZh ? "检查中" : "Checking") :
+                    (isZh ? "下次检查最早时间 " : "Next eligible ") + row.nextCheckAt.slice(0, 16).replace("T", " ") + " UTC"}</p>}
+                  <InlineStack gap="200">
+                    <Button disabled={isSubmitting} onClick={() => {
+                      setQuery(row.keyword);
+                      setBrandOrDomain(row.brandOrDomain);
+                      setEngine(row.engine as CitationEngine);
+                      document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+                    }}>{isZh ? "填入查询" : "Load search"}</Button>
+                    <Button disabled={isSubmitting || (!row.nextCheckAt && data.plan === "FREE")}
+                      onClick={() => submit({ id: row.id, intent: row.nextCheckAt ? "search_pause" : "search_start" }, { method: "post" })}>
+                      {row.nextCheckAt ? (isZh ? "暂停监控" : "Pause checks") : (isZh ? "开启监控" : "Start checks")}
+                    </Button>
+                    {row.nextCheckAt && (row.emailEnabled || data.plan !== "FREE") && <Button disabled={isSubmitting}
+                      onClick={() => submit({ id: row.id, intent: row.emailEnabled ? "search_email_off" : "search_email_on" }, { method: "post" })}>
+                      {row.emailEnabled ? (isZh ? "关闭下降提醒邮件" : "Disable drop emails") :
+                        (isZh ? "位置下降时通知店铺邮箱" : "Email store on position drops")}
+                    </Button>}
+                    <Button tone="critical" disabled={isSubmitting} onClick={() => submit({ id: row.id, intent: "search_remove" }, { method: "post" })}>{isZh ? "移除收藏" : "Remove"}</Button>
+                  </InlineStack>
+                </BlockStack>
+              </div>
+            ))}
+          </BlockStack>
+        </Card>
         <BuyerQuestions products={data.storeProducts} zh={isZh} busy={isSubmitting} target={brandOrDomain}
           onLoad={question => {
             setQuery(question);
@@ -1399,6 +1487,12 @@ export default function CitationLabPage() {
               </div>
             </InlineStack>
             <InlineStack gap="300">
+              <Button disabled={isSubmitting || !query.trim() || !brandOrDomain.trim() ||
+                data.searches.some(s => s.keyword === query.trim() && s.brandOrDomain === brandOrDomain.trim() && s.engine === engine)}
+                onClick={() => submit({ intent: "search_save", query, brandOrDomain, engine }, { method: "post" })}>
+                {isZh ? "收藏搜索词（免费）" : "Save search (free)"}
+              </Button>
+              {actionData && "searchSaved" in actionData && <span role="status">{isZh ? "已收藏。付费套餐可开启监控。" : "Search saved. Paid plans can enable checks."}</span>}
               <Button
                 variant="primary"
                 loading={isSubmitting && activeIntent === "live_rank"}

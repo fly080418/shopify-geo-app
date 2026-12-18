@@ -57,7 +57,10 @@
   - **Prospect Audit Generator**: Run live Perplexity pitch audits for prospective clients without installing the app, printable as white-label PDFs.
 
 ### 7. Scheduled AI Rank Monitor (`/cron/monitor`)
-- Paid-shop endpoint for Cloud Scheduler / external cron: re-runs `checkLiveAiRank` for every `(shop, keyword, engine)` pair seen in recent history that is older than `CRON_MIN_INTERVAL_HOURS` (default 24h), appends `RankHistory`, and returns a compact JSON summary.
+- Only explicitly enabled saved searches are scheduled. Existing RankHistory rows remain available but do not trigger paid checks. Merchants who relied on automatic rechecks must save and start the searches they want to keep monitoring.
+- Save up to 50 unique query, brand/domain and engine combinations per shop for free. Start checks on a paid plan. Successful checks use one monthly AI query and append RankHistory. A failed request refunds the monthly query and is eligible for retry after 15 minutes. The optional provider request cap still counts attempts.
+- The first check uses the latest matching history as a baseline when available. Further checks use the previous scheduled observation. An unconfirmed position is not a decline. Email is a separate opt-in per search, using the Shopify store address at signup. Email delivery is best effort. Pause clears the recipient. Removing a search preserves historical results.
+- Apply the RankWatch table and regenerate Prisma Client before serving traffic. Call the scheduler more frequently than CRON_MIN_INTERVAL_HOURS (default 24) to distribute checks across invocations.
 - Auth via `x-cron-secret` header (or `?secret=`) matched against `CRON_SECRET`; capped at `CRON_MAX_CHECKS` (default 10, max 50) checks per invocation.
 - Example Cloud Scheduler job: `gcloud scheduler jobs create http rankpulse-monitor --schedule="0 6 * * *" --uri="https://<app-url>/cron/monitor" --headers="x-cron-secret=..." --http-method=POST`.
 

@@ -73,7 +73,10 @@ export default function PrivacyPolicyPage() {
 
       <p>
         <strong>Email delivery.</strong> We use Resend to deliver requested checklists, price alerts and
-        weekly reports. Reports may include tracked queries, brands or domains, result positions,
+        weekly reports. Each saved search also has an optional position drop alert sent to the
+        Shopify store address saved when you enable it. Turn off email, pause or remove the search
+        in AI Shopping Monitor to stop these messages. Removing a search keeps its result history.
+        Reports may include tracked queries, brands or domains, result positions,
         first-listed results and price alert counts. It receives the recipient address and message contents. Weekly reports use the
         Shopify store email saved at signup. Turn them off on the dashboard, or turn them off and on
         again to refresh the address. Manage immediate price alerts separately in AI Shopping Monitor.
@@ -85,7 +88,7 @@ export default function PrivacyPolicyPage() {
       <h2>3. Data Retention, Unsubscribe &amp; Deletion</h2>
       <p>
         We keep store settings and audit records to provide the service. When we process Shopify’s
-        uninstall notification, we remove app sessions and queued product jobs and disable monitoring and
+        uninstall notification, we remove saved searches, app sessions and queued product jobs and disable monitoring and
         email subscriptions. Shopify’s shop deletion notification triggers removal of store records,
         linked agency assignments and matching public reports and waitlist entries from our database.
         Data already stored in Shopify or your analytics tools is managed separately in those services.
