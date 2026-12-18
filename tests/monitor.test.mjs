@@ -142,7 +142,7 @@ test("GraphQL partial failures must not fall back to an unrelated base price", a
   await assert.rejects(readOffer(admin, productId, variantId, "CA"), /unavailable/);
 });
 
-import { priceCall } from "../app/services/usage-policy.ts";
+import { priceCall, dailyLimit } from "../app/services/usage-policy.ts";
 
 test("metering prefers reported USD, including zero, and stores integer microdollars", () => {
   assert.deepEqual(priceCall(0.001237, "4"), { costMicros: 1237n, unpriced: 0 });
@@ -284,4 +284,11 @@ test("theme waits for analytics permission before storage, tracking, GA4 and car
   listeners.visitorConsentCollected();
   listeners.visitorConsentCollected();
   assert.deepEqual(calls, ["read", "write", "/apps/geo?track=1&src=chatgpt&path=%2Fproducts%2Fchair", "ga4", "read", "/cart/update.js"]);
+});
+
+test("daily AI cap is optional and rejects malformed configuration", () => {
+  assert.equal(dailyLimit("  "), null);
+  assert.equal(dailyLimit(undefined), null);
+  assert.equal(dailyLimit(" 12 "), 12);
+  for (const bad of ["0", "3.5", "-1", "1e2", "2147483648", "off"]) assert.throws(() => dailyLimit(bad));
 });

@@ -16,6 +16,7 @@ Object.assign(process.env, {
   LLM_API_BASE_URL: "https://ai.invalid/v1",
   LLM_API_KEY: "mock-only",
   PERPLEXITY_API_KEY: "local-model",
+  RP_DAILY_AI_REQUESTS: "1",
   RP_USD_OPTIMIZATION: "0.0125",
 });
 const db = new PrismaClient();
@@ -214,6 +215,10 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   const data = await report.json();
   const row = data.shops.find((item) => item.shop === shop);
   assert.equal(row.apiCalls, 1);
+  assert.equal(row.todayCalls, 1);
+  assert.equal(data.summary.optimizedPaid, 1);
+  assert.equal(data.summary.checked, 1);
+  assert.equal(data.summary.optimized, 1);
   assert.equal(row.apiCost, 0.0125);
   assert.equal(row.backlog, 0);
   assert.equal(row.failedJobs, 0);
@@ -231,6 +236,11 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   const dataTarget = { shop, productId, title: "Chair", variantId, country: "CA", engine: "perplexity" };
   const target = await db.watchTarget.create({ data: dataTarget });
   await assert.rejects(db.watchTarget.create({ data: dataTarget }), (err) => err.code === "P2002");
+  await monitor();
+  assert.equal(audits, 0);
+  assert.equal((await db.apiUsage.findFirstOrThrow({ where: { shop } })).calls, 1);
+  process.env.RP_DAILY_AI_REQUESTS = "";
+  await reset();
   const runs = await Promise.all([monitor(), monitor()]);
   assert.equal(
     runs.reduce((n, run) => n + run.priceAudited, 0),

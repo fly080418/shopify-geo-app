@@ -61,11 +61,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const paidShops = shops.filter((s) => s.plan !== "FREE").length;
 
   const since = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
-  const [usage, jobs] = await Promise.all([
+  const [products, today, usage, jobs] = await Promise.all([
+    prisma.productGeoRecord.groupBy({ by: ["shop"], _max: { lastOptimizedAt: true } }),
+    prisma.apiUsage.groupBy({ by: ["shop"], where: { day: new Date().toISOString().slice(0, 10) },
+      _sum: { calls: true } }),
     prisma.apiUsage.groupBy({ by: ["shop"], where: { day: { gte: since } },
       _sum: { calls: true, costMicros: true, failures: true, unpriced: true } }),
     prisma.productJob.groupBy({ by: ["shop", "state"], where: { state: { not: "done" } }, _count: true }),
   ]);
+  const checked = new Set(products.map(row => row.shop));
+  const optimized = new Set(products.filter(row => row._max.lastOptimizedAt).map(row => row.shop));
+  const todayCalls = new Map(today.map(row => [row.shop, row._sum.calls ?? 0]));
   const byShop = new Map(usage.map(row => [row.shop, row._sum]));
   const totalCost = usage.reduce((v, row) => v + Number(row._sum.costMicros ?? 0), 0) / 1e6;
   const unpriced = usage.reduce((v, row) => v + (row._sum.unpriced ?? 0), 0);
@@ -75,6 +81,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     authorized: true as const,
     summary: {
       totalShops: shops.length,
+      checked: shops.filter(s => checked.has(s.shop)).length,
+      optimized: shops.filter(s => optimized.has(s.shop)).length,
+      optimizedPaid: shops.filter(s => optimized.has(s.shop) && s.plan !== "FREE").length,
+      dailyCap: process.env.RP_DAILY_AI_REQUESTS?.trim() || "未启用",
       paidShops,
       totalTextOps,
       totalImages,
@@ -107,6 +117,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       apiCalls: byShop.get(s.shop)?.calls ?? 0,
       apiFailures: byShop.get(s.shop)?.failures ?? 0,
       apiUnpriced: byShop.get(s.shop)?.unpriced ?? 0,
+      todayCalls: todayCalls.get(s.shop) ?? 0,
       apiCost: Number(byShop.get(s.shop)?.costMicros ?? 0) / 1e6,
       backlog: (jobCounts.get(s.shop + ":pending") ?? 0) + (jobCounts.get(s.shop + ":running") ?? 0),
       failedJobs: jobCounts.get(s.shop + ":failed") ?? 0,
@@ -300,6 +311,13 @@ export default function AdminDashboard() {
           </div>
         </div>
 
+        <section style={{ background: "white", borderRadius: 12, padding: 16 }}>
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>店铺使用情况</h2>
+          <p>有商品记录 {summary.checked} 家 · 有优化记录 {summary.optimized} 家 · 其中当前付费 {summary.optimizedPaid} 家</p>
+          <p>优化店铺当前付费占比 {summary.optimized ? (100 * summary.optimizedPaid / summary.optimized).toFixed(1) + "%" : "暂无数据"}</p>
+          <small>按保留的商品记录和当前套餐统计，含自动优化及测试店。无法据此判断付费先后顺序。单店每日 AI 请求上限（UTC）{summary.dailyCap}</small>
+        </section>
+
         {actionData?.message && (
           <div style={{ padding: "10px 14px", borderRadius: 10, background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", fontSize: 13, fontWeight: 600 }}>
             ✓ {actionData.message}
@@ -308,10 +326,10 @@ export default function AdminDashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
           {[
-            { label: "总安装店铺 / 付费店", value: `${summary.totalShops} / ${summary.paidShops}` },
-            { label: "文字 GEO 优化总次", value: summary.totalTextOps },
-            { label: "2K 生图总张数", value: summary.totalImages },
-            { label: "联网排名/幻觉查询", value: summary.totalQueries },
+            { label: "店铺记录 / 非免费套餐", value: `${summary.totalShops} / ${summary.paidShops}` },
+            { label: "本期商品优化用量", value: summary.totalTextOps },
+            { label: "本期图片额度用量", value: summary.totalImages },
+            { label: "本期 AI 查询用量", value: summary.totalQueries },
             { label: "历史排名 / 幻觉告警", value: `${summary.totalRanks} / ${summary.totalAlerts}` },
             { label: "记录的 AI 流量事件", value: summary.totalTraffic },
             { label: "Waitlist 线索邮箱", value: summary.totalLeads },
@@ -366,7 +384,7 @@ export default function AdminDashboard() {
                     {s.aiQueryCount} / {s.aiQueryLimit}
                   </td>
                   <td style={{ padding: "12px 14px" }}>{s.extraImageCredits}</td>
-                  <td style={{ padding: "12px 14px" }}>{s.apiCalls} / {s.apiFailures}</td>
+                  <td style={{ padding: "12px 14px" }}>{s.apiCalls}（今日 {s.todayCalls}） / {s.apiFailures}</td>
                   <td style={{ padding: "12px 14px" }}>${s.apiCost.toFixed(4)} / {s.apiUnpriced}</td>
                   <td style={{ padding: "12px 14px" }}>{s.backlog} / {s.failedJobs}</td>
                   <td style={{ padding: "12px 14px", display: "flex", gap: 6 }}>

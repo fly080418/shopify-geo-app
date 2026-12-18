@@ -1,3 +1,4 @@
+import { reserveRequest } from "../app/services/usage-policy.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -83,4 +84,24 @@ test("concurrent deliveries, replay, lease expiry and quota settlement", async (
   assert.equal(await count(), 4);
   await assert.rejects(settle(db, running, async () => {}));
   assert.equal(await db.productJob.count({ where: { shop } }), 0);
+});
+
+test("daily cap serializes competing operations per shop and UTC day", async t => {
+  const client = new PrismaClient();
+  const stores = [randomUUID(), randomUUID()];
+  t.after(async () => {
+    const where = { shop: { in: stores } };
+    await client.apiUsage.deleteMany({ where });
+    await client.shopSettings.deleteMany({ where });
+    await client.$disconnect();
+  });
+  await client.shopSettings.createMany({ data: stores.map(shop => ({ shop })) });
+  const key = { shop: stores[0], day: "2026-12-01", operation: "rank", model: "mock" };
+  const results = await Promise.all(Array.from({ length: 12 }, (_, i) =>
+    reserveRequest(client, { ...key, operation: i % 2 ? "audit" : "rank" }, 3)));
+  assert.equal(results.filter(Boolean).length, 3);
+  const sums = await client.apiUsage.aggregate({ where: { shop: key.shop }, _sum: { calls: true, unpriced: true } });
+  assert.deepEqual(sums._sum, { calls: 3, unpriced: 3 });
+  assert.equal(await reserveRequest(client, { ...key, shop: stores[1] }, 3), true);
+  assert.equal(await reserveRequest(client, { ...key, day: "2026-12-02" }, 3), true);
 });

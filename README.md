@@ -171,3 +171,12 @@ Missed weeks are skipped except for the most recent completed seven-day window.
 All plans can opt in from the dashboard. The recipient is the Shopify store email
 at signup. Turn off and re-enable to refresh a changed address. First delivery is due
 seven days after signup. Instant price notifications remain independent.
+
+## Daily AI request limit
+
+Leave RP_DAILY_AI_REQUESTS blank to keep existing plan limits alone. A positive integer
+sets an additional per-shop limit across metered provider calls for each UTC day.
+Use the same setting on all web and worker instances. Configure it only after checking
+normal usage in the admin dashboard. A single action can require multiple requests.
+Failures, interrupted requests, retries and scheduled checks count. Public checks
+without a shop identifier use separate controls. This limits requests, not dollar spend.
