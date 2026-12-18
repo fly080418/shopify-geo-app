@@ -188,4 +188,4 @@ manual runs. The verify job uses Node 22, a fresh PostgreSQL 16 service and the
 rp_test schema. It runs deployment preflight with fixtures, builds the server,
 checks two consecutive database initializations and runs the database suites in
 sequence. External provider calls in the webhook test are mocked. No Shopify or
-cloud credentials are required. The workflow never deploys the application.
+cloud credentials are required. Deployment is a separate opt-in job after verification. See [Cloud Run setup and rollback](DEPLOY_GCP.md).

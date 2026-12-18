@@ -11,3 +11,4 @@ build
 **/*.key
 **/*.sqlite*
 *.log
+gha-creds-*.json

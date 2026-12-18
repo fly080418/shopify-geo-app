@@ -6,3 +6,4 @@ prisma/dev.sqlite-journal
 .shopify
 .env.*
 !.env.example
+gha-creds-*.json
