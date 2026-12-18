@@ -33,6 +33,7 @@ export default function PrivacyPolicyPage() {
         <li>
           <strong>Store administration.</strong> We store Shopify sessions and access tokens, store domains,
           plan and usage records, product checks, generated content, monitoring targets and price alerts.
+          For recommendation comparisons, we save the brand names returned for a tracked query and whether each matches the target.
           We record when a store first opens the dashboard, completes a product audit, manually optimizes
           a product or shows an active subscription, and whether it returns on days 7 and 30.
           We use these store-level events to understand adoption and retention.

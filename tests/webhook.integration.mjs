@@ -384,6 +384,10 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.match(emails[2].text, /#1 to #3/);
   assert.equal((await monitor()).rankChecked, 0);
   assert.equal(await db.rankHistory.count({ where: watchKey }), 1);
+  const snapshotBrands = (await db.rankHistory.findFirstOrThrow({ where: watchKey })).recommendationsJson;
+  assert.deepEqual(JSON.parse(snapshotBrands), [
+    { name: "Elm", tracked: false }, { name: "Maple", tracked: false }, { name: "Oak", tracked: true },
+  ]);
   rankMode = "fail";
   await reschedule();
   await monitor();

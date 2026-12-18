@@ -221,3 +221,19 @@ English or Chinese. Product names and user input keep their original language.
 These templates run locally without provider calls or search volume estimates.
 Use and edit fills the query without changing the target, engine or product
 selected for updates. Review the question before spending a query credit.
+
+### Share of recommendations
+
+AI Shopping Monitor groups the plan-visible checks by target and engine. Each
+rolling seven-day window uses the latest answer per exact question. Share is the
+number of answers mentioning a brand divided by all distinct brand mentions
+across those answers. A brand counts once per answer. The tracked target matches
+by normalized full brand name or by domain and subdomain. The five leading
+other brands are displayed, with all brands included in the denominator.
+
+Changes in percentage points use only questions with eligible answers in both
+windows. A dash means no comparable data. Incomplete lists, missing domains for
+domain checks, historical rows without snapshots and Google Overview references
+are excluded. These observations do not estimate market share or search volume.
+New checks store the recommendation snapshot in RankHistory.recommendationsJson.
+Apply the additive column and regenerate Prisma Client before deployment.

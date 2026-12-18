@@ -443,3 +443,53 @@ test("title-only prompts avoid invented specs and support Chinese", () => {
   assert.equal(plain.length, 2);
   assert.equal(shortlist([{ ...result, keyword: plain[1].query }])[0].title, "Oak Chair");
 });
+
+import { captureBrands, recommendationShare } from "../app/services/recommendation-share.ts";
+
+const shareNow = new Date("2026-12-18T00:00:00Z");
+const dayMs = 86400000;
+function answer(keyword, days, names, target = "Oak", engine = "chatgpt") {
+  return { keyword, brandOrDomain: target, engine, createdAt: new Date(+shareNow - days * dayMs),
+    recommendationsJson: captureBrands(engine, target, names.map(brand => ({ brand, domain: "" }))) };
+}
+
+test("recommendation share deduplicates repeated checks and brand mentions; deltas use only paired queries", () => {
+  const [group] = recommendationShare([
+    answer("chair", 2, ["Elm"]), answer("chair", 1, ["Oak", " oak ", "Elm"]),
+    answer("chair", 7, ["Elm"]), answer("table", 0, ["Elm", "Ash"]),
+    answer("table", 14, ["Oak"]), answer("lamp", 8, ["Oak"]),
+  ], shareNow);
+  assert.equal(group.total, 4);
+  assert.equal(group.answered, 2);
+  assert.equal(group.matched, 1);
+  assert.equal(group.rows[0].share, 25);
+  assert.equal(group.rows[0].delta, 50);
+  assert.equal(group.rows[1].name, "Elm");
+  assert.equal(group.rows[1].delta, -50);
+  assert.equal(group.rows[2].delta, null);
+  assert.deepEqual(group.gaps, [{ keyword: "table", first: "Elm" }]);
+});
+
+test("missing lists never imply zero share and Google citations never count as brands", () => {
+  const [group] = recommendationShare([
+    answer("one", 1, ["Oak"]), answer("one", 0, []), answer("two", 1, ["Unknown"]),
+    { ...answer("three", 1, ["Oak"]), recommendationsJson: "broken" },
+    answer("four", 1, ["Source"], "Oak", "google_aio"),
+  ], shareNow);
+  assert.equal(group.excluded, 3);
+  assert.deepEqual(group.rows, []);
+  assert.equal(captureBrands("google_aio", "Oak", [{ brand: "Oak", domain: "" }]), null);
+});
+
+test("targets and engines remain independent and lookalike domains do not count", () => {
+  const rows = recommendationShare([answer("chair", 1, ["Elm"]), answer("chair", 1, ["Oak"], "Elm"),
+    answer("chair", 1, ["Oak"], "Oak", "claude")], shareNow);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].rows[0].share, 0);
+  assert.equal(rows[0].rows[0].delta, null);
+  assert.equal(captureBrands("chatgpt", "oak.example", [{ brand: "Oak", domain: "" }]), null);
+  const snapshot = captureBrands("chatgpt", "oak.example", [
+    { brand: "Oak", domain: "oak.example.invalid" }, { brand: "Store", domain: "shop.oak.example" },
+  ]);
+  assert.deepEqual(JSON.parse(snapshot).map(b => b.tracked), [false, true]);
+});

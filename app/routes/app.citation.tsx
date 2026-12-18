@@ -1,3 +1,5 @@
+import { RecommendationShare } from "../components/RecommendationShare";
+import { captureBrands, recommendationShare } from "../services/recommendation-share";
 import { saveQuery } from "../services/saved-search";
 import { rankEngines, rankIntervalHours } from "../services/rank-watch.server";
 import { BuyerQuestions } from "../components/BuyerQuestions";
@@ -78,6 +80,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     engine: string;
     rank: number | null;
     topCompetitor: string;
+    recommendationsJson: string | null;
     createdAt: Date;
   }> = [];
   try {
@@ -187,6 +190,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     optimizedCount,
     initialQuery: requestedQuery || opportunities[0]?.keyword || rankHistory[0]?.keyword || storeProducts[0]?.title || "",
     opportunities,
+    shares: recommendationShare(rankHistory),
     storeProducts,
     ucpReady,
     recentAlerts: recentAlerts.map((a) => ({
@@ -449,6 +453,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           engine,
           rank: liveRank.yourRank,
           topCompetitor: liveRank.topResults[0]?.brand || "",
+          recommendationsJson: captureBrands(engine, brandOrDomain, liveRank.topResults),
         },
       });
       // 5% 抽样按 shop 清理 180 天前的旧排名历史（命中 (shop, createdAt) 复合索引）
@@ -1811,6 +1816,14 @@ export default function CitationLabPage() {
           </div>
         )}
         {/* 历史排名追踪与趋势图（按套餐分层） */}
+        <RecommendationShare groups={data.shares} zh={isZh} busy={isSubmitting}
+          onReview={(keyword, target, provider) => {
+            setQuery(keyword);
+            setBrandOrDomain(target);
+            setEngine(provider as CitationEngine);
+            document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+          }} />
+
         {data.rankHistory.length > 0 && (
           <Card>
             <BlockStack gap="300">

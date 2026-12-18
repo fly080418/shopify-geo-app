@@ -1,0 +1,108 @@
+type Result = { brand: string; domain: string };
+type History = {
+  keyword: string; brandOrDomain: string; engine: string;
+  createdAt: Date; recommendationsJson: string | null;
+};
+type Brand = { name: string; tracked: boolean };
+const week = 7 * 86400000;
+const clean = (text: string) => text.normalize("NFKC").replace(/[\p{C}\s]+/gu, " ").trim();
+
+function hostname(value: string) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+    return url.hostname.toLowerCase().replace(/^www\./, "");
+  } catch { return ""; }
+}
+
+// Only recommendation lists qualify. Google Overview reference titles are not brands.
+export function captureBrands(engine: string, target: string, results: Result[]) {
+  if (engine === "google_aio" || !results.length) return null;
+  const label = clean(target);
+  if (!label) return null;
+  const domain = hostname(label);
+  const byDomain = domain.includes(".");
+  const brands = new Map<string, Brand>();
+  for (const result of results.slice(0, 10)) {
+    const name = clean(result.brand);
+    if (!name || name.length > 120 || /^(unknown|n\/a|none|null|undefined|not specified|\[object object\]|-+)$/i.test(name))
+      return null;
+    const source = hostname(result.domain);
+    if (byDomain && !source.includes(".")) return null;
+    const key = name.toLowerCase();
+    const tracked = byDomain ? source === domain || source.endsWith("." + domain) : key === label.toLowerCase();
+    const prior = brands.get(key);
+    brands.set(key, { name: prior?.name ?? name, tracked: tracked || !!prior?.tracked });
+  }
+  return JSON.stringify([...brands.values()]);
+}
+
+function readBrands(raw: string | null): Brand[] | null {
+  if (!raw) return null;
+  try {
+    const rows = JSON.parse(raw);
+    if (!Array.isArray(rows) || !rows.length || rows.length > 10 ||
+        rows.some(b => typeof b?.name !== "string" || !b.name.trim() || typeof b.tracked !== "boolean"))
+      return null;
+    return rows;
+  } catch { return null; }
+}
+
+function totals(lists: Brand[][]) {
+  const counts = new Map<string, { name: string; count: number }>();
+  let total = 0;
+  for (const brands of lists) {
+    const seen = new Set<string>();
+    for (const brand of brands) {
+      const key = brand.tracked ? "target" : "brand:" + clean(brand.name).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const item = counts.get(key) ?? { name: brand.name, count: 0 };
+      item.count++;
+      counts.set(key, item);
+      total++;
+    }
+  }
+  return { counts, total };
+}
+
+type Pair = { current?: Brand[] | null; previous?: Brand[] | null };
+
+export function recommendationShare(history: History[], now = new Date()) {
+  const groups = new Map<string, { target: string; engine: string; queries: Map<string, Pair> }>();
+  for (const row of [...history].sort((a, b) => +b.createdAt - +a.createdAt)) {
+    const age = +now - +row.createdAt;
+    if (age < 0 || age >= 2 * week || row.engine === "google_aio") continue;
+    const key = JSON.stringify([row.brandOrDomain, row.engine]);
+    const group = groups.get(key) ?? { target: row.brandOrDomain, engine: row.engine, queries: new Map<string, Pair>() };
+    const pair = group.queries.get(row.keyword) ?? {};
+    const window = age < week ? "current" : "previous";
+    // A newer incomplete result must not silently fall back to an older favorable result.
+    if (!(window in pair)) pair[window] = readBrands(row.recommendationsJson);
+    group.queries.set(row.keyword, pair);
+    groups.set(key, group);
+  }
+  return [...groups.entries()].flatMap(([key, group]) => {
+    const latest = [...group.queries.entries()].filter(([, p]) => "current" in p);
+    if (!latest.length) return [];
+    const usable = latest.filter(([, p]) => p.current);
+    const matched = usable.filter(([, p]) => p.previous);
+    const all = totals(usable.map(([, p]) => p.current!));
+    const current = totals(matched.map(([, p]) => p.current!));
+    const prior = totals(matched.map(([, p]) => p.previous!));
+    const share = (data: typeof all, id: string) => (data.counts.get(id)?.count ?? 0) / data.total * 100;
+    const leaders = [...all.counts].filter(([id]) => id !== "target")
+      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0])).slice(0, 5);
+    const rows = all.total ? ["target", ...leaders.map(([id]) => id)].map(id => ({
+      name: id === "target" ? group.target : all.counts.get(id)!.name,
+      tracked: id === "target", count: all.counts.get(id)?.count ?? 0,
+      share: share(all, id),
+      delta: matched.length && (id === "target" || current.counts.has(id) || prior.counts.has(id))
+        ? share(current, id) - share(prior, id) : null,
+    })) : [];
+    return [{ key, target: group.target, engine: group.engine, rows, total: all.total,
+      answered: usable.length, excluded: latest.length - usable.length, matched: matched.length,
+      gaps: usable.filter(([, p]) => !p.current!.some(b => b.tracked)).slice(0, 3)
+        .map(([keyword, p]) => ({ keyword, first: p.current![0].name })),
+    }];
+  });
+}

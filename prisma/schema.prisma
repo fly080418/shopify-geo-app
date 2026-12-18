@@ -94,6 +94,7 @@ model RankHistory {
   brandOrDomain String
   engine        String
   rank          Int?
+  recommendationsJson String?
   topCompetitor String   @default("")
   createdAt     DateTime @default(now())
 

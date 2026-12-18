@@ -1,3 +1,4 @@
+import { captureBrands } from "./recommendation-share";
 import type { RankWatch } from "@prisma/client";
 import prisma from "../db.server";
 import { AI_QUERY_LIMITS, existingMonthlySettings } from "../shopify.server";
@@ -71,7 +72,8 @@ export async function monitorRanks(limit: number, now: Date) {
           nextCheckAt: new Date(+checkedAt + rankIntervalHours() * 3600000),
         } });
         if (!saved.count) throw Error("Watch cancelled");
-        await tx.rankHistory.create({ data: { ...key, rank, topCompetitor, createdAt: checkedAt } });
+        await tx.rankHistory.create({ data: { ...key, rank, topCompetitor, createdAt: checkedAt,
+          recommendationsJson: captureBrands(engine, brandOrDomain, answer.topResults) } });
       });
       reserved = null;
       const emailed = rank !== null && await notifyDrop(item, rank, checkedAt).catch(() => false);
