@@ -29,6 +29,8 @@ let modelCalls = 0,
 const variantId = "gid://shopify/ProductVariant/700";
 let quote = "CAD 90";
 let audits = 0;
+let subscriptions = [];
+const agencyKey = randomUUID();
 const emails = [];
 let failDelivery = false;
 const originalFetch = globalThis.fetch;
@@ -64,6 +66,8 @@ globalThis.fetch = async (input, init) => {
   }
   assert.equal(host, shop);
   const { query, variables } = await request.json();
+  if (query.includes("CheckActiveSubsOnWebhook"))
+    return Response.json({ data: { currentAppInstallation: { activeSubscriptions: subscriptions } } });
   if (query.includes("CurrentOffer")) {
     assert.equal(variables.context.country, "CA");
     assert.equal(variables.id, variantId);
@@ -107,6 +111,7 @@ globalThis.fetch = async (input, init) => {
 test("signed Shopify delivery → durable queue → retry → single AI charge → price update", async (t) => {
   t.after(async () => {
     globalThis.fetch = originalFetch;
+    await db.agencyAccount.deleteMany({ where: { apiKey: agencyKey } });
     for (const model of [
       db.watchTarget,
       db.hallucinationAlert,
@@ -293,4 +298,65 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   await change({ digestNextAt, digestEmail: "" });
   await runWeekly();
   assert.equal(emails.length, 2);
+
+  const notify = (route, topic, signature = hmac) =>
+    routes["routes/webhooks." + route].module.action({
+      request: new Request("https://test.invalid/webhooks/" + route.replaceAll(".", "/"), {
+        method: "POST", body,
+        headers: {
+          "x-shopify-shop-domain": shop,
+          "x-shopify-hmac-sha256": signature,
+          "x-shopify-webhook-id": randomUUID(),
+          "x-shopify-api-version": "2026-10",
+          "x-shopify-topic": topic,
+        },
+      }),
+    });
+  const settings = () => db.shopSettings.findUniqueOrThrow({ where: { shop } });
+  const sync = () => notify("app.subscriptions", "app_subscriptions/update");
+  subscriptions = [{ name: "Product Trial", status: "ACTIVE" }];
+  assert.equal((await sync()).status, 200);
+  assert.equal((await settings()).plan, "FREE");
+  subscriptions = ["Starter Plan", "Pro Plan"].map(name => ({ name, status: "ACTIVE" }));
+  assert.equal((await sync()).status, 200);
+  assert.equal((await settings()).plan, "PRO");
+  subscriptions = null;
+  assert.equal((await sync()).status, 500);
+  assert.equal((await settings()).plan, "PRO");
+  subscriptions = [];
+  assert.equal((await sync()).status, 200);
+  assert.equal((await settings()).plan, "FREE");
+
+  const domain = randomUUID() + ".example.org";
+  const other = "other-" + shop;
+  await change({ primaryDomain: domain, plan: "PRO", autoOptimize: true, digestEmail: "weekly@example.org" });
+  await db.agencyAccount.create({ data: {
+    apiKey: agencyKey, shopsJson: JSON.stringify([shop, other, "www." + domain]),
+  } });
+  await db.session.deleteMany({ where: { shop } });
+  await db.session.create({ data: {
+    id: shop + "_123", shop, state: "", isOnline: true, accessToken: "online-only",
+  } });
+  assert.equal((await notify("app.uninstalled", "products/update")).status, 400);
+  assert.equal((await settings()).plan, "PRO");
+  for (let i = 0; i < 2; i++)
+    assert.equal((await notify("app.uninstalled", "app/uninstalled")).status, 200);
+  assert.equal(await db.session.count({ where: { shop } }), 0);
+  assert.equal(await db.productJob.count({ where: { shop } }), 0);
+  const inactive = await settings();
+  assert.equal(inactive.plan, "FREE");
+  assert.equal(inactive.autoOptimize, false);
+  assert.equal(inactive.digestNextAt, null);
+  assert.equal(inactive.digestEmail, "");
+  assert.equal(inactive.weeklyReportEnabled, false);
+  await assert.rejects(notify("compliance", "shop/redact", "invalid"), err => err.status === 401);
+  for (const topic of ["customers/data_request", "customers/redact"])
+    assert.equal((await notify("compliance", topic)).status, 200);
+  assert.equal(await db.productGeoRecord.count({ where: { shop } }), 1);
+  for (let i = 0; i < 2; i++)
+    assert.equal((await notify("compliance", "shop/redact")).status, 200);
+  const agency = await db.agencyAccount.findUniqueOrThrow({ where: { apiKey: agencyKey } });
+  assert.deepEqual(JSON.parse(agency.shopsJson), [other]);
+  for (const model of [db.productGeoRecord, db.apiUsage, db.hallucinationAlert, db.shopSettings])
+    assert.equal(await model.count({ where: { shop } }), 0);
 });

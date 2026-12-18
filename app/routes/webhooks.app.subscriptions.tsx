@@ -18,7 +18,8 @@ const ACTIVE_SUBS_QUERY = `#graphql
  * 收到订阅事件时重查 Shopify GraphQL 取最高档；若 GraphQL 报错或返回不完整，绝不覆盖 DB，返回 500 触发重试。
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop, admin } = await authenticate.webhook(request);
+  const { shop, admin, topic } = await authenticate.webhook(request);
+  if (topic !== "APP_SUBSCRIPTIONS_UPDATE") return new Response(null, { status: 400 });
 
   try {
     if (!admin) {

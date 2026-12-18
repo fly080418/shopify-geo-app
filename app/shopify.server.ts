@@ -166,15 +166,9 @@ export function resolveHighestPlanFromSubs(
   for (const s of subs) {
     if (s.status !== "ACTIVE") continue;
     const normalized = s.name.trim().toLowerCase();
-    const mapped =
-      EXACT_PLAN_MAP[normalized] ||
-      (normalized.startsWith("scale")
-        ? "SCALE"
-        : normalized.startsWith("pro")
-          ? "PRO"
-          : normalized.startsWith("starter")
-            ? "STARTER"
-            : null);
+    const mapped = Object.prototype.hasOwnProperty.call(EXACT_PLAN_MAP, normalized)
+      ? EXACT_PLAN_MAP[normalized]
+      : null;
 
     if (!mapped) {
       hasActiveUnknown = true;

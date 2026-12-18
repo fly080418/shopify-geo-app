@@ -6,7 +6,7 @@ import prisma from "../db.server";
  * Shopify 强制 GDPR 合规 Webhook：
  * - CUSTOMERS_DATA_REQUEST: 本应用不存储任何买家个人隐私数据（PII），返回 200 确认
  * - CUSTOMERS_REDACT: 本应用不存储任何买家个人隐私数据（PII），返回 200 确认
- * - SHOP_REDACT: 商家卸载 48 小时后，彻底清空该店铺在全部 6 张表中的所有数据
+ * - SHOP_REDACT: 商家卸载 48 小时后，彻底清空该店铺在业务表中的数据以及代理账户绑定
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, topic } = await authenticate.webhook(request);
@@ -26,31 +26,47 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     case "SHOP_REDACT":
       try {
-        const settingsRow = await prisma.shopSettings.findUnique({
-          where: { shop },
-          select: { primaryDomain: true },
+        await prisma.$transaction(async tx => {
+          const settingsRow = await tx.shopSettings.findUnique({
+            where: { shop },
+            select: { primaryDomain: true },
+          });
+          const baseDomains = [shop.toLowerCase(), (settingsRow?.primaryDomain || "").toLowerCase()]
+            .map((d) => d.replace(/^www\./, "").trim())
+            .filter(Boolean);
+          const domainsToPurge = Array.from(
+            new Set(baseDomains.flatMap((d) => [d, `www.${d}`]))
+          );
+          const agencies = await tx.agencyAccount.findMany({
+            where: { OR: domainsToPurge.map(domain => ({ shopsJson: { contains: domain, mode: "insensitive" as const } })) },
+            select: { id: true, shopsJson: true },
+          });
+          for (const agency of agencies) {
+            const bound: string[] = JSON.parse(agency.shopsJson);
+            const retained = bound.filter(domain => !domainsToPurge.includes(domain.trim().toLowerCase()));
+            if (retained.length !== bound.length) {
+              await tx.agencyAccount.update({
+                where: { id: agency.id, shopsJson: agency.shopsJson },
+                data: { shopsJson: JSON.stringify(retained) },
+              });
+            }
+          }
+          await Promise.all([
+            tx.watchTarget.deleteMany({ where: { shop } }),
+            tx.productJob.deleteMany({ where: { shop } }),
+            tx.apiUsage.deleteMany({ where: { shop } }),
+            tx.productGeoRecord.deleteMany({ where: { shop } }),
+            tx.rankHistory.deleteMany({ where: { shop } }),
+            tx.aiTrafficEvent.deleteMany({ where: { shop } }),
+            tx.hallucinationAlert.deleteMany({ where: { shop } }),
+            tx.processedCharge.deleteMany({ where: { shop } }),
+            tx.waitlistLead.deleteMany({ where: { storeDomain: { in: domainsToPurge } } }),
+            tx.publicReport.deleteMany({ where: { storeDomain: { in: domainsToPurge } } }),
+            tx.publicCheckDay.deleteMany({ where: { day: { startsWith: `track:${shop}:` } } }),
+            tx.shopSettings.deleteMany({ where: { shop } }),
+            tx.session.deleteMany({ where: { shop } }),
+          ]);
         });
-        const baseDomains = [shop.toLowerCase(), (settingsRow?.primaryDomain || "").toLowerCase()]
-          .map((d) => d.replace(/^www\./, "").trim())
-          .filter(Boolean);
-        const domainsToPurge = Array.from(
-          new Set(baseDomains.flatMap((d) => [d, `www.${d}`]))
-        );
-        await Promise.all([
-          prisma.watchTarget.deleteMany({ where: { shop } }),
-          prisma.productJob.deleteMany({ where: { shop } }),
-          prisma.apiUsage.deleteMany({ where: { shop } }),
-          prisma.productGeoRecord.deleteMany({ where: { shop } }),
-          prisma.rankHistory.deleteMany({ where: { shop } }),
-          prisma.aiTrafficEvent.deleteMany({ where: { shop } }),
-          prisma.hallucinationAlert.deleteMany({ where: { shop } }),
-          prisma.processedCharge.deleteMany({ where: { shop } }),
-          prisma.waitlistLead.deleteMany({ where: { storeDomain: { in: domainsToPurge } } }),
-          prisma.publicReport.deleteMany({ where: { storeDomain: { in: domainsToPurge } } }),
-          prisma.publicCheckDay.deleteMany({ where: { day: { startsWith: `track:${shop}:` } } }),
-          prisma.shopSettings.deleteMany({ where: { shop } }),
-          prisma.session.deleteMany({ where: { shop } }),
-        ]);
         console.log(`GDPR SHOP_REDACT purged shop data for ${shop}.`);
       } catch (err) {
         console.error(`GDPR SHOP_REDACT failed for ${shop}:`, err);

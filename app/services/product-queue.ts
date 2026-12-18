@@ -100,18 +100,20 @@ export async function settle(db: PrismaClient, job: ProductJob, persist?: Persis
 
 // Uninstall must cancel pending work without leaking reservations into a reinstall.
 export async function cancelProductJobs(db: PrismaClient, shop: string) {
-  await db.$transaction(async (tx) => {
-    // Delete and count only the reservations that were actually cancelled under this lock.
-    await tx.$executeRaw`
-      WITH removed AS (
-        DELETE FROM "ProductJob" WHERE "shop"=${shop}
-        RETURNING "reservedAt", "state"
-      )
-      UPDATE "ShopSettings" settings
-      SET "optimizedCount" = GREATEST(0, settings."optimizedCount" - (
-        SELECT COUNT(*)::integer FROM removed
-        WHERE "reservedAt" = settings."quotaResetAt" AND "state" IN ('pending','running')
-      ))
-      WHERE settings."shop"=${shop}`;
-  });
+  await db.$transaction(tx => cancelShopJobs(tx, shop));
+}
+
+export async function cancelShopJobs(tx: Prisma.TransactionClient, shop: string) {
+  // Delete and count only the reservations that were actually cancelled under this lock.
+  await tx.$executeRaw`
+    WITH removed AS (
+      DELETE FROM "ProductJob" WHERE "shop"=${shop}
+      RETURNING "reservedAt", "state"
+    )
+    UPDATE "ShopSettings" settings
+    SET "optimizedCount" = GREATEST(0, settings."optimizedCount" - (
+      SELECT COUNT(*)::integer FROM removed
+      WHERE "reservedAt" = settings."quotaResetAt" AND "state" IN ('pending','running')
+    ))
+    WHERE settings."shop"=${shop}`;
 }
