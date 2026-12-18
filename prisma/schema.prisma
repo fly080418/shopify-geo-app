@@ -37,6 +37,12 @@ model ShopSettings {
   aiQueryCount        Int      @default(0)
   extraImageCredits   Int      @default(0)
   quotaResetAt        DateTime @default(now())
+  firstDashboardAt DateTime?
+  firstAuditAt DateTime?
+  firstManualAt DateTime?
+  firstSubscriptionAt DateTime?
+  returnedD7At DateTime?
+  returnedD30At DateTime?
   digestEmail String @default("")
   digestNextAt DateTime?
   digestRetryAt DateTime?

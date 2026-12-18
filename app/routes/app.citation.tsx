@@ -1,3 +1,4 @@
+import { markOnce } from "../services/merchant-metrics";
 import { rankSeries } from "../services/dashboard";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { OfferCheck, citationLabel } from "../components/OfferCheck";
@@ -540,6 +541,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     });
 
+    await markOnce(prisma, shop, "firstManualAt");
     const undoSnapshot = existingRec?.schemaJsonLd
       ? {
           productId: target.id,

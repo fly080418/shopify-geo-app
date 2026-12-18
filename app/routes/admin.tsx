@@ -1,9 +1,11 @@
+import { merchantFunnel, planCosts } from "../services/merchant-metrics";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
 import prisma from "../db.server";
 import {
+  isWhitelistedStagingShop,
   AI_QUERY_LIMITS,
   IMAGE_GEN_LIMITS,
   PLAN_LIMITS,
@@ -73,6 +75,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const optimized = new Set(products.filter(row => row._max.lastOptimizedAt).map(row => row.shop));
   const todayCalls = new Map(today.map(row => [row.shop, row._sum.calls ?? 0]));
   const byShop = new Map(usage.map(row => [row.shop, row._sum]));
+  const measured = shops.filter(s => !isWhitelistedStagingShop(s.shop));
   const totalCost = usage.reduce((v, row) => v + Number(row._sum.costMicros ?? 0), 0) / 1e6;
   const unpriced = usage.reduce((v, row) => v + (row._sum.unpriced ?? 0), 0);
   const jobCounts = new Map(jobs.map(row => [row.shop + ":" + row.state, row._count]));
@@ -80,6 +83,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     authorized: true as const,
     summary: {
+      funnel: merchantFunnel(measured),
+      costs: planCosts(measured, byShop),
       totalShops: shops.length,
       checked: shops.filter(s => checked.has(s.shop)).length,
       optimized: shops.filter(s => optimized.has(s.shop)).length,
@@ -287,6 +292,8 @@ export default function AdminDashboard() {
   }
 
   const { summary, shops, leads, agencies } = data;
+  const { funnel } = summary;
+  const percent = (n: number, base: number) => base ? (100 * n / base).toFixed(1) + "%" : "样本不足";
 
   return (
     <div
@@ -316,6 +323,26 @@ export default function AdminDashboard() {
           <p>有商品记录 {summary.checked} 家 · 有优化记录 {summary.optimized} 家 · 其中当前付费 {summary.optimizedPaid} 家</p>
           <p>优化店铺当前付费占比 {summary.optimized ? (100 * summary.optimizedPaid / summary.optimized).toFixed(1) + "%" : "暂无数据"}</p>
           <small>按保留的商品记录和当前套餐统计，含自动优化及测试店。无法据此判断付费先后顺序。单店每日 AI 请求上限（UTC）{summary.dailyCap}</small>
+        </section>
+
+        <section style={{ background: "white", borderRadius: 12, padding: 16 }}>
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>首次观测漏斗与回访</h2>
+          <p>打开首页 {funnel.visits} → 完成商品诊断 {funnel.audits} → 手动优化 {funnel.manual} → 有效非测试订阅 {funnel.subscriptions}</p>
+          <p>首页到订阅 {percent(funnel.subscriptions, funnel.visits)} · 手动优化到订阅 {percent(funnel.subscriptions, funnel.manual)}</p>
+          {funnel.retention.map(r => <p key={r.day}>第 {r.day} 天回访 {r.returned} / {r.eligible}（{percent(r.returned, r.eligible)}）</p>)}
+          <small>仅按上线后首次观测时间顺序统计，含已有店铺。订阅以 Shopify 返回的有效状态为准，不代表到账。回访按 UTC 自然日统计，仅纳入观察期已结束的店铺。删除店铺数据后不再计入。</small>
+        </section>
+
+        <section style={{ background: "white", borderRadius: 12, padding: 16, overflowX: "auto" }}>
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>按当前套餐估算 AI 成本（美元）</h2>
+          <table style={{ width: "100%", textAlign: "left", minWidth: 580 }}>
+            <thead><tr><th>套餐</th><th>店铺数</th><th>月标价合计</th><th>近 30 天已计价成本</th><th>未计价请求</th><th>标价减 AI 成本</th></tr></thead>
+            <tbody>{summary.costs.map(row => <tr key={row.plan}>
+              <td>{row.plan}</td><td>{row.count}</td><td>{row.list}</td><td>{row.cost.toFixed(4)}</td>
+              <td>{row.unpriced}</td><td>{row.unpriced ? "成本不完整" : (row.list - row.cost).toFixed(4)}</td>
+            </tr>)}</tbody>
+          </table>
+          <small>两组分析排除已识别的白名单测试店。按当前套餐归集历史请求，可能含试用或测试订阅。未扣除平台费用、退款、税款和基础设施开销，不能视为实际利润。</small>
         </section>
 
         {actionData?.message && (

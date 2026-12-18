@@ -1,3 +1,4 @@
+import { markOnce } from "../services/merchant-metrics";
 import type { ActionFunctionArgs } from "@remix-run/node";
 import { authenticate, resolveHighestPlanFromSubs } from "../shopify.server";
 import prisma from "../db.server";
@@ -8,6 +9,7 @@ const ACTIVE_SUBS_QUERY = `#graphql
       activeSubscriptions {
         name
         status
+        test
       }
     }
   }
@@ -31,7 +33,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const data = (await res.json()) as {
       data?: {
         currentAppInstallation?: {
-          activeSubscriptions?: Array<{ name: string; status: string }>;
+          activeSubscriptions?: Array<{ name: string; status: string; test: boolean }>;
         } | null;
       };
       errors?: Array<{ message: string }>;
@@ -60,6 +62,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       update: { plan: bestPlan },
       create: { shop, plan: bestPlan },
     });
+    const live = data.data.currentAppInstallation.activeSubscriptions.filter(sub => sub.test === false);
+    if (resolveHighestPlanFromSubs(live) !== "FREE") await markOnce(prisma, shop, "firstSubscriptionAt");
     console.log(`Synced activeSubscriptions webhook for ${shop} -> ${bestPlan}`);
   } catch (err) {
     console.error("app_subscriptions/update webhook error:", err);

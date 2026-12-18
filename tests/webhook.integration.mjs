@@ -330,6 +330,16 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   subscriptions = ["Starter Plan", "Pro Plan"].map(name => ({ name, status: "ACTIVE" }));
   assert.equal((await sync()).status, 200);
   assert.equal((await settings()).plan, "PRO");
+  assert.equal((await settings()).firstSubscriptionAt, null);
+  subscriptions = [{ name: "Pro Plan", status: "ACTIVE", test: true }];
+  assert.equal((await sync()).status, 200);
+  assert.equal((await settings()).firstSubscriptionAt, null);
+  subscriptions[0].test = false;
+  assert.equal((await sync()).status, 200);
+  const firstSubscription = (await settings()).firstSubscriptionAt;
+  assert.ok(firstSubscription);
+  assert.equal((await sync()).status, 200);
+  assert.deepEqual((await settings()).firstSubscriptionAt, firstSubscription);
   subscriptions = null;
   assert.equal((await sync()).status, 500);
   assert.equal((await settings()).plan, "PRO");

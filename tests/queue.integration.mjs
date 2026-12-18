@@ -105,3 +105,28 @@ test("daily cap serializes competing operations per shop and UTC day", async t =
   assert.equal(await reserveRequest(client, { ...key, shop: stores[1] }, 3), true);
   assert.equal(await reserveRequest(client, { ...key, day: "2026-12-02" }, 3), true);
 });
+
+import { dashboardVisit, markOnce } from "../app/services/merchant-metrics.ts";
+
+test("store milestones survive revalidation and concurrent writes", async t => {
+  const client = new PrismaClient();
+  const name = randomUUID();
+  t.after(async () => {
+    await client.shopSettings.deleteMany({ where: { shop: name } });
+    await client.$disconnect();
+  });
+  const store = await client.shopSettings.create({ data: { shop: name } });
+  const visit = new Date("2026-01-01T23:55:00Z");
+  await dashboardVisit(client, store, visit);
+  await dashboardVisit(client, store, new Date("2026-01-02T00:01:00Z"));
+  const read = () => client.shopSettings.findUniqueOrThrow({ where: { shop: name } });
+  assert.deepEqual((await read()).firstDashboardAt, visit);
+  await dashboardVisit(client, await read(), new Date("2026-01-08T00:00:01Z"));
+  assert.ok((await read()).returnedD7At);
+  assert.equal((await read()).returnedD30At, null);
+  await Promise.all([1, 2].map(n => markOnce(client, name, "firstManualAt", new Date(+visit + n))));
+  const recorded = (await read()).firstManualAt;
+  assert.ok(recorded);
+  await markOnce(client, name, "firstManualAt");
+  assert.deepEqual((await read()).firstManualAt, recorded);
+});

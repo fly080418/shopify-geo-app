@@ -1,3 +1,4 @@
+import { markOnce, dashboardVisit } from "../services/merchant-metrics";
 import { auditPriorities, auditSummary } from "../services/dashboard";
 import { OrderAttribution } from "../components/OrderAttribution";
 import { useEffect, useMemo, useState } from "react";
@@ -52,6 +53,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const shop = session.shop;
 
   let settings = await getMonthlyShopSettings(shop);
+  await dashboardVisit(prisma, settings);
   const detectedDomain = await fetchShopPrimaryDomain(admin);
   if (detectedDomain && detectedDomain !== settings.primaryDomain) {
     // 拿到真实主域名且发生变化时更新缓存，同时清空旧域名的 llmsTxtContent 缓存以便重建
@@ -102,6 +104,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       });
     })
   );
+
+  if (records.length && !settings.firstAuditAt) await markOnce(prisma, shop, "firstAuditAt");
 
   // 全店聚合统计，避免翻页时 avgScore / optimizedTotal / totalProducts 随当前页漂移
   const [storeAgg, storeOptimizedTotal] = await Promise.all([
@@ -621,6 +625,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             lastOptimizedAt: new Date(),
           },
         });
+        if (!count) await markOnce(prisma, shop, "firstManualAt");
         count += 1;
       } catch (err) {
         await prisma.shopSettings
@@ -748,6 +753,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     });
 
+    await markOnce(prisma, shop, "firstManualAt");
     return json({
       success: true,
       message: `Optimized "${target.title}" and injected JSON-LD Schema!`,

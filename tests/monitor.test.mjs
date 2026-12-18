@@ -292,3 +292,25 @@ test("daily AI cap is optional and rejects malformed configuration", () => {
   assert.equal(dailyLimit(" 12 "), 12);
   for (const bad of ["0", "3.5", "-1", "1e2", "2147483648", "off"]) assert.throws(() => dailyLimit(bad));
 });
+
+import { merchantFunnel, planCosts } from "../app/services/merchant-metrics.ts";
+
+test("funnel requires ordered events and excludes unfinished retention days", () => {
+  const day = n => new Date(Date.UTC(2026, 0, n, 12));
+  const store = { firstDashboardAt: day(1), firstAuditAt: day(1), firstManualAt: day(3),
+    firstSubscriptionAt: day(4), returnedD7At: day(8), returnedD30At: day(31) };
+  const rows = [store, { ...store, firstSubscriptionAt: day(2), returnedD7At: null },
+    { ...store, firstDashboardAt: day(24) }, { ...store, firstDashboardAt: null }];
+  assert.deepEqual(merchantFunnel(rows, day(31)), {
+    visits: 3, audits: 2, manual: 2, subscriptions: 1,
+    retention: [{ day: 7, eligible: 2, returned: 1 }, { day: 30, eligible: 0, returned: 0 }],
+  });
+  assert.equal(merchantFunnel([store], day(32)).retention[1].returned, 1);
+});
+
+test("current tier estimates separate unknown costs and preserve fractional USD", () => {
+  const rows = planCosts([{ shop: "a", plan: "PRO" }, { shop: "b", plan: "FREE" }],
+    new Map([["a", { costMicros: 12500n, unpriced: 1 }]]));
+  assert.deepEqual(rows.find(r => r.plan === "PRO"), { plan: "PRO", count: 1, list: 49, cost: 0.0125, unpriced: 1 });
+  assert.equal(rows.find(r => r.plan === "FREE").list, 0);
+});

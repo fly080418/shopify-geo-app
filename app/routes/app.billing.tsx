@@ -1,3 +1,4 @@
+import { markOnce, monthlyUSD } from "../services/merchant-metrics";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { useLoaderData, useNavigation, useRouteError, useSubmit } from "@remix-run/react";
@@ -63,7 +64,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       const data = (await res.json()) as {
         data?: {
           currentAppInstallation?: {
-            activeSubscriptions?: Array<{ name: string; status: string }>;
+            activeSubscriptions?: Array<{ name: string; status: string; test: boolean }>;
           } | null;
         };
         errors?: Array<{ message: string }>;
@@ -86,6 +87,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         update: { plan: activePlan },
         create: { shop, plan: activePlan },
       });
+      const live = data.data.currentAppInstallation.activeSubscriptions.filter(sub => sub.test === false);
+      if (resolveHighestPlanFromSubs(live) !== "FREE") await markOnce(prisma, shop, "firstSubscriptionAt");
     } catch (err) {
       if (err instanceof Response) throw err;
       console.error("GetActiveSubscriptions error (preserving existing plan):", err);
@@ -93,8 +96,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
   }
 
-  const plans = (["FREE", "STARTER", "PRO", "SCALE"] as const).map((id, i) => ({
-    id, price: [0, 19, 49, 99][i], optimizations: PLAN_LIMITS[id],
+  const plans = (["FREE", "STARTER", "PRO", "SCALE"] as const).map(id => ({
+    id, price: monthlyUSD[id], optimizations: PLAN_LIMITS[id],
     queries: AI_QUERY_LIMITS[id], images: IMAGE_GEN_LIMITS[id], history: RANK_HISTORY_LIMITS[id],
   }));
   return json({ plans, activePlan, billingError, managedPricingUrl, isStaging });
