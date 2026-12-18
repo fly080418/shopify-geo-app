@@ -1,0 +1,38 @@
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_662f5049ba6295 5,577-583
+app/routes/app.studio.tsx
+  s_a72616805f5a9d::t_ff76483e282c5b 285,308-311,375,445-446,592,671,778-779,920-923,957,963-964,1019-1022,1030,1037-1038,1267,1271,1277-1278,1280-1281,1383,1431-1432,1460
+  s_a72616805f5a9d::t_662f5049ba6295 2
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_662f5049ba6295 477-529
+app/routes/check.tsx
+  s_a72616805f5a9d::t_58a8d7f7523e1c 1087
+  s_a72616805f5a9d::t_ff76483e282c5b 30,402,458-482,486
+  s_a72616805f5a9d::t_d396dc2925f639 207-210,213-216,239,243,747-748,973,979-981,1445,1535
+  s_a72616805f5a9d::t_7a6bc719de86d6 28-29,31,138,200-206,211,227-235,237-238,240-242,244,249,340-380,382-396,399,401,443,456-457,484-485,487-488,497-498,515,587,611,622,635,1158,1678,1743
+app/services/credit-policy.ts
+  s_a72616805f5a9d::t_ff76483e282c5b 21-24
+app/services/mailer.server.ts
+  s_a72616805f5a9d::t_d396dc2925f639 74,83,95,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "f1084883e7731de3bf25725c97e8c2495f486fcb",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":267,"deletions":210}},
+        "stats_total_additions": 267,
+        "stats_total_deletions": 210
+      }
+    }
+  }
+}
