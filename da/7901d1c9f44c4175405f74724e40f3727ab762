@@ -1,0 +1,42 @@
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_43820ce73a4ee8 119,315-323,338-342
+app/services/rank-insights.ts
+  s_a72616805f5a9d::t_43820ce73a4ee8 29,38-39,46-47
+  s_a72616805f5a9d::t_24f3b6b4cdc8bc 1-28,30-37,40-45,48-63
+README.md
+  s_a72616805f5a9d::t_43820ce73a4ee8 192-197
+app/services/llm-optimizer.server.ts
+  s_a72616805f5a9d::t_24f3b6b4cdc8bc 1,452,467,472,655,663
+  s_a72616805f5a9d::t_43820ce73a4ee8 428,485,562
+app/routes/privacy.tsx
+  s_a72616805f5a9d::t_43820ce73a4ee8 76-77
+app/routes/app.citation.tsx
+  s_a72616805f5a9d::t_24f3b6b4cdc8bc 1305,1311,1342,1375-1376,1378-1379,1678-1679,1682,1691,1749
+app/routes/cron.weekly.tsx
+  s_a72616805f5a9d::t_24f3b6b4cdc8bc 38-40,43-44,48-49,55
+  s_a72616805f5a9d::t_019b813c531b8d 41-42
+  s_a72616805f5a9d::t_43820ce73a4ee8 1,37
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_43820ce73a4ee8 352-377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "da7901d1c9f44c4175405f74724e40f3727ab762",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":280,"deletions":141}},
+        "stats_total_additions": 280,
+        "stats_total_deletions": 141
+      }
+    }
+  }
+}
