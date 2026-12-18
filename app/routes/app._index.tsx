@@ -813,6 +813,10 @@ export default function GeoDashboard() {
     }
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = uiLocale === "zh" ? "zh-CN" : "en";
+  }, [uiLocale]);
+
   const handleLocaleChange = (loc: UiLocale) => {
     setUiLocale(loc);
     window.localStorage.setItem("rp_ui_locale", loc);
@@ -844,9 +848,9 @@ export default function GeoDashboard() {
   ).length;
   const lowCount = data.products.filter((p) => p.geoScore < 50).length;
   const bands = [
-    { label: zh ? "资料完善" : "High", range: "80–100", count: highCount, color: "#5747c8" },
-    { label: zh ? "有待补充" : "Moderate", range: "50–79", count: midCount, color: "#23ae94" },
-    { label: zh ? "优先复查" : "Low", range: "0–49", count: lowCount, color: "#ed9860" },
+    { label: zh ? "资料完善" : "High", range: "80–100", count: highCount, color: "#059669" },
+    { label: zh ? "有待补充" : "Moderate", range: "50–79", count: midCount, color: "#d97706" },
+    { label: zh ? "优先复查" : "Low", range: "0–49", count: lowCount, color: "#dc2626" },
   ];
 
   const filteredProducts = useMemo(() => {
@@ -936,7 +940,7 @@ export default function GeoDashboard() {
           <div>
             <div className="rp-identity">
               <h1>{t.appTitle}</h1>
-              <Link to="/app/billing">{data.plan} ↗</Link>
+              <Link to="/app/billing">{data.plan} →</Link>
             </div>
             <small>{data.shop}</small>
           </div>
@@ -1036,7 +1040,7 @@ export default function GeoDashboard() {
             <p>{zh ? "对比 Shopify 售价与 AI 报价，查看引用来源。仅覆盖已检查的商品。" :
               "Compare AI quotes with Shopify prices and inspect sources. Alerts cover checked products only."}</p>
             <Link className="rp-btn-secondary" to="/app/citation">
-              {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")} ↗
+              {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")} →
             </Link>
           </section>
         </div>
@@ -1128,26 +1132,14 @@ export default function GeoDashboard() {
       )}
 
       {/* 真实 AI 引擎引流归因统计（最近 30 天，按套餐分层展示） */}
-      <div
-        className="rp-card"
-        style={{
-          marginBottom: 16,
-          padding: "12px 18px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          flexWrap: "wrap",
-          background: "linear-gradient(90deg, #f8fafc 0%, #f0fdf4 100%)",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div className="rp-attribution">
+        <div className="rp-attribution-main">
           <span className="rp-pill rp-pill-green">
-            🚀 {uiLocale === "zh" ? "AI 引流页面事件 (30天)" : "AI-Referred Page Events (30d)"}:{" "}
+            {uiLocale === "zh" ? "AI 引流页面事件 (30天)" : "AI-Referred Page Events (30d)"}:{" "}
             {data.aiTraffic.total}
           </span>
           <span className="rp-pill rp-pill-blue">
-            🤖 {uiLocale === "zh" ? "AI 爬虫抓取 (30天)" : "AI Crawler Hits (30d)"}:{" "}
+            {uiLocale === "zh" ? "AI 爬虫抓取 (30天)" : "AI Crawler Hits (30d)"}:{" "}
             {data.aiTraffic.botTotal}
           </span>
           <span
@@ -1158,7 +1150,7 @@ export default function GeoDashboard() {
                 : "Optional GA4 events and cart tags require analytics permission and the corresponding embed settings"
             }
           >
-            📊 {uiLocale === "zh" ? "主题支持 GA4 和 AI 来源标记" : "GA4 & cart tagging via theme embed"}
+            {uiLocale === "zh" ? "主题支持 GA4 和 AI 来源标记" : "GA4 & cart tagging via theme embed"}
           </span>
           {data.plan !== "FREE" ? (
             <span style={{ fontSize: 12, color: "#334155", fontWeight: 600 }}>
@@ -1178,7 +1170,7 @@ export default function GeoDashboard() {
         </div>
         {data.plan === "FREE" && (
           <Link to="/app/billing" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
-            {uiLocale === "zh" ? "解锁分渠道统计 ↗" : "Unlock Breakdown ↗"}
+            {uiLocale === "zh" ? "解锁分渠道统计 →" : "Unlock breakdown →"}
           </Link>
         )}
       </div>
@@ -1195,7 +1187,7 @@ export default function GeoDashboard() {
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
               {data.avgScore}
             </span>
-            <span style={{ fontSize: 13, color: "#94a3b8" }}>/ 100</span>
+            <span style={{ fontSize: 13, color: "#64748b" }}>/ 100</span>
             <span
               className={`rp-pill ${
                 data.avgScore >= 80
@@ -1254,7 +1246,7 @@ export default function GeoDashboard() {
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
               {data.optimizedCount}
             </span>
-            <span style={{ fontSize: 13, color: "#94a3b8" }}>
+            <span style={{ fontSize: 13, color: "#64748b" }}>
               / {data.planLimit > 10000 ? "∞" : data.planLimit}
             </span>
             <Link
@@ -1273,7 +1265,7 @@ export default function GeoDashboard() {
         </div>
       </div>
 
-      {/* 2:1 黄金比例 Semrush 风格数据可视化大屏 */}
+      {/* 双栏数据可视化 */}
       <div className="rp-analytics-grid">
         <section className="rp-panel">
           <h2 className="rp-heading">{t.distTitle}</h2>
@@ -1319,22 +1311,22 @@ export default function GeoDashboard() {
                 {
                   name: uiLocale === "zh" ? "Product JSON-LD 覆盖率" : "Product JSON-LD Coverage",
                   pct: coveragePct,
-                  color: "#10b981",
+                  color: "#059669",
                 },
                 {
                   name: uiLocale === "zh" ? "买家 FAQPage 覆盖率" : "Buyer FAQPage Coverage",
                   pct: faqPct,
-                  color: "#3b82f6",
+                  color: "#2563eb",
                 },
                 {
                   name: uiLocale === "zh" ? "图片视觉 Alt-Text 覆盖率" : "Image Alt-Text Coverage",
                   pct: altPct,
-                  color: "#6366f1",
+                  color: "#5142c5",
                 },
                 {
                   name: uiLocale === "zh" ? "llms.txt 目录发布状态" : "Hosted llms.txt Endpoint",
                   pct: data.hasLlmsTxt ? 100 : 0,
-                  color: "#f59e0b",
+                  color: data.hasLlmsTxt ? "#059669" : "#64748b",
                 },
               ];
             })().map((eng) => (
@@ -1429,16 +1421,7 @@ export default function GeoDashboard() {
           />
           <Link
             to={`/app/citation?q=${encodeURIComponent(quickPrompt)}`}
-            style={{
-              padding: "10px 18px",
-              borderRadius: 10,
-              background: "#10b981",
-              color: "#042f2e",
-              fontWeight: 700,
-              fontSize: 13,
-              textDecoration: "none",
-              whiteSpace: "nowrap",
-            }}
+            className="rp-dark-cta"
           >
             {t.citationBtn}
           </Link>
@@ -1635,7 +1618,7 @@ export default function GeoDashboard() {
                             <div style={{ fontWeight: 600, color: "#0f172a" }}>
                               {item.title}
                             </div>
-                            <div style={{ fontSize: 11, color: "#94a3b8" }}>
+                            <div style={{ fontSize: 11, color: "#64748b" }}>
                               /products/{item.handle}
                             </div>
                           </div>
@@ -1646,7 +1629,7 @@ export default function GeoDashboard() {
                         <div style={{ width: 110 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
                             <span>{item.geoScore}</span>
-                            <span style={{ color: "#94a3b8", fontWeight: 400 }}>/100</span>
+                            <span style={{ color: "#64748b", fontWeight: 400 }}>/100</span>
                           </div>
                           <div style={{ height: 5, background: "#f1f5f9", borderRadius: 99, overflow: "hidden" }}>
                             <div
@@ -1655,10 +1638,10 @@ export default function GeoDashboard() {
                                 height: "100%",
                                 background:
                                   item.geoScore >= 80
-                                    ? "#10b981"
+                                    ? "#059669"
                                     : item.geoScore >= 50
-                                      ? "#f59e0b"
-                                      : "#ef4444",
+                                      ? "#d97706"
+                                      : "#dc2626",
                                 borderRadius: 99,
                               }}
                             />
@@ -1705,7 +1688,7 @@ export default function GeoDashboard() {
                             className="rp-btn-secondary rp-btn-sm"
                             style={{ textDecoration: "none" }}
                           >
-                            {uiLocale === "zh" ? "图片工作室" : "Studio ↗"}
+                            {uiLocale === "zh" ? "图片工作室" : "Studio →"}
                           </Link>
                         </div>
                       </td>
@@ -1870,7 +1853,7 @@ export default function GeoDashboard() {
                           alignItems: "center",
                           justifyContent: "center",
                           fontSize: 11,
-                          color: "#94a3b8",
+                          color: "#64748b",
                           flexShrink: 0,
                         }}
                       >

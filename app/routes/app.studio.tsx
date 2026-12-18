@@ -814,7 +814,7 @@ export default function AiImageStudioPage() {
               {isZh ? "+ 120 积分 ($19 超值)" : "+ 120 Credits ($19 Best Value)"}
             </button>
             <Link to="/app/billing" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
-              {isZh ? "升级套餐 ↗" : "Upgrade Plan ↗"}
+              {isZh ? "升级套餐 →" : "Upgrade plan →"}
             </Link>
           </div>
         </div>
@@ -918,22 +918,23 @@ export default function AiImageStudioPage() {
               style={{
                 padding: 14,
                 borderRadius: 12,
-                background: "linear-gradient(125deg, #211e47, #453894)",
-                color: "#ffffff",
+                background: "#f8f7ff",
+                border: "1px solid #e2dff6",
+                color: "#1f1d3c",
                 display: "flex",
                 flexDirection: "column",
                 gap: 10,
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 800 }}>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>
                 {isZh ? "智能商品图" : "Smart product photo"}
               </div>
-              <div style={{ fontSize: 12, color: "#cbd5e1" }}>
+              <div style={{ fontSize: 12, color: "#5c6180" }}>
                 {isZh
                   ? "使用 Seedream 5.5 生成商品图。生成前请确认下方的自动同步选项。"
                   : "Generate a product photo with Seedream 5.5. Check the sync option below before generating."}
               </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#a7f3d0", cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#4b4592", cursor: "pointer" }}>
                 <input
                   type="checkbox"
                   checked={autoSync}
@@ -946,18 +947,12 @@ export default function AiImageStudioPage() {
                 className="rp-btn-primary"
                 disabled={isBusy || !selectedProduct || !data.hasApiKey || remainingCredits <= 0}
                 onClick={handleOneClickOptimize}
-                style={{
-                  width: "100%",
-                  padding: "11px 16px",
-                  fontSize: 14,
-                  background: "#b3f5e2",
-                  color: "#163d38",
-                }}
+                style={{ width: "100%", padding: "11px 16px", fontSize: 14 }}
               >
                 {isBusy && activeIntent === "one_click_optimize"
                   ? isZh
-                    ? "⚡ 正在自动分析头部风格并生成 2K 主图（约 20 秒）..."
-                    : "⚡ Analyzing leaders & generating 2K photo (~20s)..."
+                    ? "正在自动分析头部风格并生成 2K 主图（约 20 秒）..."
+                    : "Analyzing leaders & generating 2K photo (~20s)..."
                   : isZh
                     ? "生成商品图"
                     : "Generate product photo"}
@@ -1026,11 +1021,11 @@ export default function AiImageStudioPage() {
                 >
                   {isBusy && activeIntent === "batch_studio_optimize"
                     ? isZh
-                      ? `⚡ 正在批量生成 ${batchSelectedIds.length} 张 2K 主图...`
-                      : `⚡ Batch generating ${batchSelectedIds.length} 2K images...`
+                      ? `正在批量生成 ${batchSelectedIds.length} 张 2K 主图...`
+                      : `Batch generating ${batchSelectedIds.length} 2K images...`
                     : isZh
-                      ? `⚡ 批量优化已选 ${batchSelectedIds.length} 个商品主图`
-                      : `⚡ Batch Optimize ${batchSelectedIds.length} Selected Images`}
+                      ? `批量优化已选 ${batchSelectedIds.length} 个商品主图`
+                      : `Batch Optimize ${batchSelectedIds.length} Selected Images`}
                 </button>
               </div>
             </div>
@@ -1303,7 +1298,7 @@ export default function AiImageStudioPage() {
                       style={{ width: "100%", height: "100%", objectFit: "contain" }}
                     />
                   ) : (
-                    <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                    <span style={{ fontSize: 12, color: "#64748b" }}>
                       {isZh ? "该商品暂无主图（将按标题生成）" : "No image yet (text-to-image)"}
                     </span>
                   )}
@@ -1334,7 +1329,7 @@ export default function AiImageStudioPage() {
                       style={{ width: "100%", height: "100%", objectFit: "contain" }}
                     />
                   ) : (
-                    <span style={{ fontSize: 12, color: "#94a3b8", textAlign: "center", padding: 12 }}>
+                    <span style={{ fontSize: 12, color: "#64748b", textAlign: "center", padding: 12 }}>
                       {isZh
                         ? "在左侧选好模板后点击一键生成"
                         : "Pick a template on the left and click Generate"}
