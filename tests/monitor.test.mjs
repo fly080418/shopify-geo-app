@@ -375,3 +375,32 @@ test("weekly report compares identical targets only and prioritizes unresolved c
   assert.match(lines[2], /#2 → #8/);
   assert.doesNotMatch(weeklyInsights([current[0]], prior)[1], /First result/);
 });
+
+import { searchOpportunities } from "../app/services/search-opportunities.ts";
+
+const observed = new Date("2026-12-01T00:00:00Z");
+const chair = { productId: "1", title: "Oak Chair", handle: "oak-chair", geoScore: 65,
+  priceStale: false, issuesJson: '["Missing image"]' };
+const result = { keyword: "best oak chair", brandOrDomain: "Oak", engine: "chatgpt", rank: 4, createdAt: observed };
+const shortlist = (checks, catalog = [chair]) => searchOpportunities([{ checks }], catalog, observed);
+
+test("search opportunities require a recent check, a unique title match and an actionable issue", () => {
+  assert.deepEqual(shortlist([result])[0].matched, ["oak", "chair"]);
+  assert.deepEqual(shortlist([result], [chair, { ...chair, productId: "2" }]), []);
+  assert.deepEqual(shortlist([result], [{ ...chair, issuesJson: "invalid" }]), []);
+  assert.equal(shortlist([result], [{ ...chair, priceStale: true, issuesJson: "[]" }])[0].priceStale, true);
+  for (const change of [{ rank: 1 }, { keyword: "best online products" }, { keyword: "oakland" }, { keyword: "oak desk" },
+    { keyword: "great oak kitchen tables" }, { createdAt: new Date("2026-10-01") }])
+    assert.deepEqual(shortlist([{ ...result, ...change }]), []);
+});
+
+test("opportunity priority puts observed declines ahead of unknowns and caps suggestions", () => {
+  const groups = ["a","b","c","d"].map(engine => ({ checks: [{ ...result, engine, rank: null }] }));
+  const decline = [{ ...result, rank: 3 }, { ...result, rank: 1 }];
+  const picks = searchOpportunities([...groups, { checks: decline }], [chair], observed);
+  assert.equal(picks.length, 3);
+  assert.equal(picks[0].drop, 2);
+  assert.equal(picks[1].rank, null);
+  assert.equal(picks[1].drop, 0);
+  assert.deepEqual(shortlist([decline[0], { ...decline[1], createdAt: new Date("2026-10-01") }]), []);
+});

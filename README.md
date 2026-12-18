@@ -195,3 +195,17 @@ two consecutive seven-day windows for the same query, brand/domain and engine.
 Up to three comparisons are shown. Missing positions are unconfirmed. A first-listed
 result is not necessarily a competitor. Earlier records retain the scoring rules
 in use at the time, including older Google Overview mention-based positions.
+
+## Search opportunities
+
+AI Shopping Monitor uses the current plan’s visible history from the past 30 days.
+It compares checks for the same keyword, target and engine. Results outside the first
+three positions, declined positions and unconfirmed results can appear. An unknown
+position does not count as a decline. Suggestions use exact shared words in titles
+and handles from up to 250 recently updated product records, skip tied matches and
+require an audit issue or stale price. The list shows at most three suggestions.
+It does not estimate demand, sales or search volume.
+
+Loading a check fills the form without calling a provider. Running it uses one query.
+To update JSON-LD and FAQs, select the product for that specific result and confirm
+the update (one optimization). The price checker’s product selection is independent.

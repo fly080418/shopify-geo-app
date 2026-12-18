@@ -1,3 +1,4 @@
+import { searchOpportunities } from "../services/search-opportunities";
 import { markOnce } from "../services/merchant-metrics";
 import { rankSeries } from "../services/dashboard";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -52,8 +53,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
   const url = new URL(request.url);
-  const initialQuery =
-    url.searchParams.get("q") || "best affordable snowboard for beginners";
+  const requestedQuery = url.searchParams.get("q")?.trim();
   const count = await prisma.productGeoRecord.count({ where: { shop } });
   const optimizedCount = await prisma.productGeoRecord.count({
     where: { shop, isOptimized: true },
@@ -75,12 +75,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
     rankHistory = await prisma.rankHistory.findMany({
       where: { shop },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: historyLimit,
     });
   } catch (histErr) {
     console.error("rankHistory query skipped:", histErr);
   }
+
+  const candidates = rankHistory.length ? await prisma.productGeoRecord.findMany({
+    where: { shop }, orderBy: [{ updatedAt: "desc" }, { productId: "asc" }], take: 250,
+    select: { productId: true, title: true, handle: true, priceStale: true, issuesJson: true, geoScore: true },
+  }) : [];
+  const opportunities = searchOpportunities(rankSeries(rankHistory), candidates);
 
   const storeProducts = await prisma.productGeoRecord.findMany({
     where: { shop },
@@ -168,7 +174,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     historyLimit,
     count,
     optimizedCount,
-    initialQuery,
+    initialQuery: requestedQuery || opportunities[0]?.keyword || rankHistory[0]?.keyword || storeProducts[0]?.title || "",
+    opportunities,
     storeProducts,
     ucpReady,
     recentAlerts: recentAlerts.map((a) => ({
@@ -281,6 +288,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
     }
   }
+  if (intent === "live_rank" && (!query || !String(formData.get("brandOrDomain") || "").trim() || engine !== engineRaw))
+    return json({ error: "Choose an engine and enter a query and tracking target. No query used." }, { status: 400 });
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
   if (queryIntents.includes(intent)) {
     const maxQueries = AI_QUERY_LIMITS[actionSettings.plan] ?? 5;
@@ -384,7 +393,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         brandOrDomain,
         engine,
       });
-      await prisma.rankHistory.create({
+      const savedCheck = await prisma.rankHistory.create({
         data: {
           shop,
           keyword: query,
@@ -401,7 +410,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           .deleteMany({ where: { shop, createdAt: { lt: cutoff } } })
           .catch(() => {});
       }
-      return json({ query, liveRank });
+      return json({ query, liveRank, checkId: savedCheck.id, checkedEngine: engine });
     } catch (err) {
       await prisma.shopSettings
         .update({ where: { shop, quotaResetAt: actionSettings.quotaResetAt }, data: { aiQueryCount: { decrement: 1 } } })
@@ -448,6 +457,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const productId = String(formData.get("productId") || "").trim();
     const productTitle = String(formData.get("productTitle") || "").trim();
     const missingSignals = String(formData.get("missingSignals") || "");
+    const rankCheckId = String(formData.get("rankCheckId") || "");
+    if (rankCheckId && (!productId || !await prisma.rankHistory.findFirst({
+      where: { id: rankCheckId, shop, keyword: query, engine }, select: { id: true },
+    }))) return json({ error: "Refresh the check and choose a product before updating." }, { status: 409 });
 
     const settings = await getMonthlyShopSettings(shop);
     const maxOpt = PLAN_LIMITS[settings.plan] ?? 5;
@@ -516,6 +529,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await prisma.productGeoRecord.upsert({
       where: { shop_productId: { shop, productId: target.id } },
       update: {
+        schemaScoreBefore: auditProductGeo(target).score,
+        schemaScoreAfter: audit.score,
         geoScore: audit.score,
         issuesJson: JSON.stringify(audit.issues),
         aiSummary: llmOutput.aiSummary,
@@ -530,6 +545,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         productId: target.id,
         title: target.title,
         handle: target.handle,
+        schemaScoreBefore: auditProductGeo(target).score,
+        schemaScoreAfter: audit.score,
         geoScore: audit.score,
         issuesJson: JSON.stringify(audit.issues),
         aiSummary: llmOutput.aiSummary,
@@ -556,7 +573,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const skipSim = formData.get("skipSim") === "true";
     if (skipSim) {
       return json({
-        fixMessage: `Applied fix: synced verified price (${target.price} ${target.currencyCode}) & grounded JSON-LD/FAQs for "${target.title}". Run a live re-audit after search engines re-crawl to verify the external discrepancy is resolved.`,
+        fixMessage: rankCheckId ? "Updated JSON-LD and FAQs for " + target.title + ". Repeat the same check after the page is reindexed." : `Applied fix: synced verified price (${target.price} ${target.currencyCode}) & grounded JSON-LD/FAQs for "${target.title}". Run a live re-audit after search engines re-crawl to verify the external discrepancy is resolved.`,
         undoSnapshot,
       });
     }
@@ -693,12 +710,13 @@ export default function CitationLabPage() {
   const [alertEmail, setAlertEmail] = useState(data.weeklyReportEmail);
   const [alertsEnabled, setAlertsEnabled] = useState(data.weeklyReportEnabled);
   const [query, setQuery] = useState(data.initialQuery);
-  const [brandOrDomain, setBrandOrDomain] = useState(
-    data.shop.replace(".myshopify.com", "")
-  );
-  const [engine, setEngine] = useState<CitationEngine>("perplexity");
+  const initialCheck = [...data.opportunities, ...data.rankHistory].find(row => row.keyword === data.initialQuery);
+  const [brandOrDomain, setBrandOrDomain] = useState(initialCheck?.brandOrDomain || data.shop.replace(".myshopify.com", ""));
+  const [engine, setEngine] = useState<CitationEngine>((initialCheck?.engine as CitationEngine) || "perplexity");
   const bridge = useAppBridge();
   const [picked, setPicked] = useState<{productId: string; title: string} | null>(null);
+  const [rankPick, setRankPick] = useState<{ checkId: string; productId: string; title: string } | null>(null);
+  const [rankPickerError, setRankPickerError] = useState(false);
   const [pickerError, setPickerError] = useState(false);
   const [auditProductId, setAuditProductId] = useState(
     data.storeProducts[0]?.productId || ""
@@ -731,7 +749,13 @@ export default function CitationLabPage() {
   const sim: CitationSimulationResult | null =
     actionData && "result" in actionData ? actionData.result : null;
   const liveRank: LiveAiRankResult | null =
-    actionData && "liveRank" in actionData ? actionData.liveRank : null;
+    actionData && "liveRank" in actionData && actionData.checkedEngine === engine &&
+    actionData.liveRank.query === query.trim() && actionData.liveRank.brandOrDomain === brandOrDomain.trim()
+      ? actionData.liveRank : null;
+  const resultCheck = actionData && "checkId" in actionData ? actionData : null;
+  const selectedRankProduct = rankPick && resultCheck && rankPick.checkId === resultCheck.checkId ? rankPick : null;
+  const suggested = data.opportunities.find(o => o.keyword === liveRank?.query &&
+    o.brandOrDomain === liveRank.brandOrDomain && o.engine === resultCheck?.checkedEngine);
   const hallucinationAudit: HallucinationAuditResult | null =
     actionData && "hallucinationAudit" in actionData
       ? actionData.hallucinationAudit
@@ -761,12 +785,14 @@ export default function CitationLabPage() {
   };
 
   const handleApplyFixFromRank = () => {
-    if (!liveRank) return;
+    if (!liveRank || !selectedRankProduct || !resultCheck) return;
     const fd = new FormData();
     fd.append("intent", "apply_fix");
+    fd.append("skipSim", "true");
+    fd.append("rankCheckId", resultCheck.checkId);
     fd.append("query", liveRank.query);
-    fd.append("engine", engine);
-    fd.append("productId", auditProductId);
+    fd.append("engine", resultCheck.checkedEngine);
+    fd.append("productId", selectedRankProduct.productId);
     fd.append("productTitle", "");
     fd.append(
       "missingSignals",
@@ -1291,12 +1317,45 @@ export default function CitationLabPage() {
             </BlockStack>
           </Card>
         )}
-        <div className="rp-panel">
+        <Card>
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">{isZh ? "值得复查的搜索词" : "Search opportunities"}</Text>
+            <Text as="p" variant="bodySm" tone="subdued">
+              {isZh ? "根据套餐可见的近 30 天检查和最近更新的 250 条商品记录匹配。优先展示位置下降的词，不代表搜索量。" :
+                "Based on your plan’s visible checks from the last 30 days and up to 250 recently updated product records. Drops appear first. Search volume is unknown."}
+            </Text>
+            {!data.opportunities.length && <p>{isZh ?
+              "暂无明确匹配。用商品名称和买家关心的特征检查一次，再用相同条件复查。" :
+              "No clear matches yet. Try a product name with a feature buyers care about, then repeat the same check."}</p>}
+            {data.opportunities.map(o => (
+              <div key={JSON.stringify([o.keyword, o.brandOrDomain, o.engine])} style={{ borderTop: "1px solid #ddd", paddingTop: 12, overflowWrap: "anywhere" }}>
+                <BlockStack gap="200">
+                  <strong>{o.keyword} · {o.brandOrDomain} · {o.engine}</strong>
+                  <p>{o.checked} UTC · {o.previous !== null && "#" + o.previous + " → "}
+                    {o.rank === null ? (isZh ? "未确认位置" : "Position unconfirmed") : "#" + o.rank}</p>
+                  <p>{o.title} · {o.geoScore}/100 · {isZh ? "匹配词" : "Matched terms"} · {o.matched.join(", ")}</p>
+                  <p>{o.priceStale ? (isZh ? "价格已变动，请先核对 Shopify 售价和商品页。" : "Price changed. Check Shopify and the published offer first.") : o.issue}</p>
+                  <InlineStack gap="200">
+                    <Button url={"https://admin.shopify.com/store/" + data.shop.replace(".myshopify.com", "") +
+                      "/products/" + o.productId.split("/").pop()} target="_blank">{isZh ? "查看商品" : "Review product"}</Button>
+                    <Button disabled={isSubmitting} onClick={() => {
+                      setQuery(o.keyword);
+                      setBrandOrDomain(o.brandOrDomain);
+                      setEngine(o.engine as CitationEngine);
+                      document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+                    }}>{isZh ? "填入复查条件（免费）" : "Load check settings (free)"}</Button>
+                  </InlineStack>
+                </BlockStack>
+              </div>
+            ))}
+          </BlockStack>
+        </Card>
+        <div className="rp-panel" id="rank-check">
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
               {isZh
-                ? "🌐 真实全网 AI 排名追踪 & 店铺推荐度评测"
-                : "🌐 Live AI Web Rank Tracker & Citation Simulator"}
+                ? "AI 回答位置与商品诊断"
+                : "AI answer position & catalog readiness"}
             </Text>
             <Text as="p" variant="bodySm" tone="subdued">
               {isZh ? (
@@ -1312,6 +1371,7 @@ export default function CitationLabPage() {
                 </>
               )}
             </Text>
+            <Text as="p" variant="bodySm">{isZh ? "当前引擎" : "Selected engine"} · {engine}</Text>
             <InlineStack gap="300" blockAlign="end" wrap>
               <div style={{ flex: 2 }}>
                 <TextField
@@ -1336,14 +1396,14 @@ export default function CitationLabPage() {
               <Button
                 variant="primary"
                 loading={isSubmitting && activeIntent === "live_rank"}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !query.trim() || !brandOrDomain.trim()}
                 onClick={handleCheckLiveRank}
               >
-                {isZh ? "🌐 查看回答中的位置" : "🌐 Check answer position"}
+                {isZh ? "查看回答中的位置（1 次查询）" : "Check answer position (1 query)"}
               </Button>
               <Button
                 loading={isSubmitting && activeIntent === "simulate"}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !query.trim()}
                 onClick={handleRun}
               >
                 {isZh ? "✦ 店铺 GEO 体检与一键修复" : "✦ Run Store GEO Readiness & Auto-Fix"}
@@ -1359,8 +1419,8 @@ export default function CitationLabPage() {
                 <BlockStack gap="100">
                   <Text as="h3" variant="headingMd">
                     {isZh
-                      ? `“${liveRank.query}” 全网真实 AI 搜索排名`
-                      : `Live Web Search Ranking for “${liveRank.query}”`}
+                      ? `“${liveRank.query}” 在本次回答中的位置`
+                      : `Answer positions for “${liveRank.query}”`}
                   </Text>
                   <Text as="p" variant="bodySm" tone="subdued">
                     {isZh ? "调用引擎：" : "Engine: "}
@@ -1484,18 +1544,35 @@ export default function CitationLabPage() {
                     </div>
                   )}
 
-                  <div>
+                  <BlockStack gap="200">
+                    <InlineStack gap="200">
+                      {suggested && resultCheck && <Button disabled={isSubmitting} onClick={() =>
+                        setRankPick({ checkId: resultCheck.checkId, productId: suggested.productId, title: suggested.title })}>
+                        {isZh ? "选择建议商品" : "Select suggestion"} · {suggested.title}
+                      </Button>}
+                      <Button disabled={isSubmitting} onClick={async () => {
+                        if (!resultCheck) return;
+                        setRankPickerError(false);
+                        try {
+                          const rows = await bridge.resourcePicker({ type: "product", multiple: false, filter: { variants: false } });
+                          const first = rows?.[0];
+                          if (first) setRankPick({ checkId: resultCheck.checkId, productId: first.id, title: first.title });
+                        } catch { setRankPickerError(true); }
+                      }}>{isZh ? "选择要更新的商品" : "Choose product to update"}</Button>
+                    </InlineStack>
+                    {rankPickerError && <p role="alert">{isZh ? "请在 Shopify 后台选择商品。" : "Open the picker in Shopify Admin."}</p>}
+                    {selectedRankProduct && <strong>{selectedRankProduct.title} · {selectedRankProduct.productId.split("/").pop()}</strong>}
                     <Button
                       variant="primary"
                       loading={isSubmitting && activeIntent === "apply_fix"}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || !selectedRankProduct}
                       onClick={handleApplyFixFromRank}
                     >
                       {isZh
-                        ? "✦ 根据建议更新所选商品 (Auto-Fix)"
-                        : "✦ Update selected product using these suggestions"}
+                        ? "更新所选商品的 JSON-LD 和 FAQ（1 次优化）"
+                        : "Update selected JSON-LD and FAQs (1 optimization)"}
                     </Button>
-                  </div>
+                  </BlockStack>
                 </div>
               )}
             </BlockStack>
