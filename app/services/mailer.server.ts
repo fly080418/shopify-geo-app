@@ -71,6 +71,7 @@ export async function sendLeadNotificationEmail(params: {
   email: string;
   storeDomain: string;
   keyword: string;
+  engineLabel?: string;
   lastRank: number | null;
   createdAt?: string;
 }): Promise<MailSendResult> {
@@ -79,7 +80,7 @@ export async function sendLeadNotificationEmail(params: {
   const to = (process.env.LEAD_NOTIFY_EMAIL || fromAddress || "alerts@rankpulsegeo.com").trim();
   if (!to) return { sent: false, skipped: true };
   const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const rankText = params.lastRank ? `#${params.lastRank}` : "not mentioned";
+  const rankText = params.lastRank ? `#${params.lastRank}` : "unconfirmed";
   const when = (params.createdAt || new Date().toISOString()).slice(0, 16).replace("T", " ");
   const adminUrl = `${publicAppUrl()}/admin`;
   const html = `
@@ -91,6 +92,7 @@ export async function sendLeadNotificationEmail(params: {
         <div><strong>Email:</strong> ${escape(params.email)}</div>
         <div><strong>Store:</strong> ${escape(params.storeDomain)}</div>
         <div><strong>Query:</strong> ${escape(params.keyword || "(not provided)")}</div>
+        <div><strong>Engine:</strong> ${escape(params.engineLabel || "No linked report")}</div>
         <div><strong>Rank in check:</strong> ${escape(rankText)}</div>
         <div><strong>Time:</strong> ${escape(when)} UTC</div>
       </div>
@@ -101,7 +103,7 @@ export async function sendLeadNotificationEmail(params: {
       </p>
     </div>
   `;
-  const text = `New /check email lead\nEmail: ${params.email}\nStore: ${params.storeDomain}\nQuery: ${params.keyword || "(not provided)"}\nRank: ${rankText}\nTime: ${when} UTC\n\nAdmin: ${adminUrl}`;
+  const text = `New /check email lead\nEmail: ${params.email}\nStore: ${params.storeDomain}\nQuery: ${params.keyword || "(not provided)"}\nEngine: ${params.engineLabel || "No linked report"}\nRank: ${rankText}\nTime: ${when} UTC\n\nAdmin: ${adminUrl}`;
 
   return sendTransactionalEmail({
     to,

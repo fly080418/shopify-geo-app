@@ -25,7 +25,10 @@ export const links = () => [{ rel: "stylesheet", href: checkStyles }];
 type LiveCheckResult = Awaited<ReturnType<typeof checkLiveAiRank>>;
 type LivePriceAudit = Awaited<ReturnType<typeof auditAiHallucination>>;
 const LIVE_CHECK_CACHE_TTL_MS = 30 * 60 * 1000;
-const liveCheckCache = new TtlCache<{ result: LiveCheckResult; priceAudit: LivePriceAudit | null }>(300);
+const liveCheckCache = new TtlCache<{
+  result: LiveCheckResult; priceAudit: LivePriceAudit | null; crawl: StoreCrawlReadiness;
+  checkedAt: string; reportId: string; keyword: string;
+}>(300);
 
 export const meta: MetaFunction = () => {
   const title = "Free AI Search Visibility Checker for Shopify Stores | RankPulse";
@@ -132,12 +135,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const storeDomain = sanitizeInput(String(fd.get("storeDomain") || ""), 100).toLowerCase();
     const keyword = sanitizeInput(String(fd.get("keyword") || ""), 80);
     const consent = String(fd.get("consent") || "") === "on";
-    const lastRankRaw = String(fd.get("lastRank") || "").trim();
-    const parsedRank = lastRankRaw ? Number(lastRankRaw) : NaN;
-    const lastRank =
-      Number.isInteger(parsedRank) && parsedRank >= 1 && parsedRank <= 50
-        ? parsedRank
-        : null;
+    const reportId = String(fd.get("reportId") || "").slice(0, 100);
 
     if (!consent) {
       return json(
@@ -199,24 +197,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     }
 
-    // 利用 @@unique([email, storeDomain]) 原子 upsert，如旧库约束尚未就绪则降级 updateMany/create
-    try {
-      await prisma.waitlistLead.upsert({
-        where: { email_storeDomain: { email, storeDomain } },
-        update: { keyword, lastRank },
-        create: { email, storeDomain, keyword, lastRank },
+    // Only persisted evidence can supply an engine name or a ranking.
+    const observation = reportId ? await prisma.publicReport.findFirst({
+      where: { id: reportId, storeDomain, keyword },
+      select: { engineLabel: true, rank: true, createdAt: true },
+    }) : null;
+    const lastRank = observation?.rank ?? null;
+    const lead = { email, storeDomain, keyword, lastRank };
+    // Older installations can have duplicate rows if the unique-index migration was skipped.
+    const isNew = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify([email, storeDomain])}, 0))`;
+      const updated = await tx.waitlistLead.updateMany({
+        where: { email, storeDomain }, data: { keyword, lastRank },
       });
-    } catch {
-      const updated = await prisma.waitlistLead.updateMany({
-        where: { email, storeDomain },
-        data: { keyword, lastRank },
-      });
-      if (updated.count === 0) {
-        await prisma.waitlistLead.create({
-          data: { email, storeDomain, keyword, lastRank },
-        });
-      }
-    }
+      if (updated.count) return false;
+      const inserted = await tx.waitlistLead.createMany({ data: [lead], skipDuplicates: true });
+      return inserted.count > 0;
+    });
 
     // 5% 抽样清理超过 12 个月（365 天）的历史 Waitlist 线索，兑现隐私政策保留期承诺
     if (Math.random() < 0.05) {
@@ -226,45 +223,30 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         .catch(() => {});
     }
 
-    const topBrandsRaw = sanitizeInput(String(fd.get("topBrands") || ""), 200);
-    const topBrandsList = topBrandsRaw
-      ? topBrandsRaw.split("|").map((s) => s.trim()).filter(Boolean).slice(0, 3)
-      : [];
-    const citationsCount = Math.min(8, Math.max(0, Number(fd.get("citationsCount") || 0) || 0));
-    const observedLeader = topBrandsList[0] || "the top recommended brands";
-    const observedCompetitors = topBrandsList.length > 0 ? topBrandsList.join(", ") : "current category leaders";
-
     const tailoredChecklist = [
-      lastRank
-        ? `For "${keyword}", ${storeDomain} appeared at position #${lastRank} in this Perplexity observation (alongside ${observedCompetitors}). Strengthen Product JSON-LD Offer price, currency, and stock signals to defend and lift your position.`
-        : `For "${keyword}", ${storeDomain} was not mentioned while Perplexity surfaced ${observedCompetitors}. Publish grounded Product + Offer JSON-LD on your flagship SKU matching "${keyword}".`,
-      `Study why ${observedLeader} was cited in this observation: add concise, factual buyer Q&A (FAQPage schema) directly answering "${keyword}" on your product page.`,
-      citationsCount > 0
-        ? `This live answer drew from ${citationsCount} web citation(s). Ensure your canonical product URL on ${storeDomain} exposes clean structured metadata and descriptive ImageObject alt-text so AI crawlers cite your store directly.`
-        : `Ensure your canonical product URLs on ${storeDomain} are publicly crawlable with verified pricing and descriptive ImageObject alt-text.`,
-      `After updating your Shopify storefront, run a live blind re-audit on "${keyword}" to verify whether external AI engines reflect your updated product facts.`,
+      ...(observation ? [
+        observation.engineLabel + " · " + observation.createdAt.toISOString() + " · " + storeDomain +
+        (lastRank === null ? " had no confirmed position" : " appeared at #" + lastRank) +
+        ' for "' + keyword + '".',
+      ] : []),
+      "Compare the public price, currency and stock status with the Product and Offer data on your product page.",
+      "Answer common buyer questions with verified specifications and policies.",
+      "Check that the canonical product URL is crawlable and images have descriptive alt text.",
+      "After indexing, repeat the same search with the same engine and compare the sources.",
     ];
-
-    // 异步发送真实修复清单邮件（需配置 RESEND_API_KEY；未配置时安全跳过）
-    sendCheckChecklistEmail({
-      to: email,
-      storeDomain,
-      keyword: keyword || storeDomain,
-      checklist: tailoredChecklist,
-    }).catch(() => {});
-
-    // 同步给站长/运营发一封新线索通知（LEAD_NOTIFY_EMAIL，默认取 MAIL_FROM 地址）
-    sendLeadNotificationEmail({
-      email,
-      storeDomain,
-      keyword,
-      lastRank,
-      createdAt: new Date().toISOString(),
-    }).catch(() => {});
+    const [delivery, notification] = await Promise.allSettled([
+      sendCheckChecklistEmail({ to: email, storeDomain, keyword: keyword || storeDomain, checklist: tailoredChecklist }),
+      isNew ? sendLeadNotificationEmail({ ...lead, engineLabel: observation?.engineLabel, createdAt: new Date().toISOString() }) : null,
+    ]);
+    const emailSent = delivery.status === "fulfilled" && delivery.value?.sent === true;
+    if (!emailSent) logWarn("check.checklist_not_sent", {});
+    if (isNew && (notification.status === "rejected" || !notification.value?.sent))
+      logWarn("check.lead_notification_not_sent", {});
 
     return json({
       ok: true,
       step: "waitlist_joined" as const,
+      emailSent,
       email,
       storeDomain,
       actionChecklist: tailoredChecklist,
@@ -355,66 +337,69 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
     }
 
-    let budgetClaimed: { count: number };
-    try {
-      budgetClaimed = await prisma.publicCheckDay.updateMany({
-        where: { day: dailyKey, count: { lt: maxDaily } },
-        data: { count: { increment: 1 } },
-      });
-    } catch (dbErr) {
-      if (!bypassLimit) {
-        await prisma.publicCheckDay
-          .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
-          .catch(() => {});
+    const selectedEngineRaw = String(fd.get("engine") || "perplexity").toLowerCase();
+    const selectedEngine: CitationEngine = selectedEngineRaw === "chatgpt" ? "chatgpt" : "perplexity";
+    const sampleProductRaw = sanitizeInput(String(fd.get("sampleProduct") || ""), 100);
+
+    const keywordAutoDetected = !keyword;
+
+    const sample = samplePrice(sampleProductRaw);
+    const parsedSampleTitle = sample?.title ?? "";
+    const parsedSamplePrice = sample?.price ?? "";
+
+    const liveCacheKey = JSON.stringify([
+      selectedEngine,
+      storeDomain.toLowerCase(),
+      keyword.trim().toLowerCase(),
+      parsedSampleTitle,
+      parsedSamplePrice,
+    ]);
+    const cachedLive = liveCheckCache.get(liveCacheKey);
+    // Keep the IP throttle on all requests. Only a cache miss buys a live observation.
+    if (!cachedLive) {
+      let budgetClaimed: { count: number };
+      try {
+        budgetClaimed = await prisma.publicCheckDay.updateMany({
+          where: { day: dailyKey, count: { lt: maxDaily } },
+          data: { count: { increment: 1 } },
+        });
+      } catch (dbErr) {
+        if (!bypassLimit) {
+          await prisma.publicCheckDay
+            .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+            .catch(() => {});
+        }
+        logError("check.daily_budget", dbErr);
+        return json(
+          {
+            ok: false,
+            step: "error" as const,
+            error: "Service temporarily unavailable. Please try again in a moment.",
+          },
+          { status: 503 }
+        );
       }
-      logError("check.daily_budget", dbErr);
-      return json(
-        {
-          ok: false,
-          step: "error" as const,
-          error: "Service temporarily unavailable. Please try again in a moment.",
-        },
-        { status: 503 }
-      );
-    }
-    if (budgetClaimed.count === 0) {
-      // 退还刚扣的单 IP 计数
-      if (!bypassLimit) {
-        await prisma.publicCheckDay
-          .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
-          .catch(() => {});
+      if (budgetClaimed.count === 0) {
+        // 退还刚扣的单 IP 计数
+        if (!bypassLimit) {
+          await prisma.publicCheckDay
+            .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
+            .catch(() => {});
+        }
+        return json(
+          {
+            ok: false,
+            step: "error" as const,
+            error: "Today's free live check quota is full. Join the waitlist below to get notified when your slot opens.",
+          },
+          { status: 429 }
+        );
       }
-      return json(
-        {
-          ok: false,
-          step: "error" as const,
-          error: "Today's free live check quota is full. Join the waitlist below to get notified when your slot opens.",
-        },
-        { status: 429 }
-      );
+
     }
-
     try {
-      const selectedEngineRaw = String(fd.get("engine") || "perplexity").toLowerCase();
-      const selectedEngine: CitationEngine = selectedEngineRaw === "chatgpt" ? "chatgpt" : "perplexity";
-      const sampleProductRaw = sanitizeInput(String(fd.get("sampleProduct") || ""), 100);
-
-      const crawl = await crawlStoreAiReadiness(storeDomain);
-      const effectiveKeyword = keyword || crawl.suggestedKeyword;
-      const keywordAutoDetected = !keyword;
-
-      const sample = samplePrice(sampleProductRaw);
-      const parsedSampleTitle = sample?.title ?? "";
-      const parsedSamplePrice = sample?.price ?? "";
-
-      const liveCacheKey = [
-        selectedEngine,
-        storeDomain.toLowerCase(),
-        effectiveKeyword.trim().toLowerCase(),
-        parsedSampleTitle,
-        parsedSamplePrice,
-      ].join("|");
-      const cachedLive = liveCheckCache.get(liveCacheKey);
+      const crawl = cachedLive?.crawl ?? await crawlStoreAiReadiness(storeDomain);
+      const effectiveKeyword = cachedLive?.keyword ?? (keyword || crawl.suggestedKeyword);
       let result: LiveCheckResult;
       let priceAudit: LivePriceAudit | null;
       if (cachedLive) {
@@ -455,7 +440,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               }).catch(() => null)
             : Promise.resolve(null),
         ]);
-        liveCheckCache.set(liveCacheKey, { result, priceAudit }, LIVE_CHECK_CACHE_TTL_MS);
+
       }
 
       const top3 = result.topResults.slice(0, 5).map((b) => ({
@@ -468,30 +453,39 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         "Model-inferred gap: ensure Product JSON-LD and verified Offer price signals are clearly exposed.";
 
       // 持久化为可分享公开评分卡 (/report/:id)，支持用户主动分享裂变获客
-      let reportId = "";
-      try {
-        const saved = await prisma.publicReport.create({
-          data: {
-            storeDomain,
-            keyword: effectiveKeyword,
-            rank: result.yourRank,
-            engineLabel: result.engineLabel,
-            summary: result.summary,
-            rawAnswer: result.rawAnswer,
-            top3Json: JSON.stringify(top3),
-            citationsJson: JSON.stringify(result.citations || []),
-            gapPreview,
-          },
-          select: { id: true },
-        });
-        reportId = saved.id;
-        // 2% 抽样清理 90 天前的旧公开评分卡（命中 createdAt 索引）
-        if (Math.random() < 0.02) {
-          const cutoff90d = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-          prisma.publicReport.deleteMany({ where: { createdAt: { lt: cutoff90d } } }).catch(() => {});
+      const checkedAt = cachedLive?.checkedAt ?? new Date().toISOString();
+      let reportId = cachedLive?.reportId ?? "";
+      if (!reportId) {
+        try {
+          const saved = await prisma.publicReport.create({
+            data: {
+              storeDomain,
+              keyword: effectiveKeyword,
+              createdAt: new Date(checkedAt),
+              rank: result.yourRank,
+              engineLabel: result.engineLabel,
+              summary: result.summary,
+              rawAnswer: result.rawAnswer,
+              top3Json: JSON.stringify(top3),
+              citationsJson: JSON.stringify(result.citations || []),
+              gapPreview,
+            },
+            select: { id: true },
+          });
+          reportId = saved.id;
+          // 2% 抽样清理 90 天前的旧公开评分卡（命中 createdAt 索引）
+          if (Math.random() < 0.02) {
+            const cutoff90d = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+            prisma.publicReport.deleteMany({ where: { createdAt: { lt: cutoff90d } } }).catch(() => {});
+          }
+        } catch (saveErr) {
+          logError("check.report_save", saveErr);
         }
-      } catch (saveErr) {
-        logError("check.report_save", saveErr);
+      }
+      if (!cachedLive) {
+        liveCheckCache.set(liveCacheKey, { result, priceAudit, crawl, checkedAt, reportId, keyword: effectiveKeyword }, LIVE_CHECK_CACHE_TTL_MS);
+      } else if (reportId) {
+        cachedLive.reportId = reportId;
       }
 
       return json({
@@ -500,7 +494,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         storeDomain,
         keyword: effectiveKeyword,
         keywordAutoDetected,
-        checkedAt: new Date().toISOString(),
+        checkedAt,
+        cached: Boolean(cachedLive),
         reportId,
         crawl,
         priceAudit,
@@ -517,7 +512,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     } catch (err) {
       // 上游失败时原子退还单 IP 计数与全局日预算
-      const refunds: Promise<unknown>[] = [
+      const refunds: Promise<unknown>[] = cachedLive ? [] : [
         prisma.publicCheckDay
           .updateMany({ where: { day: dailyKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
           .catch(() => {}),
@@ -589,6 +584,7 @@ export default function PublicAiVisibilityCheck() {
     keyword: string;
     keywordAutoDetected?: boolean;
     checkedAt: string;
+    cached: boolean;
     reportId?: string;
     crawl?: StoreCrawlReadiness;
     priceAudit?: {
@@ -612,6 +608,7 @@ export default function PublicAiVisibilityCheck() {
   } | null>(null);
 
   const [unlockedChecklist, setUnlockedChecklist] = useState<string[] | null>(null);
+  const [emailSent, setEmailSent] = useState(false);
   const [joinedEmail, setJoinedEmail] = useState("");
 
   useEffect(() => {
@@ -622,6 +619,7 @@ export default function PublicAiVisibilityCheck() {
         keyword: actionData.keyword,
         keywordAutoDetected: actionData.keywordAutoDetected,
         checkedAt: actionData.checkedAt,
+        cached: actionData.cached,
         reportId: actionData.reportId,
         crawl: actionData.crawl,
         priceAudit: (actionData as { priceAudit?: typeof lastChecked extends null ? never : NonNullable<typeof lastChecked>["priceAudit"] }).priceAudit ?? null,
@@ -634,6 +632,7 @@ export default function PublicAiVisibilityCheck() {
     } else if (actionData.ok && actionData.step === "waitlist_joined") {
       setUnlockedChecklist(actionData.actionChecklist);
       setJoinedEmail(actionData.email);
+      setEmailSent(actionData.emailSent);
     }
   }, [actionData]);
 
@@ -745,9 +744,8 @@ export default function PublicAiVisibilityCheck() {
             <span className="rp-gradient-text">your competitors?</span>
           </h1>
           <p className="rp-fade-up" style={{ fontSize: 16, color: "#475569", maxWidth: 650, margin: "0 auto", lineHeight: 1.65 }}>
-            Enter your store domain for a free 15-second live audit. We crawl your{" "}
-            <strong style={{ color: "#0F172A" }}>robots.txt, no-JS price markup &amp; JSON-LD</strong>, then run a live
-            Perplexity search to show who takes the top 5 slots and which sources AI cites.
+            Check how ChatGPT or Perplexity represents your store. Review sources, pricing and storefront markup.
+            Identical requests can reuse a result for up to 30 minutes. The report shows the observation time.
           </p>
         </div>
 
@@ -972,34 +970,15 @@ export default function PublicAiVisibilityCheck() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                 <span style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", display: "flex", alignItems: "center", gap: 8 }}>
                   <span className="rp-pulse-dot" style={{ width: 8, height: 8, borderRadius: 999, background: "#10B981", display: "inline-block" }} />
-                  Live AI &amp; Storefront Audit in Progress
+                  Checking your storefront and AI results
                 </span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: "#047857", fontVariantNumeric: "tabular-nums" }}>
                   {scanElapsed.toFixed(1)}s
                 </span>
               </div>
-              <div style={{ height: 6, borderRadius: 999, background: "#E2E8F0", overflow: "hidden", marginBottom: 12 }}>
-                <div
-                  className="rp-shimmer-bar"
-                  style={{
-                    height: "100%",
-                    width: `${Math.min(94, Math.max(12, scanElapsed * 9))}%`,
-                    borderRadius: 999,
-                    transition: "width 0.2s ease",
-                  }}
-                />
-              </div>
-              <div style={{ display: "grid", gap: 6, fontSize: 12 }}>
-                <div style={{ color: scanElapsed >= 2.2 ? "#047857" : "#0F172A", fontWeight: scanElapsed >= 2.2 ? 700 : 600 }}>
-                  {scanElapsed >= 2.2 ? "✓" : "●"} Reading robots.txt &amp; raw no-JS storefront HTML…
-                </div>
-                <div style={{ color: scanElapsed >= 4.5 ? "#047857" : scanElapsed >= 2.2 ? "#0F172A" : "#94A3B8", fontWeight: scanElapsed >= 4.5 ? 700 : 500 }}>
-                  {scanElapsed >= 4.5 ? "✓" : scanElapsed >= 2.2 ? "●" : "○"} Inspecting JSON-LD price signals &amp; /agents.md…
-                </div>
-                <div style={{ color: scanElapsed >= 4.5 ? "#0F172A" : "#94A3B8", fontWeight: scanElapsed >= 4.5 ? 600 : 400 }}>
-                  {scanElapsed >= 4.5 ? "●" : "○"} Querying live Perplexity web search &amp; extracting Top 5 competitors…
-                </div>
-              </div>
+              <p role="status" style={{ fontSize: 13, color: "#475569" }}>
+                Looking for a recent observation or running a new check. Results will show the engine and time.
+              </p>
             </div>
           )}
 
@@ -1105,7 +1084,7 @@ export default function PublicAiVisibilityCheck() {
               {/* Left: Simulated AI Answer */}
               <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 14, padding: 18, border: "1px solid rgba(255,255,255,0.1)" }}>
                 <div style={{ fontSize: 11, color: "#94A3B8", fontWeight: 600, marginBottom: 8 }}>
-                  Perplexity / ChatGPT Shopping Answer
+                  Simulated shopping answer · Example only
                 </div>
                 <div style={{ fontSize: 14, lineHeight: 1.6, color: "#F1F5F9", marginBottom: 12 }}>
                   {demoAfter ? (
@@ -1176,7 +1155,7 @@ export default function PublicAiVisibilityCheck() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid #F1F5F9" }}>
               <div>
                 <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>
-                  Live Observation · {lastChecked.report.engineLabel} · {lastChecked.checkedAt.slice(0, 16).replace("T", " ")} UTC
+                  {lastChecked.cached ? "Cached observation (up to 30 min)" : "Live observation"} · {lastChecked.report.engineLabel} · {lastChecked.checkedAt.slice(0, 16).replace("T", " ")} UTC
                 </div>
                 <h2 style={{ margin: "4px 0 0", fontSize: 22, fontWeight: 900, color: "#0F172A", letterSpacing: "-0.02em" }}>
                   {lastChecked.storeDomain} <span style={{ color: "#64748B", fontWeight: 500, fontSize: 16 }}>for &ldquo;{lastChecked.keyword}&rdquo;</span>
@@ -1463,7 +1442,7 @@ export default function PublicAiVisibilityCheck() {
             {(lastChecked.report.summary || lastChecked.report.citations.length > 0) && (
               <div style={{ marginBottom: 22, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
-                  Live Observation Summary &amp; Cited Sources
+                  Observation summary and cited sources
                 </div>
                 {lastChecked.report.summary && (
                   <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: lastChecked.report.citations.length > 0 ? 10 : 0 }}>
@@ -1553,7 +1532,7 @@ export default function PublicAiVisibilityCheck() {
                 {lastChecked.report.rawAnswer && (
                   <details style={{ marginTop: 6 }}>
                     <summary style={{ fontSize: 12, color: "#475569", cursor: "pointer", fontWeight: 700 }}>
-                      View Raw Perplexity Response Payload
+                      View original AI response
                     </summary>
                     <pre
                       style={{
@@ -1696,9 +1675,7 @@ export default function PublicAiVisibilityCheck() {
                   <input type="hidden" name="intent" value="join_waitlist" />
                   <input type="hidden" name="storeDomain" value={lastChecked.storeDomain} />
                   <input type="hidden" name="keyword" value={lastChecked.keyword} />
-                  <input type="hidden" name="lastRank" value={lastChecked.report.rank ?? ""} />
-                  <input type="hidden" name="topBrands" value={lastChecked.report.top3.map((b) => b.brand).join("|")} />
-                  <input type="hidden" name="citationsCount" value={String(lastChecked.report.citations.length)} />
+                  <input type="hidden" name="reportId" value={lastChecked.reportId} />
                   <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                     <input
                       type="email"
@@ -1763,6 +1740,7 @@ export default function PublicAiVisibilityCheck() {
                   ✓ You&apos;re on the Waitlist ({joinedEmail}) — Fix Checklist Unlocked
                 </div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#0F172A", marginBottom: 6 }}>
+                  {!emailSent && <p role="status">Email could not be sent. Save your checklist below.</p>}
                   Recommended Shopify GEO Actions:
                 </div>
                 <ul style={{ margin: 0, paddingLeft: 18, color: "#334155", fontSize: 13, lineHeight: 1.7 }}>

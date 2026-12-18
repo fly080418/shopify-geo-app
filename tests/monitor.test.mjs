@@ -2,7 +2,7 @@ import { catalogSignals, compareSignals, rankWritingFocus } from "../app/service
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compareQuote, samplePrice } from "../app/services/price-evidence.ts";
-import { allocateCredits, verifiedPack } from "../app/services/credit-policy.ts";
+import { allocateCredits, imageCost, verifiedPack } from "../app/services/credit-policy.ts";
 
 const url = "https://www.example.com/en/products/chair?variant=7";
 const product = { price: "99.00", currencyCode: "USD", handle: "chair" };
@@ -573,4 +573,11 @@ test("weekly outcomes exclude end-boundary checks and inactive updates", () => {
   assert.match(report(100, [base])[1], /awaiting recheck/);
   const lines = report(120, [outcomeCheck("future", 200, 1), outcomeCheck("new", 120, null), base]);
   assert.match(lines[1], /#4 → unconfirmed · 1\/1 → 0\/1/);
+});
+
+test("image cost scales with the selected quality and batch size", () => {
+  assert.equal(imageCost("1K"), 1);
+  assert.equal(imageCost("2K"), 2);
+  assert.equal(imageCost("2K", 3), 6);
+  assert.equal(imageCost("1K", 0), 0);
 });

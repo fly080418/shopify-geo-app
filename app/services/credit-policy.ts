@@ -18,3 +18,7 @@ export function verifiedPack<T extends { priceUsd: number; credits: number }>(
       purchase.price?.currencyCode !== "USD") return null;
   return packs.find(pack => Number(purchase.price?.amount) === pack.priceUsd) ?? null;
 }
+
+export function imageCost(quality: "1K" | "2K", count = 1) {
+  return (quality === "2K" ? 2 : 1) * count;
+}

@@ -1,5 +1,5 @@
 import { claimImageCredits, refundImageCredits } from "../services/image-credits.server";
-import { verifiedPack } from "../services/credit-policy";
+import { imageCost, verifiedPack } from "../services/credit-policy";
 import { useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
@@ -282,7 +282,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const quality: "1K" | "2K" = String(formData.get("quality") || "2K") === "1K" ? "1K" : "2K";
-  const creditCost = quality === "2K" ? 2 : 1;
+  const creditCost = imageCost(quality);
 
   if (intent === "batch_studio_optimize") {
     const settings = await getMonthlyShopSettings(shop);
@@ -305,7 +305,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, maxItems);
+      .slice(0, 3);
+    if (productIds.length > maxItems) {
+      return json({ ok: false, error: "Not enough credits for the selected batch. Select fewer products or use 1K." }, 403);
+    }
     const templateId = String(formData.get("templateId") || "studio_white");
     const customPrompt = String(formData.get("customPrompt") || "");
     const customNote = String(formData.get("customNote") || "");
@@ -369,7 +372,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({
       ok: true,
       batchResults,
-      message: `Batch optimized ${batchResults.length} product images (2K PNG)${
+      message: `Batch optimized ${batchResults.length} product images (${quality})${
         autoSync ? " and synced to Shopify galleries" : ""
       }!`,
     });
@@ -439,8 +442,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         size: result.size,
         model: result.model,
         message: synced
-          ? `1-Click Smart Optimize complete! Generated 2K "${bestConcept?.title}" image and synced to Shopify gallery!`
-          : `1-Click Smart Optimize complete! Generated 2K "${bestConcept?.title}" image — click Sync to apply to Shopify.`,
+          ? `1-Click Smart Optimize complete! Generated ${quality} "${bestConcept?.title}" image and synced to Shopify gallery!`
+          : `1-Click Smart Optimize complete! Generated ${quality} "${bestConcept?.title}" image — click Sync to apply to Shopify.`,
       });
     } catch (err) {
       await refundImageCredits(shop, claimed);
@@ -586,7 +589,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       generatedUrl: result.imageUrl,
       size: result.size,
       model: result.model,
-      message: `Generated 2K product image (${result.size}) with Seedream!`,
+      message: `Generated ${quality} product image (${result.size}) with Seedream!`,
     });
   } catch (err) {
       await refundImageCredits(shop, claimed);
@@ -665,7 +668,7 @@ export default function AiImageStudioPage() {
             url,
             templateId: selectedTemplateId,
             productId: pid,
-            size: actionData.size || "2K",
+            size: actionData.size || "—",
           },
           ...prev,
         ].slice(0, 6);
@@ -772,6 +775,8 @@ export default function AiImageStudioPage() {
   };
 
   const remainingCredits = Math.max(0, data.imageGenLimit - data.imageGenCount);
+  const insufficient = remainingCredits < imageCost(quality);
+  const batchCost = imageCost(quality, batchSelectedIds.length);
 
   return (
     <Page
@@ -912,6 +917,10 @@ export default function AiImageStudioPage() {
               </button>
             </div>
 
+            {insufficient && <p role="status" style={{ color: "#92400e" }}>
+              {remainingCredits === 1 ? (isZh ? "2K 需要 2 积分。切换到 1K 即可继续。" : "2K needs 2 credits. Switch to 1K to continue.") :
+                (isZh ? "没有可用积分，请补充积分或升级套餐。" : "No credits left. Add credits or upgrade your plan.")}
+            </p>}
             {studioMode === "quick" ? (
             /* 一键智能优化主图（全自动：分析头部拍法 + Seedream 5.5 出图 + 可选自动同步 Shopify） */
             <div
@@ -945,14 +954,14 @@ export default function AiImageStudioPage() {
               <button
                 type="button"
                 className="rp-btn-primary"
-                disabled={isBusy || !selectedProduct || !data.hasApiKey || remainingCredits <= 0}
+                disabled={isBusy || !selectedProduct || !data.hasApiKey || insufficient}
                 onClick={handleOneClickOptimize}
                 style={{ width: "100%", padding: "11px 16px", fontSize: 14 }}
               >
                 {isBusy && activeIntent === "one_click_optimize"
                   ? isZh
-                    ? "正在自动分析头部风格并生成 2K 主图（约 20 秒）..."
-                    : "Analyzing leaders & generating 2K photo (~20s)..."
+                    ? `正在自动分析头部风格并生成 ${quality} 主图（约 20 秒）...`
+                    : `Analyzing leaders & generating ${quality} photo (~20s)...`
                   : isZh
                     ? "生成商品图"
                     : "Generate product photo"}
@@ -1007,6 +1016,10 @@ export default function AiImageStudioPage() {
                     );
                   })}
                 </div>
+                {batchCost > 0 && <p role="status">
+                  {isZh ? "本批需要 " + batchCost + " 积分" : "Batch cost: " + batchCost + " credits"}
+                  {batchCost > remainingCredits && (isZh ? " · 积分不足，请减少所选商品" : " · Not enough credits. Select fewer items.")}
+                </p>}
                 <button
                   type="button"
                   className="rp-btn-secondary"
@@ -1014,15 +1027,15 @@ export default function AiImageStudioPage() {
                     isBusy ||
                     batchSelectedIds.length === 0 ||
                     !data.hasApiKey ||
-                    remainingCredits <= 0
+                    remainingCredits < batchCost
                   }
                   onClick={handleBatchStudioOptimize}
                   style={{ width: "100%", fontSize: 13 }}
                 >
                   {isBusy && activeIntent === "batch_studio_optimize"
                     ? isZh
-                      ? `正在批量生成 ${batchSelectedIds.length} 张 2K 主图...`
-                      : `Batch generating ${batchSelectedIds.length} 2K images...`
+                      ? `正在批量生成 ${batchSelectedIds.length} 张 ${quality} 主图...`
+                      : `Batch generating ${batchSelectedIds.length} ${quality} images...`
                     : isZh
                       ? `批量优化已选 ${batchSelectedIds.length} 个商品主图`
                       : `Batch Optimize ${batchSelectedIds.length} Selected Images`}
@@ -1251,21 +1264,21 @@ export default function AiImageStudioPage() {
             <button
               type="button"
               className="rp-btn-primary"
-              disabled={isBusy || !selectedProduct || !data.hasApiKey || remainingCredits <= 0}
+              disabled={isBusy || !selectedProduct || !data.hasApiKey || insufficient}
               onClick={handleGenerate}
               style={{ width: "100%", padding: "12px 16px", fontSize: 14 }}
             >
-              {remainingCredits <= 0
+              {remainingCredits === 0
                 ? isZh
                   ? "图片额度已用完 — 请升级套餐"
                   : "Image Credits Used Up — Upgrade Plan"
                 : isBusy && activeIntent === "generate"
                 ? isZh
-                  ? "✦ Seedream 5.5 正在生成 2K 高清图（约 15 秒）..."
-                  : "✦ Generating 2K Image with Seedream 5.5 (~15s)..."
+                  ? `✦ Seedream 5.5 正在生成 ${quality} 高清图（约 15 秒）...`
+                  : `✦ Generating ${quality} Image with Seedream 5.5 (~15s)...`
                 : isZh
-                  ? "✦ 按所选模板生成 2K 优化图"
-                  : "✦ Generate 2K Optimized Product Image"}
+                  ? `✦ 按所选模板生成 ${quality} 优化图`
+                  : `✦ Generate ${quality} Optimized Product Image`}
             </button>
             </div>
             )}
@@ -1367,7 +1380,7 @@ export default function AiImageStudioPage() {
                   className="rp-btn-secondary"
                   style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
                 >
-                  {isZh ? "⬇ 下载 2K PNG" : "⬇ Download 2K PNG"}
+                  {isZh ? "⬇ 下载图片" : "⬇ Download image"}
                 </a>
               </div>
             )}
@@ -1415,8 +1428,8 @@ export default function AiImageStudioPage() {
               <div style={{ marginTop: 8 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#065f46", marginBottom: 8 }}>
                   {isZh
-                    ? `✓ 批量优化结果（${actionData.batchResults.length} 张 2K 主图）`
-                    : `✓ Batch Results (${actionData.batchResults.length} 2K Images)`}
+                    ? `✓ 批量优化结果（${actionData.batchResults.length} 张主图）`
+                    : `✓ Batch Results (${actionData.batchResults.length} Images)`}
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
                   {actionData.batchResults.map((br) => (
@@ -1444,7 +1457,7 @@ export default function AiImageStudioPage() {
                         {br.title.slice(0, 24)}
                       </div>
                       <div style={{ fontSize: 10, color: "#059669" }}>
-                        {br.synced ? (isZh ? "✓ 已同步 Shopify" : "✓ Synced") : "2K PNG Ready"}
+                        {br.synced ? (isZh ? "✓ 已同步 Shopify" : "✓ Synced") : "Image ready"}
                       </div>
                     </div>
                   ))}
