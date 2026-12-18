@@ -1,0 +1,25 @@
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_afa2fd15e55026 846-850,1278-1292,1294-1299,1301,1304,1531-1535,1592,1601,1627,1629-1631,1633,1645,1675,1683,1708,1713,1728-1729
+app/routes/app.billing.tsx
+  s_a72616805f5a9d::t_a1c17159b40ba7 167-171,178,195
+app/routes/app.studio.tsx
+  s_a72616805f5a9d::t_21645c9421c4b6 778-780,783-787,789,858-863,865-866,872,921,929,933-934,953-954,962-963,1280-1282,1315
+app/styles/rankpulse.css
+  s_a72616805f5a9d::t_e2488b1f2b4cda 455-530
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "3d1e4c337e3b934721586ffd56dbb0683b8b0827",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
