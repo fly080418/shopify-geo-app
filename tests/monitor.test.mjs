@@ -349,3 +349,29 @@ test("review hints distinguish missing sources, catalog ranges and conditional p
     assert.equal(result.reason, reason);
   }
 });
+
+import { observedPosition, weeklyInsights } from "../app/services/rank-insights.ts";
+
+test("domain tracking requires a matching source, not a title mention or similar hostname", () => {
+  const ref = { rank: 1, brand: "Review of oak.example", product: "chair", domain: "oak.example.invalid" };
+  assert.equal(observedPosition("oak.example", [ref]), null);
+  assert.equal(observedPosition("oak.example", []), null);
+  assert.equal(observedPosition("https://www.oak.example/products/1", [
+    ref, { ...ref, rank: 7, domain: "shop.oak.example" },
+  ]), 7);
+  assert.equal(observedPosition("oak", [{ ...ref, brand: "Oakland" }]), null);
+  assert.equal(observedPosition("Oak Co", [{ ...ref, brand: "OAK CO." }]), 1);
+});
+
+test("weekly report compares identical targets only and prioritizes unresolved changes", () => {
+  const old = { keyword: "chair", brandOrDomain: "oak", engine: "chatgpt", rank: 2, topCompetitor: "Test" };
+  for (const difference of [{ engine: "claude" }, { keyword: "desk" }, { brandOrDomain: "elm" }])
+    assert.match(weeklyInsights([{ ...old, ...difference }], [old])[0], /No comparable/);
+  const prior = [0, 1, 2, 3].map(i => ({ ...old, keyword: "chair " + i }));
+  const current = prior.map((row, i) => ({ ...row, rank: [1, 2, 8, null][i] }));
+  const lines = weeklyInsights(current, prior);
+  assert.equal(lines.length, 4);
+  assert.match(lines[1], /#2 → unconfirmed/);
+  assert.match(lines[2], /#2 → #8/);
+  assert.doesNotMatch(weeklyInsights([current[0]], prior)[1], /First result/);
+});

@@ -1,3 +1,4 @@
+import { weeklyInsights, type WeeklyCheck } from "../services/rank-insights";
 import { json, type ActionFunctionArgs } from "@remix-run/node";
 import prisma from "../db.server";
 import { isAuthorized } from "../services/cron-auth.server";
@@ -33,15 +34,25 @@ export async function action({ request }: ActionFunctionArgs) {
       const end = new Date(digestNextAt.getTime() + Math.floor((+now - +digestNextAt) / week) * week);
       const start = new Date(+end - week);
       const createdAt = { gte: start, lt: end };
-      const [checks, alerts, open] = await Promise.all([
+      const latest = (from: Date, until: Date) => prisma.$queryRaw<WeeklyCheck[]>`
+        SELECT DISTINCT ON ("keyword", "brandOrDomain", "engine")
+          "keyword", "brandOrDomain", "engine", "rank", "topCompetitor"
+        FROM "RankHistory"
+        WHERE "shop" = ${shop} AND "createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC')
+          AND "createdAt" < (${until}::timestamptz AT TIME ZONE 'UTC')
+        ORDER BY "keyword", "brandOrDomain", "engine", "createdAt" DESC, "id" DESC`;
+      const [checks, alerts, open, current, prior] = await Promise.all([
         prisma.rankHistory.count({ where: { shop, createdAt } }),
         prisma.hallucinationAlert.count({ where: { shop, createdAt } }),
         prisma.hallucinationAlert.count({ where: { shop, fixed: false } }),
+        latest(start, end),
+        latest(new Date(+start - week), start),
       ]);
       const text = [
         "RankPulse weekly report for " + shop,
         start.toISOString() + " to " + end.toISOString() + " (UTC, end excluded)",
         "Rank history entries recorded: " + checks,
+        ...weeklyInsights(current, prior),
         "New price alerts: " + alerts,
         "Open price alerts at report time: " + open,
         open ? "Review open alerts and check the cited offers in Price Guard." :

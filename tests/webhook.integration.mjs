@@ -116,6 +116,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     for (const model of [
       db.watchTarget,
       db.hallucinationAlert,
+      db.rankHistory,
       db.productJob,
       db.productGeoRecord,
       db.apiUsage,
@@ -311,6 +312,15 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   await runWeekly();
   assert.equal(emails.length, 0);
   const digestNextAt = new Date(Date.now() - 1000);
+  const week = 7 * 86400000;
+  const entry = { shop, keyword: "oak <chair>", brandOrDomain: "oak", engine: "chatgpt", topCompetitor: "Maple" };
+  await db.rankHistory.createMany({ data: [
+    { ...entry, rank: 9, createdAt: new Date(+digestNextAt - week * 2 - 1) },
+    { ...entry, rank: 2, createdAt: new Date(+digestNextAt - week * 2) },
+    { ...entry, rank: 3, createdAt: new Date(+digestNextAt - week) },
+    { ...entry, rank: 5, createdAt: new Date(+digestNextAt - 1) },
+    { ...entry, rank: 1, createdAt: digestNextAt },
+  ] });
   await change({ digestNextAt, digestEmail: "digest@example.org" });
   failDelivery = true;
   assert.equal((await runWeekly()).status, 503);
@@ -325,6 +335,11 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.deepEqual(emails[1].to, ["digest@example.org"]);
   assert.equal(emails[0].key, emails[1].key);
   assert.match(emails[1].text, /Open price alerts/);
+  assert.match(emails[1].text, /Rank history entries recorded: 2/);
+  assert.match(emails[1].text, /#2 → #5/);
+  assert.match(emails[1].text, /First result: Maple/);
+  assert.match(emails[1].html, /oak &lt;chair&gt;/);
+  assert.doesNotMatch(emails[1].html, /<chair>/);
   assert.equal(+(await db.shopSettings.findUniqueOrThrow({ where: { shop } })).digestNextAt,
     +digestNextAt + 7 * 86400000);
   await change({ digestNextAt, digestEmail: "" });

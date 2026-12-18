@@ -189,3 +189,9 @@ rp_test schema. It runs deployment preflight with fixtures, builds the server,
 checks two consecutive database initializations and runs the database suites in
 sequence. External provider calls in the webhook test are mocked. No Shopify or
 cloud credentials are required. Deployment is a separate opt-in job after verification. See [Cloud Run setup and rollback](DEPLOY_GCP.md).
+
+Weekly emails compare the latest recorded answer or citation position in each of
+two consecutive seven-day windows for the same query, brand/domain and engine.
+Up to three comparisons are shown. Missing positions are unconfirmed. A first-listed
+result is not necessarily a competitor. Earlier records retain the scoring rules
+in use at the time, including older Google Overview mention-based positions.

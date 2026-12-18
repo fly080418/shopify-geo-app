@@ -73,7 +73,8 @@ export default function PrivacyPolicyPage() {
 
       <p>
         <strong>Email delivery.</strong> We use Resend to deliver requested checklists, price alerts and
-        weekly reports. It receives the recipient address and message contents. Weekly reports use the
+        weekly reports. Reports may include tracked queries, brands or domains, result positions,
+        first-listed results and price alert counts. It receives the recipient address and message contents. Weekly reports use the
         Shopify store email saved at signup. Turn them off on the dashboard, or turn them off and on
         again to refresh the address. Manage immediate price alerts separately in AI Shopping Monitor.
       </p>

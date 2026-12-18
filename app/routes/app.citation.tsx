@@ -1302,13 +1302,13 @@ export default function CitationLabPage() {
               {isZh ? (
                 <>
                   已就绪商品：<strong>{data.optimizedCount}</strong> / {data.count} · 点击{" "}
-                  <strong>查询全网真实排名</strong> 直接盲测全网 Top 5 榜单；点击{" "}
+                  <strong>检查本次回答</strong> 查看最多 10 条推荐或引用；点击{" "}
                   <strong>店铺 GEO 体检与一键修复</strong> 评估你店铺的 JSON-LD 完整度。
                 </>
               ) : (
                 <>
                   Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
-                  {data.count} total products · Choose <strong>Check Live Web Rank</strong> to search the real internet (no store data injected), or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
+                  {data.count} total products · Choose <strong>Check answer position</strong> to review up to 10 recommendations or sources, or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
                 </>
               )}
             </Text>
@@ -1339,7 +1339,7 @@ export default function CitationLabPage() {
                 disabled={isSubmitting}
                 onClick={handleCheckLiveRank}
               >
-                {isZh ? "🌐 查询全网真实排名 (Top 5)" : "🌐 Check Live Web Rank (Top 5)"}
+                {isZh ? "🌐 查看回答中的位置" : "🌐 Check answer position"}
               </Button>
               <Button
                 loading={isSubmitting && activeIntent === "simulate"}
@@ -1372,11 +1372,11 @@ export default function CitationLabPage() {
                 <Badge tone={liveRank.yourRank ? "success" : "attention"}>
                   {liveRank.yourRank
                     ? isZh
-                      ? `全网排第 #${liveRank.yourRank} 名（Top 5）`
-                      : `Ranked #${liveRank.yourRank} in Top 5`
+                      ? `本次结果第 #${liveRank.yourRank} 位`
+                      : `Position #${liveRank.yourRank} in this result`
                     : isZh
-                      ? "暂未进入前 5 名"
-                      : "Not Ranked in Top 5 Yet"}
+                      ? "本次未确认位置"
+                      : "No confirmed position"}
                 </Badge>
               </InlineStack>
 
@@ -1675,11 +1675,11 @@ export default function CitationLabPage() {
                 >
                   <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>
                     {isZh
-                      ? "排名趋势（越靠上排名越高 · #1 为榜首 · 底部表示暂未进前5）"
-                      : "Rank Trend (Higher = Better · #1 at top · Bottom = Outside Top 5)"}
+                      ? "排名趋势（越靠上排名越高 · #1 为榜首 · 底部表示未确认）"
+                      : "Rank Trend (Higher = Better · #1 at top · Bottom = Unconfirmed)"}
                   </div>
                   <p>{isZh ? "上次 → 最近一次" : "Previous → latest"} · {rankLabel(checks[1].rank)} → {rankLabel(checks[0].rank)}
-                    {" · "}{isZh ? "未进前五记为 —" : "— means outside the top five"}</p>
+                    {" · "}{isZh ? "未确认位置记为 —" : "— means no confirmed position"}</p>
                   <svg viewBox="0 0 420 90" style={{ width: "100%", height: 90 }}>
                     {(() => {
                       const pts = [...checks].reverse();
@@ -1688,7 +1688,7 @@ export default function CitationLabPage() {
                           pts.length === 1
                             ? 210
                             : 20 + (i / (pts.length - 1)) * 380;
-                        const y = p.rank ? 12 + (p.rank - 1) * 14 : 78;
+                        const y = p.rank ? 9 + (Math.min(p.rank, 10) - 1) * 6.5 : 78;
                         return { x, y, rank: p.rank };
                       });
                       const poly = coords.map((c) => `${c.x},${c.y}`).join(" ");
@@ -1746,7 +1746,7 @@ export default function CitationLabPage() {
                         </span>
                       )}
                       <Badge tone={h.rank ? "success" : "attention"}>
-                        {h.rank ? `#${h.rank}` : isZh ? "未进前5" : "Not Top 5"}
+                        {h.rank ? `#${h.rank}` : isZh ? "未确认" : "Unconfirmed"}
                       </Badge>
                     </div>
                   </div>

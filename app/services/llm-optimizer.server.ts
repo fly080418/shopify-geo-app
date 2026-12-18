@@ -1,3 +1,4 @@
+import { observedPosition } from "./rank-insights";
 import { meteredFetch } from "./api-usage.server";
 import { compareQuote } from "./price-evidence";
 import type { ShopifyProductInput } from "./geo-analyzer.server";
@@ -424,7 +425,7 @@ export interface LiveAiRankResult {
 /**
  * Google AI Overview ranking from the real SerpApi AI Overview block.
  * AI Overviews cite sources instead of listing ranked brands, so each cited reference is
- * mapped to a ranked source; yourRank is set when your domain is cited or mentioned.
+ * mapped to its position in the source list. Prose mentions have no position.
  */
 async function checkGoogleAiOverviewRank(params: {
   usageShop?: string;
@@ -432,13 +433,6 @@ async function checkGoogleAiOverviewRank(params: {
   brandOrDomain: string;
 }): Promise<LiveAiRankResult> {
   const aio = await queryGoogleAiOverview(params.query, undefined, params.usageShop);
-  const target = params.brandOrDomain
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/^www\./, "")
-    .replace(/\.myshopify\.com$/, "")
-    .replace(/\/.*$/, "")
-    .trim();
   const refs = aio.references.filter((r) => /^https?:\/\//i.test(r.link));
   const topResults: LiveRankItem[] = refs.slice(0, 10).map((ref, idx) => {
     let domain = "";
@@ -455,19 +449,7 @@ async function checkGoogleAiOverviewRank(params: {
       reason: "Cited as a source in Google AI Overview",
     };
   });
-  const escTarget = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const targetWordRe = target
-    ? new RegExp(`(?:^|[^a-z0-9])${escTarget}(?:$|[^a-z0-9])`, "i")
-    : null;
-  const hit = target
-    ? topResults.find((item) => {
-        const dom = item.domain.toLowerCase();
-        if (dom && (dom === target || dom.endsWith(`.${target}`))) return true;
-        return Boolean(targetWordRe && (targetWordRe.test(item.brand) || targetWordRe.test(item.product)));
-      })
-    : undefined;
-  const mentionedInText = Boolean(targetWordRe && targetWordRe.test(aio.text));
-  const yourRank = hit ? hit.rank : mentionedInText ? 1 : null;
+  const yourRank = aio.hasOverview ? observedPosition(params.brandOrDomain, topResults) : null;
   const citations = refs.map((r) => r.link).slice(0, 8);
 
   return {
@@ -482,12 +464,12 @@ async function checkGoogleAiOverviewRank(params: {
     topResults,
     competitorGaps: !aio.hasOverview
       ? [
-          "Google returned no AI Overview for this query, so this surface currently sends no traffic.",
+          "Google returned no AI Overview for this check.",
           "AI Overviews only appear for queries where Google can compose a source-backed answer.",
         ]
       : yourRank === null
         ? [
-            `Google AI Overview cited ${refs.length} source(s) for this query without your domain.`,
+            `No match was found in the first ${topResults.length} sources reviewed.`,
             "AI Overviews favour pages that already rank in Google top results and are snippet-eligible.",
           ]
         : [],
@@ -500,7 +482,7 @@ async function checkGoogleAiOverviewRank(params: {
 
 /**
  * 真实全网 AI 排名盲测（Live AI Rank Tracker）
- * 不传入任何店铺内部数据，直接调用联网版 Perplexity Sonar 或 ChatGPT Search 查询真实 Top 5 推荐榜单，
+ * 不传入任何店铺内部数据，直接调用联网版 Perplexity Sonar 或 ChatGPT Search 查询最多 10 条推荐，
  * 并结合商家当前店铺目录拆解与 Top 3 竞品的差距及可执行优化方案
  */
 export async function checkLiveAiRank(params: {
@@ -577,7 +559,7 @@ export async function checkLiveAiRank(params: {
 
 
   const prompt = `A real shopper is searching for: "${params.query}".
-Search the live web and list the top 10 most recommended brands/products you would recommend right now (completely unbiased by the merchant's store).
+Search the live web and list, in descending order of recommendation, the top 10 brands/products you would recommend right now (completely unbiased by the merchant's store).
 Return ONLY valid JSON (no markdown fences) with this exact structure:
 {
   "summary": "1-2 sentence overview of what buyers should look for",
@@ -670,49 +652,15 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
   const topResults: LiveRankItem[] = (parsed.topResults || [])
     .slice(0, 10)
     .map((item, idx) => ({
-      rank: Number(item.rank || idx + 1),
+      rank: idx + 1,
       brand: String(item.brand || "Unknown"),
       product: String(item.product || ""),
       domain: String(item.domain || ""),
       reason: String(item.reason || ""),
     }));
 
-  // 若上游未返回显式 citations/annotations，用 topResults 中出现的真实域名补全，避免空数组
-  if (citationSet.size === 0) {
-    for (const tr of topResults) {
-      const dom = tr.domain.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
-      if (dom && dom.includes(".") && !/\s/.test(dom)) {
-        citationSet.add(`https://${dom}`);
-      }
-    }
-  }
   const citations = Array.from(citationSet).slice(0, 8);
-
-  // 自动匹配商家品牌名或域名，计算本次回答位置（按词边界或精确域名匹配，避免短词误命中）
-  const target = params.brandOrDomain
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/^www\./, "")
-    .replace(/\.myshopify\.com$/, "")
-    .replace(/\/.*$/, "")
-    .trim();
-
-  let yourRank: number | null = null;
-  if (target) {
-    const escTarget = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const targetWordRe = new RegExp(`(?:^|[^a-z0-9])${escTarget}(?:$|[^a-z0-9])`, "i");
-    const hit = topResults.find((item) => {
-      const dom = item.domain
-        .toLowerCase()
-        .replace(/^https?:\/\//, "")
-        .replace(/^www\./, "")
-        .replace(/\/.*$/, "")
-        .trim();
-      if (dom && (dom === target || dom.endsWith(`.${target}`))) return true;
-      return targetWordRe.test(item.brand) || targetWordRe.test(item.product);
-    });
-    if (hit) yourRank = hit.rank;
-  }
+  const yourRank = observedPosition(params.brandOrDomain, topResults);
 
   return {
     query: params.query,
