@@ -1,0 +1,40 @@
+README.md
+  s_a72616805f5a9d::t_1d476b4e43235e 191
+.dockerignore
+  s_a72616805f5a9d::t_7632dd8aa54643 14
+.gcloudignore
+  s_a72616805f5a9d::t_7632dd8aa54643 14
+scripts/cloud-run.mjs
+  s_a72616805f5a9d::t_7632dd8aa54643 1-53,55-98
+  s_a72616805f5a9d::t_b89a9e6ba406b4 54
+.github/workflows/ci.yml
+  s_a72616805f5a9d::t_1d476b4e43235e 112-118
+  s_a72616805f5a9d::t_b89a9e6ba406b4 9-21,28,71-72,84-111,119-126
+.gitignore
+  s_a72616805f5a9d::t_7632dd8aa54643 9
+tests/cloud-run.test.mjs
+  s_a72616805f5a9d::t_b89a9e6ba406b4 1-70
+DEPLOY_GCP.md
+  s_a72616805f5a9d::t_1d476b4e43235e 28-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "3f56491c08ae9035b7feaec5e7d97dc021e8c84f",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":256,"deletions":4}},
+        "stats_total_additions": 256,
+        "stats_total_deletions": 4
+      }
+    }
+  }
+}
