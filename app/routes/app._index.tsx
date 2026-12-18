@@ -925,101 +925,19 @@ export default function GeoDashboard() {
       {/* 顶部现代品牌导航栏 */}
       <div className="rp-topbar">
         <div className="rp-brand">
-          <div className="rp-logo-mark">R</div>
+          <svg className="rp-logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M9 28V12h11a6 6 0 0 1 0 12h-3l8 7M15 19h6" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+            <circle cx="30" cy="10" r="3" fill="#a4f4d7"/>
+          </svg>
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" }}>
-                {t.appTitle}
-              </h1>
-              <span className="rp-pill rp-pill-green">{t.liveBadge}</span>
-              <Link
-                to="/app/billing"
-                style={{
-                  textDecoration: "none",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "4px 11px",
-                  borderRadius: 999,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  letterSpacing: "0.01em",
-                  ...(data.plan === "SCALE"
-                    ? {
-                        background: "linear-gradient(135deg, #0f172a 0%, #b45309 100%)",
-                        color: "#fef3c7",
-                        border: "1px solid #f59e0b",
-                        boxShadow: "0 2px 8px rgba(245,158,11,0.28)",
-                      }
-                    : data.plan === "PRO"
-                      ? {
-                          background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
-                          color: "#ffffff",
-                          border: "1px solid #6366f1",
-                          boxShadow: "0 2px 8px rgba(79,70,229,0.25)",
-                        }
-                      : data.plan === "STARTER"
-                        ? {
-                            background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
-                            color: "#ffffff",
-                            border: "1px solid #10b981",
-                            boxShadow: "0 2px 8px rgba(16,185,129,0.22)",
-                          }
-                        : {
-                            background: "#f1f5f9",
-                            color: "#334155",
-                            border: "1px solid #cbd5e1",
-                          }),
-                }}
-              >
-                <span>
-                  {data.plan === "SCALE"
-                    ? "💎"
-                    : data.plan === "PRO"
-                      ? "👑"
-                      : data.plan === "STARTER"
-                        ? "✦"
-                        : "●"}
-                </span>
-                <span>
-                  {uiLocale === "zh" ? "当前套餐：" : "Current Plan: "}
-                  {data.plan === "SCALE"
-                    ? "Scale"
-                    : data.plan === "PRO"
-                      ? "Pro"
-                      : data.plan === "STARTER"
-                        ? "Starter"
-                        : "Free"}
-                </span>
-                <span
-                  style={{
-                    opacity: 0.85,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    paddingLeft: 4,
-                    borderLeft:
-                      data.plan === "FREE"
-                        ? "1px solid #cbd5e1"
-                        : "1px solid rgba(255,255,255,0.35)",
-                  }}
-                >
-                  {data.plan === "SCALE" || data.plan === "PRO"
-                    ? uiLocale === "zh"
-                      ? "管理 ↗"
-                      : "Manage ↗"
-                    : uiLocale === "zh"
-                      ? "升级 ↗"
-                      : "Upgrade ↗"}
-                </span>
-              </Link>
+            <div className="rp-identity">
+              <h1>{t.appTitle}</h1>
+              <Link to="/app/billing">{data.plan} ↗</Link>
             </div>
-            <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-              {t.subtitlePrefix} {data.shop}
-            </div>
+            <small>{data.shop}</small>
           </div>
         </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div className="rp-tools">
           <select
             aria-label="Interface Language"
             value={uiLocale}
@@ -1038,7 +956,9 @@ export default function GeoDashboard() {
             className="rp-btn-secondary"
             style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            <span>🎨</span>
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="2" y="2" width="16" height="16" rx="4"/><circle cx="7" cy="7" r="1.4"/><path d="m3 16 5-5 3 3 4-5 3 4"/>
+            </svg>
             <span>{uiLocale === "zh" ? "AI 商品图" : "Image Studio"}</span>
           </Link>
           <button
@@ -1055,46 +975,66 @@ export default function GeoDashboard() {
       </div>
 
       <div className="rp-overview">
-        <div className="rp-row">
+        <section className="rp-health">
+          <svg className="rp-waves" viewBox="0 0 800 260" preserveAspectRatio="none" aria-hidden="true">
+            {Array.from({ length: 28 }, (_, i) =>
+              <path key={i} d={"M0 " + (260 + i * 4) + " C320 " + (260 - i * 7) + " 370 " + (-120 + i * 15) + " 800 " + (87 + i * 5)} />)}
+          </svg>
           <div>
-            <h2>{data.openPriceAlertsCount
-              ? (zh ? "待复查错价 " : "Price alerts to review · ") + data.openPriceAlertsCount
-              : data.watched
-                ? (zh ? "暂无待处理错价" : "No open price alerts")
-                : (zh ? "从一件商品开始核价" : "Check your first product price")}</h2>
-            <p>{zh ? "核对 Shopify 与 AI 报价，查看引用来源。没有提醒不代表已检查所有商品。" :
-              "Compare AI quotes with Shopify and inspect sources. No alerts does not mean every product was checked."}</p>
+            <span className="rp-kicker">{zh ? "本页商品诊断" : "Catalog health · current page"}</span>
+            {data.catalogFailed ? <h2 role="alert">{zh ? "商品加载失败，请刷新重试" : "Could not load products. Refresh to retry."}</h2> :
+              summary.average === null ? <h2>{zh ? "本页暂无商品" : "No products on this page"}</h2> :
+              <h2>{zh ? priorities.length + " 件商品需要复查" :
+                priorities.length === 1 ? "1 product needs review" : priorities.length + " products need review"}</h2>}
+            <p>{zh ? "共 " + data.products.length + " 件商品 · 评分衡量资料完整度，不代表 AI 排名。" :
+              data.products.length + " products on this page. The score measures data completeness, not AI rankings."}</p>
+            {!data.catalogFailed && summary.average !== null && <a href="#product-audit" onClick={() => {
+              setSelectedTab("all"); setSearchQuery("");
+            }}>{zh ? "查看所有商品" : "View all products"} <span aria-hidden="true">→</span></a>}
           </div>
-          <Link className="rp-btn-primary" to="/app/citation">
-            {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")}
-          </Link>
-        </div>
-        <div>
-          {data.catalogFailed ? (
-            <p role="alert">{zh ? "无法获取 Shopify 商品，请刷新后重试。" : "Could not load Shopify products. Refresh to retry."}</p>
-          ) : summary.average === null ? (
-            <p>{zh ? "本页没有商品可供诊断。" : "No products to audit on this page."}</p>
-          ) : (
-            <>
-              <strong>{zh ? "本页商品诊断" : "Page audit"} · {summary.average}/100 · {priorities.length} / {data.products.length}
-                {zh ? " 件需复查" : " need review"}</strong>
-              <p>{zh ? "按商品资料完整度评分，不代表 AI 搜索排名。每页最多检查 50 件商品。" :
-                "Scores measure product data completeness, not AI rankings. Up to 50 products per page."}</p>
-              {summary.issues.length > 0 && <details>
-                <summary>{zh ? "最常见问题及影响商品数" : "Top issues by affected products"}</summary>
-                <ul>{summary.issues.map(([issue, count]) => <li key={issue}>{count} × {issue}</li>)}</ul>
-              </details>}
-            </>
-          )}
-          {priorities.slice(0, 3).map(product => (
-            <div className="rp-row" key={product.id} style={{ paddingTop: 8 }}>
-              <span style={{ overflowWrap: "anywhere" }}>{product.title} · {product.geoScore}/100 · {product.issues[0]}</span>
-              <a href="#product-audit" onClick={() => {
-                setSelectedTab("all");
-                setSearchQuery(product.title);
-              }}>{zh ? "定位商品" : "Find product"}</a>
-            </div>
-          ))}
+          {summary.average !== null && !data.catalogFailed && <div className="rp-gauge">
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <circle cx="80" cy="80" r="74" stroke="#ffffff55" strokeWidth="5" strokeDasharray="1 4.81"/>
+              <circle cx="80" cy="80" r="63" stroke="#ffffff24" strokeWidth="9"/>
+              <circle cx="80" cy="80" r="63" stroke="#a3f3db" strokeWidth="9" pathLength="100"
+                strokeDasharray={summary.average + " 100"} strokeLinecap={summary.average ? "round" : "butt"} transform="rotate(-90 80 80)"/>
+            </svg>
+            <strong>{summary.average}</strong><span>/ 100</span>
+          </div>}
+        </section>
+        <div className="rp-worklist">
+          <section>
+            <h2>{zh ? "优先处理" : "Review first"}</h2>
+            {priorities.slice(0, 3).map(product => (
+              <a className="rp-task" key={product.id} href="#product-audit" onClick={() => {
+                setSelectedTab("all"); setSearchQuery(product.title);
+              }}>
+                <b>{product.geoScore}</b>
+                <span>{product.title}<small>{product.priceStale ? (zh ? "价格待更新" : "Price needs a refresh") : product.issues[0]}</small></span>
+                <span aria-hidden="true">→</span>
+              </a>
+            ))}
+            {!priorities.length && <p>{data.catalogFailed || !data.products.length ?
+              (zh ? "暂无诊断数据" : "No audit data available") : (zh ? "本页未发现待处理问题" : "No issues detected on this page")}</p>}
+            {summary.issues.length > 0 && <details>
+              <summary>{zh ? "常见问题及影响商品数" : "Top issues by affected products"}</summary>
+              <ul>{summary.issues.map(([issue, count]) => <li key={issue}>{count} × {issue}</li>)}</ul>
+            </details>}
+          </section>
+          <section className="rp-quotes">
+            <svg width="38" height="38" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" aria-hidden="true">
+              <path d="M12 3 4 6v6q0 5 8 9 8-4 8-9V6Z"/><path d="m8 12 3 3 5-6"/>
+            </svg>
+            <h2>{data.openPriceAlertsCount
+              ? (zh ? "待复查报价 · " : "Open price alerts · ") + data.openPriceAlertsCount
+              : data.watched ? (zh ? "暂无待处理错价" : "No open price alerts")
+                : (zh ? "核对首件商品报价" : "Check your first product price")}</h2>
+            <p>{zh ? "对比 Shopify 售价与 AI 报价，查看引用来源。仅覆盖已检查的商品。" :
+              "Compare AI quotes with Shopify prices and inspect sources. Alerts cover checked products only."}</p>
+            <Link className="rp-btn-secondary" to="/app/citation">
+              {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")} ↗
+            </Link>
+          </section>
         </div>
         {!remaining && <div role="status" className="rp-row">
           <span>{zh ? "本月商品优化额度已用完，仍可查看诊断和历史记录。" :

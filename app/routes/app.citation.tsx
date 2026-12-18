@@ -935,48 +935,21 @@ export default function CitationLabPage() {
             </Banner>
           )}
 
-            <InlineStack gap="200" blockAlign="center" wrap>
-              <button
-                type="button"
-                className={engine === "perplexity" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
-                onClick={() => setEngine("perplexity")}
-              >
-                {isZh ? "Perplexity 联网搜索" : "Perplexity (Web Sonar)"}
-                {data.hasPerplexity ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 模拟兜底" : " · Fallback")}
-              </button>
-              <button
-                type="button"
-                className={engine === "chatgpt" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
-                onClick={() => setEngine("chatgpt")}
-              >
-                {isZh ? "ChatGPT 联网搜索" : "ChatGPT (OpenAI Search)"}
-                {data.hasOpenAi ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 模拟兜底" : " · Fallback")}
-              </button>
-              <button
-                type="button"
-                className={engine === "gemini" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
-                onClick={() => setEngine("gemini")}
-              >
-                {isZh ? "Gemini 联网搜索" : "Gemini (Google Search)"}
-                {data.hasGemini ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 需配置 OpenRouter" : " · Needs OpenRouter")}
-              </button>
-              <button
-                type="button"
-                className={engine === "claude" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
-                onClick={() => setEngine("claude")}
-              >
-                {isZh ? "Claude 联网搜索" : "Claude (Web Search)"}
-                {data.hasClaude ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 需配置 OpenRouter" : " · Needs OpenRouter")}
-              </button>
-              <button
-                type="button"
-                className={engine === "google_aio" ? "rp-btn-primary rp-btn-sm" : "rp-btn-secondary rp-btn-sm"}
-                onClick={() => setEngine("google_aio")}
-              >
-                {isZh ? "Google AI Overview" : "Google AI Overview"}
-                {data.hasGoogleAio ? (isZh ? " · 真实引擎" : " · Live") : (isZh ? " · 需配置 SerpApi" : " · Needs SerpApi")}
-              </button>
-            </InlineStack>
+        <div className="rp-engines" role="group" aria-label={isZh ? "选择 AI 引擎" : "Select AI engine"}>
+          {([
+            ["perplexity", "Perplexity", data.hasPerplexity, ""],
+            ["chatgpt", "ChatGPT", data.hasOpenAi, ""],
+            ["gemini", "Gemini", data.hasGemini, "OpenRouter"],
+            ["claude", "Claude", data.hasClaude, "OpenRouter"],
+            ["google_aio", "Google AI Overview", data.hasGoogleAio, "SerpApi"],
+          ] as const).map(([id, name, live, provider]) => (
+            <button key={id} type="button" aria-pressed={engine === id} onClick={() => setEngine(id)}>
+              <strong>{name}</strong>
+              <small data-live={Boolean(live)}>{live ? (isZh ? "联网可用" : "Live") :
+                provider ? (isZh ? "需配置 " : "Needs ") + provider : (isZh ? "模拟兜底" : "Fallback")}</small>
+            </button>
+          ))}
+        </div>
         {/* 🛡 潜在价格与规格不一致提醒 + Agentic UCP Manifest 就绪度 */}
         <Card>
           <BlockStack gap="300">
