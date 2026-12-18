@@ -2,8 +2,9 @@ import { samplePrice } from "../services/price-evidence";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { Form, useActionData, useNavigation } from "@remix-run/react";
+import { Form, Link, useSearchParams, useActionData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
+import discoveryStyles from "../styles/discovery.css?url";
 import checkStyles from "../styles/public-check.css?url";
 import { isCheckBypassAuthorized } from "../services/auth-tokens.server";
 import { logError, logWarn } from "../services/logger.server";
@@ -20,7 +21,7 @@ import { sendCheckChecklistEmail, sendLeadNotificationEmail } from "../services/
 
 const CHECK_SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
-export const links = () => [{ rel: "stylesheet", href: checkStyles }];
+export const links = () => [{ rel: "stylesheet", href: checkStyles }, { rel: "stylesheet", href: discoveryStyles }];
 
 type LiveCheckResult = Awaited<ReturnType<typeof checkLiveAiRank>>;
 type LivePriceAudit = Awaited<ReturnType<typeof auditAiHallucination>>;
@@ -286,6 +287,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
+    const sampleProductRaw = String(fd.get("sampleProduct") || "").replace(/[\r\n\t]+/g, " ").trim();
+    const sample = sampleProductRaw.length <= 100 ? samplePrice(sampleProductRaw) : null;
+    if ((sampleProductRaw || fd.get("mode") === "price") && !sample) {
+      return json({ ok: false, step: "error" as const,
+        error: "Include one product name and one USD price, for example Studio headphones $129." }, 400);
+    }
+
     // 原子化单 IP 小时限流 + 全局日预算（均走 PublicCheckDay 的 createMany(skipDuplicates) + 条件 updateMany，彻底防并发击穿与 P2002）
     const nowIso = new Date().toISOString();
     const today = nowIso.slice(0, 10);
@@ -339,11 +347,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     const selectedEngineRaw = String(fd.get("engine") || "perplexity").toLowerCase();
     const selectedEngine: CitationEngine = selectedEngineRaw === "chatgpt" ? "chatgpt" : "perplexity";
-    const sampleProductRaw = sanitizeInput(String(fd.get("sampleProduct") || ""), 100);
-
     const keywordAutoDetected = !keyword;
 
-    const sample = samplePrice(sampleProductRaw);
     const parsedSampleTitle = sample?.title ?? "";
     const parsedSamplePrice = sample?.price ?? "";
 
@@ -498,6 +503,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         cached: Boolean(cachedLive),
         reportId,
         crawl,
+        priceRequested: Boolean(sample),
         priceAudit,
         report: {
           rank: result.yourRank,
@@ -554,16 +560,15 @@ export default function PublicAiVisibilityCheck() {
   const [contentTab, setContentTab] = useState<"blog" | "medium" | "youtube">("blog");
   const [contentCopied, setContentCopied] = useState(false);
   const [scanElapsed, setScanElapsed] = useState(0);
-  const [demoAfter, setDemoAfter] = useState(false);
-  const [demoPaused, setDemoPaused] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const priceMode = params.get("mode") === "price";
+  function switchMode(mode: string) {
+    const next = new URLSearchParams(params);
+    next.set("mode", mode);
+    setParams(next, { preventScrollReset: true });
+  }
   const [engineInput, setEngineInput] = useState<"perplexity" | "chatgpt">("perplexity");
   const [sampleProductInput, setSampleProductInput] = useState("");
-
-  useEffect(() => {
-    if (demoPaused) return;
-    const t = setInterval(() => setDemoAfter((prev) => !prev), 3600);
-    return () => clearInterval(t);
-  }, [demoPaused]);
 
   const isScanning = isSubmitting && submittingIntent === "check_rank";
 
@@ -587,13 +592,15 @@ export default function PublicAiVisibilityCheck() {
     cached: boolean;
     reportId?: string;
     crawl?: StoreCrawlReadiness;
+    priceRequested: boolean;
     priceAudit?: {
       productTitle: string;
       actualPrice: string;
       aiClaimedPrice: string;
       status: string;
       engineLabel: string;
-      discrepancies: string[];
+      citations: string[];
+      rawAiAnswer: string;
     } | null;
     report: {
       rank: number | null;
@@ -622,7 +629,8 @@ export default function PublicAiVisibilityCheck() {
         cached: actionData.cached,
         reportId: actionData.reportId,
         crawl: actionData.crawl,
-        priceAudit: (actionData as { priceAudit?: typeof lastChecked extends null ? never : NonNullable<typeof lastChecked>["priceAudit"] }).priceAudit ?? null,
+        priceRequested: actionData.priceRequested,
+        priceAudit: actionData.priceAudit,
         report: actionData.report,
       });
       setDomainInput(actionData.storeDomain);
@@ -636,326 +644,63 @@ export default function PublicAiVisibilityCheck() {
     }
   }, [actionData]);
 
+  useEffect(() => {
+    if (lastChecked) document.getElementById("audit-result")?.focus();
+  }, [lastChecked]);
+
   return (
     <div
-      className="rp-check-bg"
-      style={{
-        fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-        minHeight: "100vh",
-        color: "#0F172A",
-        padding: "32px 20px 84px",
-        position: "relative",
-        overflowX: "hidden",
-      }}
+      className="audit-page"
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(checkJsonLd) }} />
-      {/* Page styles live in app/styles/public-check.css */}
-      <div className="rp-aurora-1" />
-      <div className="rp-aurora-2" />
-      <div style={{ maxWidth: 880, margin: "0 auto", position: "relative", zIndex: 1 }}>
-        {/* Header */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 12,
-            marginBottom: 48,
-            paddingBottom: 18,
-            borderBottom: "1px solid #E2E8F0",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span
-              style={{
-                display: "inline-flex",
-                width: 32,
-                height: 32,
-                borderRadius: 9,
-                background: "#0F172A",
-                color: "#FFFFFF",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 900,
-                fontSize: 16,
-              }}
-            >
-              R
-            </span>
-            <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: "-0.02em", color: "#0F172A" }}>
-              RankPulse{" "}
-              <span style={{ color: "#10B981", fontWeight: 700, fontSize: 12, marginLeft: 4 }}>
-                AI Search &amp; Price Guard
-              </span>
-            </span>
-          </div>
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              fontSize: 12,
-              background: "#ECFDF5",
-              border: "1px solid #A7F3D0",
-              color: "#047857",
-              padding: "5px 12px",
-              borderRadius: 999,
-              fontWeight: 700,
-            }}
-          >
-            <span
-              className="rp-pulse-dot"
-              style={{ width: 7, height: 7, borderRadius: 999, background: "#10B981", display: "inline-block" }}
-            />
-            FREE · NO LOGIN · NO CREDIT CARD
-          </span>
+      <div className="audit-wrap">
+        <header className="audit-nav">
+          <Link to="/"><span>R</span>RankPulse</Link>
+          <Link to="/sample-report">Sample report ↗</Link>
+        </header>
+        <div className="audit-intro">
+          <div className="signal-kicker">Free Shopify check · No login</div>
+          <h1>{priceMode ? "Is AI quoting the right price?" : "Does AI recommend your store?"}</h1>
+          <p>{priceMode ? "Compare a product’s USD price with the price AI gives shoppers." :
+            "See which brands appear in a shopping answer and which sources it cites."}</p>
         </div>
-
-        {/* Hero */}
-        <div style={{ textAlign: "center", marginBottom: 34 }}>
-          <div
-            style={{
-              display: "inline-block",
-              fontSize: 12,
-              fontWeight: 700,
-              color: "#475569",
-              background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              padding: "4px 12px",
-              borderRadius: 999,
-              marginBottom: 14,
-            }}
-          >
-            Built for Shopify Stores &amp; Agencies
+        <div className="audit-panel">
+          <div className="audit-modes" role="group" aria-label="Choose a check">
+            <button type="button" aria-pressed={!priceMode} onClick={() => switchMode("rank")}>AI ranking</button>
+            <button type="button" aria-pressed={priceMode} onClick={() => switchMode("price")}>Price check</button>
           </div>
-          <h1
-            className="rp-fade-up"
-            style={{
-              fontSize: "clamp(30px, 5vw, 48px)",
-              fontWeight: 900,
-              lineHeight: 1.12,
-              margin: "0 0 14px",
-              letterSpacing: "-0.035em",
-              color: "#0F172A",
-            }}
-          >
-            Does AI recommend your Shopify store—or{" "}
-            <span className="rp-gradient-text">your competitors?</span>
-          </h1>
-          <p className="rp-fade-up" style={{ fontSize: 16, color: "#475569", maxWidth: 650, margin: "0 auto", lineHeight: 1.65 }}>
-            Check how ChatGPT or Perplexity represents your store. Review sources, pricing and storefront markup.
-            Identical requests can reuse a result for up to 30 minutes. The report shows the observation time.
-          </p>
-        </div>
-
-        {/* Live AI Engines & Signals Marquee */}
-        <div className="rp-marquee-wrap" aria-hidden="true">
-          <div className="rp-marquee-track">
-            {[
-              "⚡ ChatGPT Shopping",
-              "🔍 Perplexity Sonar",
-              "🛡️ Price Error Guard",
-              "🤖 GPTBot & ClaudeBot",
-              "🧩 Product JSON-LD",
-              "📄 /agents.md Discovery",
-              "✨ Google AI Overview",
-              "🖼️ 2K AI Image Studio",
-              "⚡ ChatGPT Shopping",
-              "🔍 Perplexity Sonar",
-              "🛡️ Price Error Guard",
-              "🤖 GPTBot & ClaudeBot",
-              "🧩 Product JSON-LD",
-              "📄 /agents.md Discovery",
-              "✨ Google AI Overview",
-              "🖼️ 2K AI Image Studio",
-            ].map((item, idx) => (
-              <span key={idx} className="rp-marquee-pill">
-                {item}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Input Card with Animated Conic/Gradient Glow Border */}
-        <div className="rp-glow-border" style={{ marginBottom: 32 }}>
-        <div
-          style={{
-            background: "#FFFFFF",
-            borderRadius: 16,
-            padding: 24,
-          }}
-        >
-          <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+          <Form method="post" className="audit-form">
             <input type="hidden" name="intent" value="check_rank" />
-            <input type="hidden" name="engine" value={engineInput} />
-            <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#334155" }}>AI Engine to Audit:</span>
-              <div style={{ display: "inline-flex", background: "#F1F5F9", padding: 3, borderRadius: 10, border: "1px solid #E2E8F0" }}>
-                {(["perplexity", "chatgpt"] as const).map((eng) => (
-                  <button
-                    key={eng}
-                    type="button"
-                    onClick={() => setEngineInput(eng)}
-                    style={{
-                      padding: "6px 14px",
-                      borderRadius: 8,
-                      border: "none",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      background: engineInput === eng ? "#0F172A" : "transparent",
-                      color: engineInput === eng ? "#FFFFFF" : "#475569",
-                      transition: "all 0.18s ease",
-                    }}
-                  >
-                    {eng === "perplexity" ? "Perplexity (Web Sonar)" : "ChatGPT (OpenAI Search)"}
-                  </button>
-                ))}
-              </div>
+            <input type="hidden" name="mode" value={priceMode ? "price" : "rank"} />
+            <div className="audit-engines" role="group" aria-label="AI engine">
+              <strong>AI engine</strong>
+              {(["perplexity", "chatgpt"] as const).map(eng => (
+                <label key={eng}>
+                  <input type="radio" name="engine" value={eng} checked={engineInput === eng} onChange={() => setEngineInput(eng)} />
+                  {eng === "perplexity" ? "Perplexity" : "ChatGPT"}
+                </label>
+              ))}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-              <label style={{ display: "block", fontSize: 12, lineHeight: "18px", minHeight: 18, color: "#334155", marginBottom: 6, fontWeight: 700, whiteSpace: "nowrap" }}>
-                Your Store Domain
-              </label>
-              <input
-                type="text"
-                name="storeDomain"
-                required
-                maxLength={100}
-                value={domainInput}
-                onChange={(e) => setDomainInput(e.target.value)}
-                placeholder="e.g. allbirds.com or yourstore.myshopify.com"
-                style={{
-                  width: "100%",
-                  height: 44,
-                  lineHeight: "20px",
-                  boxSizing: "border-box",
-                  padding: "11px 14px",
-                  borderRadius: 10,
-                  border: "1px solid #CBD5E1",
-                  background: "#FFFFFF",
-                  color: "#0F172A",
-                  fontSize: 14,
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-              <label style={{ display: "block", fontSize: 12, lineHeight: "18px", minHeight: 18, color: "#334155", marginBottom: 6, fontWeight: 700, whiteSpace: "nowrap" }}>
-                What Buyers Ask AI <span style={{ color: "#64748B", fontWeight: 400 }}>(Optional)</span>
-              </label>
-              <input
-                type="text"
-                name="keyword"
-                maxLength={80}
-                value={keywordInput}
-                onChange={(e) => setKeywordInput(e.target.value)}
-                placeholder="Leave blank to auto-detect, or type a buyer prompt"
-                style={{
-                  width: "100%",
-                  height: 44,
-                  lineHeight: "20px",
-                  boxSizing: "border-box",
-                  padding: "11px 14px",
-                  borderRadius: 10,
-                  border: "1px solid #CBD5E1",
-                  background: "#FFFFFF",
-                  color: "#0F172A",
-                  fontSize: 14,
-                }}
-              />
-            </div>
-            <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column" }}>
-              <label style={{ display: "block", fontSize: 12, lineHeight: "18px", color: "#334155", marginBottom: 6, fontWeight: 700 }}>
-                🛡️ Optional Price Error Guard Check <span style={{ color: "#64748B", fontWeight: 400 }}>(Flagship product name + live USD price, e.g. Wool Runner $98)</span>
-              </label>
-              <input
-                type="text"
-                name="sampleProduct"
-                maxLength={100}
-                value={sampleProductInput}
-                onChange={(e) => setSampleProductInput(e.target.value)}
-                placeholder="e.g. Wool Runner $98 — check if AI quotes the wrong price"
-                style={{
-                  width: "100%",
-                  height: 44,
-                  lineHeight: "20px",
-                  boxSizing: "border-box",
-                  padding: "11px 14px",
-                  borderRadius: 10,
-                  border: "1px solid #CBD5E1",
-                  background: "#FFFFFF",
-                  color: "#0F172A",
-                  fontSize: 14,
-                }}
-              />
-            </div>
-            <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginTop: 4 }}>
-              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                <span style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>Try an example:</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDomainInput("allbirds.com");
-                    setKeywordInput("best merino wool running shoes");
-                  }}
-                  style={{
-                    fontSize: 12,
-                    padding: "4px 10px",
-                    borderRadius: 999,
-                    border: "1px solid #CBD5E1",
-                    background: "#F8FAFC",
-                    color: "#0F172A",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  allbirds.com
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDomainInput("gymshark.com");
-                    setKeywordInput("");
-                  }}
-                  style={{
-                    fontSize: 12,
-                    padding: "4px 10px",
-                    borderRadius: 999,
-                    border: "1px solid #CBD5E1",
-                    background: "#F8FAFC",
-                    color: "#0F172A",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  gymshark.com (auto-prompt)
-                </button>
-              </div>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="rp-btn"
-                style={{
-                  padding: "12px 24px",
-                  borderRadius: 10,
-                  border: "none",
-                  background: isSubmitting ? "#64748B" : "#0F172A",
-                  color: "#FFFFFF",
-                  fontWeight: 700,
-                  fontSize: 14,
-                  cursor: isSubmitting ? "wait" : "pointer",
-                  boxShadow: "0 4px 12px rgba(15, 23, 42, 0.15)",
-                }}
-              >
-                {isScanning
-                  ? `Scanning (${scanElapsed.toFixed(1)}s)...`
-                  : "Run Free AI Audit →"}
-              </button>
-            </div>
+            <label>Shopify store domain
+              <input type="text" required name="storeDomain" maxLength={100} autoCapitalize="none" spellCheck={false}
+                value={domainInput} onChange={e => setDomainInput(e.target.value)} placeholder="yourstore.com" />
+            </label>
+            {priceMode && <label>Product name and price in USD
+              <input type="text" required name="sampleProduct" maxLength={100}
+                value={sampleProductInput} onChange={e => setSampleProductInput(e.target.value)} placeholder="Studio headphones $129" />
+            </label>}
+            <label>Buyer question <small>Optional</small>
+              <input type="text" name="keyword" minLength={3} maxLength={80} placeholder="Leave blank to auto-detect"
+                value={keywordInput} onChange={e => setKeywordInput(e.target.value)} />
+            </label>
+            {!priceMode && <button type="button" className="audit-example" onClick={() => {
+              setDomainInput("allbirds.com"); setKeywordInput("best merino wool running shoes");
+            }}>Try an example · allbirds.com ↗</button>}
+            <button type="submit" className="audit-go" disabled={isSubmitting}>
+              {isScanning ? "Checking…" : priceMode ? "Check price and ranking →" : "Check my AI ranking →"}
+            </button>
+            <p>Results may be reused for 30 minutes. Each report shows its original check time.</p>
           </Form>
-
-          {/* Live Multi-Step Scanning Progress Card (Vosaire/Kedra style) */}
           {isScanning && (
             <div
               className="rp-fade-up"
@@ -983,7 +728,7 @@ export default function PublicAiVisibilityCheck() {
           )}
 
           {actionData && !actionData.ok && actionData.step === "error" && (
-            <div
+            <div role="alert"
               style={{
                 marginTop: 14,
                 padding: "10px 14px",
@@ -999,149 +744,15 @@ export default function PublicAiVisibilityCheck() {
             </div>
           )}
         </div>
-        </div>
 
-        {/* Interactive Live AI Shopping Simulator (Before vs After Auto-Animating Showcase) */}
-        {!lastChecked && !isScanning && (
-          <div
-            className="rp-fade-up rp-sim-panel"
-            onMouseEnter={() => setDemoPaused(true)}
-            onMouseLeave={() => setDemoPaused(false)}
-            style={{
-              position: "relative",
-              overflow: "hidden",
-              background: demoAfter
-                ? "linear-gradient(135deg, #064E3B 0%, #0F172A 55%, #0F172A 100%)"
-                : "linear-gradient(135deg, #1E1B4B 0%, #0F172A 55%, #1F2937 100%)",
-              borderRadius: 20,
-              padding: 26,
-              marginBottom: 32,
-              color: "#F8FAFC",
-              border: demoAfter ? "1px solid rgba(16, 185, 129, 0.45)" : "1px solid rgba(248, 113, 113, 0.35)",
-              boxShadow: demoAfter
-                ? "0 24px 60px -15px rgba(16, 185, 129, 0.25)"
-                : "0 24px 60px -15px rgba(15, 23, 42, 0.35)",
-            }}
-          >
-            <div className="rp-scan-line" />
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 20, position: "relative", zIndex: 1 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span
-                  className="rp-pulse-dot"
-                  style={{
-                    width: 9,
-                    height: 9,
-                    borderRadius: 999,
-                    background: demoAfter ? "#10B981" : "#F87171",
-                    display: "inline-block",
-                  }}
-                />
-                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: demoAfter ? "#6EE7B7" : "#FCA5A5" }}>
-                  {demoAfter ? "ILLUSTRATIVE EXAMPLE · AFTER 1-CLICK FIX (SAMPLE DATA)" : "ILLUSTRATIVE EXAMPLE · SAMPLE SCENARIO (NOT LIVE DATA)"}
-                </span>
-              </div>
-              <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.08)", padding: 4, borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)" }}>
-                <button
-                  type="button"
-                  aria-pressed={!demoAfter}
-                  onClick={() => { setDemoPaused(true); setDemoAfter(false); }}
-                  style={{
-                    padding: "5px 14px",
-                    borderRadius: 999,
-                    border: "none",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    background: !demoAfter ? "#EF4444" : "transparent",
-                    color: !demoAfter ? "#FFFFFF" : "#CBD5E1",
-                    transition: "all 0.25s ease",
-                  }}
-                >
-                  Before
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={demoAfter}
-                  onClick={() => { setDemoPaused(true); setDemoAfter(true); }}
-                  style={{
-                    padding: "5px 14px",
-                    borderRadius: 999,
-                    border: "none",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    background: demoAfter ? "#10B981" : "transparent",
-                    color: demoAfter ? "#FFFFFF" : "#CBD5E1",
-                    transition: "all 0.25s ease",
-                  }}
-                >
-                  After RankPulse ✨
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18, position: "relative", zIndex: 1 }}>
-              {/* Left: Simulated AI Answer */}
-              <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 14, padding: 18, border: "1px solid rgba(255,255,255,0.1)" }}>
-                <div style={{ fontSize: 11, color: "#94A3B8", fontWeight: 600, marginBottom: 8 }}>
-                  Simulated shopping answer · Example only
-                </div>
-                <div style={{ fontSize: 14, lineHeight: 1.6, color: "#F1F5F9", marginBottom: 12 }}>
-                  {demoAfter ? (
-                    <>
-                      &ldquo;Top pick: <strong style={{ color: "#34D399" }}>Your Shopify Store</strong> — verified live price{" "}
-                      <strong style={{ color: "#34D399" }}>$2,629.95 USD</strong> with full specs &amp; in-stock JSON-LD.&rdquo;
-                    </>
-                  ) : (
-                    <>
-                      &ldquo;Recommended: <strong style={{ color: "#FCA5A5" }}>Competitor Brand</strong>. Note: Your store is listed at{" "}
-                      <strong style={{ color: "#F87171", textDecoration: "line-through" }}>$449.95</strong> (stale price hallucination).&rdquo;
-                    </>
-                  )}
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: demoAfter ? "rgba(16,185,129,0.2)" : "rgba(239,68,68,0.2)", color: demoAfter ? "#6EE7B7" : "#FCA5A5" }}>
-                    {demoAfter ? "✓ Price Verified ($2,629.95)" : "⚠ Price Error: $449 vs $2,629"}
-                  </span>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: demoAfter ? "rgba(59,130,246,0.22)" : "rgba(148,163,184,0.18)", color: demoAfter ? "#93C5FD" : "#CBD5E1" }}>
-                    {demoAfter ? "★ Cited #1" : "Not in Top 5"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Right: Animated Store GEO Score */}
-              <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 14, padding: 18, border: "1px solid rgba(255,255,255,0.1)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                  <span style={{ fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>Store GEO Readiness</span>
-                  <span style={{ fontSize: 32, fontWeight: 900, color: demoAfter ? "#34D399" : "#F87171", transition: "color 0.35s ease", fontVariantNumeric: "tabular-nums" }}>
-                    {demoAfter ? "94" : "54"}
-                    <span style={{ fontSize: 14, color: "#94A3B8", fontWeight: 500 }}> / 100</span>
-                  </span>
-                </div>
-                <div style={{ height: 8, borderRadius: 999, background: "rgba(255,255,255,0.12)", overflow: "hidden", margin: "12px 0" }}>
-                  <div
-                    style={{
-                      height: "100%",
-                      width: demoAfter ? "94%" : "54%",
-                      borderRadius: 999,
-                      background: demoAfter ? "linear-gradient(90deg, #10B981, #34D399)" : "linear-gradient(90deg, #EF4444, #F97316)",
-                      transition: "width 0.65s cubic-bezier(0.16, 1, 0.3, 1), background 0.35s ease",
-                    }}
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#CBD5E1" }}>
-                  <span>{demoAfter ? "✓ JSON-LD 100%" : "✕ Missing JSON-LD"}</span>
-                  <span>{demoAfter ? "✓ /agents.md Active" : "✕ No /agents.md"}</span>
-                  <span>{demoAfter ? "✓ 2K Studio Images" : "✕ Raw Photos"}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {!lastChecked && !isScanning && <div className="audit-included">
+          <strong>Included in every check</strong>
+          <span>Brand positions</span><span>Cited sources</span><span>Storefront markup</span>
+        </div>}
 
         {/* Live Result Preview */}
         {lastChecked && (
-          <div
+          <div id="audit-result" tabIndex={-1} aria-label="Your check results" role="region"
             className="rp-fade-up"
             style={{
               background: "#FFFFFF",
@@ -1178,7 +789,7 @@ export default function PublicAiVisibilityCheck() {
                         textDecoration: "none",
                       }}
                     >
-                      🔗 Open Shareable Scorecard (/report/{lastChecked.reportId.slice(0, 8)}…) ↗
+                      Open shareable ranking report ↗
                     </a>
                   </div>
                 )}
@@ -1195,10 +806,35 @@ export default function PublicAiVisibilityCheck() {
                 }}
               >
                 {lastChecked.report.rank
-                  ? `✓ Position #${lastChecked.report.rank} in Live Answer`
-                  : "✕ Not Mentioned in Live Answer"}
+                  ? `✓ Position #${lastChecked.report.rank} in this answer`
+                  : "✕ Not Mentioned in this answer"}
               </div>
             </div>
+
+            {lastChecked.priceRequested && !lastChecked.priceAudit &&
+              <p role="status" className="audit-unavailable">No price result was returned. The ranking alone does not verify the product price.</p>}
+            {lastChecked.priceAudit && (
+              <section className="audit-price" data-status={lastChecked.priceAudit.status}>
+                <strong>{lastChecked.priceAudit.productTitle}</strong>
+                <p>{lastChecked.priceAudit.engineLabel}</p>
+                <div>
+                  <span>Your price (USD)<b>{lastChecked.priceAudit.actualPrice}</b></span>
+                  <span>AI quote<b>{lastChecked.priceAudit.aiClaimedPrice || "Not quoted"}</b></span>
+                </div>
+                <strong>{lastChecked.priceAudit.status === "PASS" ? "Matches your input" :
+                  lastChecked.priceAudit.status === "PRICE_MISMATCH" ? "Price mismatch" :
+                  lastChecked.priceAudit.status === "CURRENCY_MISMATCH" ? "Currency mismatch" :
+                  "Price not verified"}</strong>
+                <p>Compared with your input. Confirm the same product, variant and market before editing your store.</p>
+                <details>
+                  <summary>View price answer and sources ({lastChecked.priceAudit.citations.length})</summary>
+                  <p>{lastChecked.priceAudit.rawAiAnswer || "No answer text returned."}</p>
+                  {lastChecked.priceAudit.citations.map(url => (
+                    <a key={url} href={url} target="_blank" rel="noopener noreferrer">{url} ↗</a>
+                  ))}
+                </details>
+              </section>
+            )}
 
             {/* Live Technical Storefront Crawl Report */}
             {lastChecked.crawl && (
@@ -1268,7 +904,7 @@ export default function PublicAiVisibilityCheck() {
                     </div>
                   </div>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 10 }}>
                   {lastChecked.crawl.findings.map((f, idx) => (
                     <div
                       key={idx}
@@ -1391,58 +1027,11 @@ export default function PublicAiVisibilityCheck() {
               </div>
             </div>
 
-            {/* Free Price Error Guard Result Banner (if user supplied a flagship SKU + price) */}
-            {lastChecked.priceAudit && (
-              <div
-                style={{
-                  marginBottom: 22,
-                  padding: "16px 18px",
-                  borderRadius: 12,
-                  background:
-                    lastChecked.priceAudit.status === "PASS"
-                      ? "#ECFDF5"
-                      : lastChecked.priceAudit.status === "PRICE_MISMATCH" || lastChecked.priceAudit.status === "CURRENCY_MISMATCH"
-                      ? "#FEF2F2"
-                      : "#FFFBEB",
-                  border:
-                    lastChecked.priceAudit.status === "PASS"
-                      ? "1px solid #A7F3D0"
-                      : lastChecked.priceAudit.status === "PRICE_MISMATCH" || lastChecked.priceAudit.status === "CURRENCY_MISMATCH"
-                      ? "1px solid #FECACA"
-                      : "1px solid #FDE68A",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: "#0F172A" }}>
-                    🛡️ Free AI Price Error Guard · {lastChecked.priceAudit.productTitle}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 800,
-                      padding: "3px 10px",
-                      borderRadius: 999,
-                      background: lastChecked.priceAudit.status === "PASS" ? "#10B981" : "#EF4444",
-                      color: "#FFFFFF",
-                    }}
-                  >
-                    {lastChecked.priceAudit.status === "PASS" ? "✓ Matches your input" : `⚠ ${lastChecked.priceAudit.status}`}
-                  </span>
-                </div>
-                <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.6 }}>
-                  Your entered price: <strong>{lastChecked.priceAudit.actualPrice}</strong> · AI ({lastChecked.priceAudit.engineLabel}) Quoted:{" "}
-                  <strong style={{ color: lastChecked.priceAudit.status === "PASS" ? "#047857" : "#DC2626" }}>
-                    {lastChecked.priceAudit.aiClaimedPrice || "Not quoted"}
-                  </strong>
-                </div>
-              </div>
-            )}
-
             {/* Live Answer Evidence & Citations */}
             {(lastChecked.report.summary || lastChecked.report.citations.length > 0) && (
               <div style={{ marginBottom: 22, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
-                  Observation summary and cited sources
+                  Ranking answer and cited sources
                 </div>
                 {lastChecked.report.summary && (
                   <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: lastChecked.report.citations.length > 0 ? 10 : 0 }}>

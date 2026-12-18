@@ -33,6 +33,7 @@ import {
   InlineGrid,
   InlineStack,
   Page,
+  Select,
   ProgressBar,
   Text,
   TextField,
@@ -770,6 +771,13 @@ function evidenceHint(audit: HallucinationAuditResult, zh: boolean) {
 
 export default function CitationLabPage() {
   const data = useLoaderData<typeof loader>();
+  const engineChoices = [
+    ["perplexity", "Perplexity", data.hasPerplexity, ""],
+    ["chatgpt", "ChatGPT", data.hasOpenAi, ""],
+    ["gemini", "Gemini", data.hasGemini, "OpenRouter"],
+    ["claude", "Claude", data.hasClaude, "OpenRouter"],
+    ["google_aio", "Google AI Overview", data.hasGoogleAio, "SerpApi"],
+  ] as const;
   const [seriesKey, setSeriesKey] = useState("");
   const series = rankSeries(data.rankHistory);
   const current = series.find(group => group.key === seriesKey) ?? series[0];
@@ -935,14 +943,15 @@ export default function CitationLabPage() {
             </Banner>
           )}
 
-        <div className="rp-engines" role="group" aria-label={isZh ? "选择 AI 引擎" : "Select AI engine"}>
-          {([
-            ["perplexity", "Perplexity", data.hasPerplexity, ""],
-            ["chatgpt", "ChatGPT", data.hasOpenAi, ""],
-            ["gemini", "Gemini", data.hasGemini, "OpenRouter"],
-            ["claude", "Claude", data.hasClaude, "OpenRouter"],
-            ["google_aio", "Google AI Overview", data.hasGoogleAio, "SerpApi"],
-          ] as const).map(([id, name, live, provider]) => (
+        <nav className="rp-shortcuts" aria-label={isZh ? "监控功能" : "Monitor tools"}>
+          <a href="#price-check">{isZh ? "核对报价" : "Prices"}</a>
+          <a href="#rank-check">{isZh ? "查推荐排名" : "Ranking"}</a>
+          <a href="#saved-checks">{isZh ? "定时监控" : "Scheduled checks"}</a>
+          <a href="#buyer-questions">{isZh ? "买家问题" : "Buyer questions"}</a>
+          <a href="#ranking-history">{isZh ? "历史与竞品" : "History & competitors"}</a>
+        </nav>
+        <div id="price-check" className="rp-engines" role="group" aria-label={isZh ? "选择 AI 引擎" : "Select AI engine"}>
+          {engineChoices.map(([id, name, live, provider]) => (
             <button key={id} type="button" aria-pressed={engine === id} onClick={() => setEngine(id)}>
               <strong>{name}</strong>
               <small data-live={Boolean(live)}>{live ? (isZh ? "联网可用" : "Live") :
@@ -1368,6 +1377,7 @@ export default function CitationLabPage() {
             </BlockStack>
           </Card>
         )}
+        <div id="saved-checks">
         <Card>
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">{isZh ? "已收藏搜索词" : "Saved searches"} · {data.searches.length}/50</Text>
@@ -1409,11 +1419,14 @@ export default function CitationLabPage() {
             ))}
           </BlockStack>
         </Card>
+        </div>
+        <div id="buyer-questions">
         <BuyerQuestions products={data.storeProducts} zh={isZh} busy={isSubmitting} target={brandOrDomain}
           onLoad={question => {
             setQuery(question);
             document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
           }} />
+        </div>
         <Card>
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">{isZh ? "值得复查的搜索词" : "Search opportunities"}</Text>
@@ -1513,7 +1526,11 @@ export default function CitationLabPage() {
                 </>
               )}
             </Text>
-            <Text as="p" variant="bodySm">{isZh ? "当前引擎" : "Selected engine"} · {engine}</Text>
+            <Select label={isZh ? "当前引擎" : "Selected engine"} value={engine}
+              options={engineChoices.map(([value, name, live, provider]) => ({
+                value, label: live ? name : name + " · " + (provider ? (isZh ? "需配置 " : "Needs ") + provider :
+                  (isZh ? "模拟兜底" : "Fallback")),
+              }))} onChange={value => setEngine(value as CitationEngine)} />
             <InlineStack gap="300" blockAlign="end" wrap>
               <div style={{ flex: 2 }}>
                 <TextField
@@ -1867,6 +1884,7 @@ export default function CitationLabPage() {
           </div>
         )}
         {/* 历史排名追踪与趋势图（按套餐分层） */}
+        <div id="ranking-history" />
         <RecommendationShare groups={data.shares} zh={isZh} busy={isSubmitting}
           onReview={(keyword, target, provider) => {
             setQuery(keyword);

@@ -5,12 +5,16 @@ import { boundary } from "@shopify/shopify-app-remix/server";
 import { authenticate } from "../shopify.server";
 import { publicPageHeaders } from "../services/security-headers.server";
 
+import discoveryStyles from "../styles/discovery.css?url";
+
+export const links = () => [{ rel: "stylesheet", href: discoveryStyles }];
+
 const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
 export const meta: MetaFunction = () => {
   const title = "RankPulse — AI Visibility & Price Error Guard for Shopify";
   const desc =
-    "Check whether ChatGPT, Perplexity and Google AI recommend your Shopify store, catch wrong prices in AI answers, and fix product structured data in one click. Free 15-second audit, no login.";
+    "Check whether ChatGPT, Perplexity and Google AI recommend your Shopify store, catch wrong prices in AI answers, and fix product structured data in one click. Free audit, no login.";
   const image = `${SITE_URL}/og-image`;
   return [
     { title },
@@ -94,7 +98,7 @@ export default function LandingPage() {
   const steps = [
     {
       n: "01",
-      title: "Run a free 15-second audit",
+      title: "Run a free check",
       body: "See what Perplexity or ChatGPT Search says about your store for a real buyer question, who gets recommended instead of you, and whether AI crawlers can read your product pages.",
     },
     {
@@ -110,18 +114,12 @@ export default function LandingPage() {
   ];
 
   const features = [
-    {
-      title: "AI Visibility Tracking",
-      body: "Track whether your products appear in live AI answers, which competitors are named beside you, and how positions move over time across engines.",
-    },
-    {
-      title: "Price Error Guard",
-      body: "Catch AI answers that quote the wrong price or currency. Every alert keeps the raw answer, cited sources and your verified Shopify price as evidence.",
-    },
-    {
-      title: "One-Click GEO Fixes",
-      body: "Generate product JSON-LD, buyer FAQs and image alt text, publish through a theme app embed, and keep structured data in sync with price changes.",
-    },
+    { name: "Check a price", path: "/check?mode=price", detail: "Compare an AI quote with your product’s USD price.",
+      icon: "M3 4h10l8 8-9 9-9-9Z M8 8h.01" },
+    { name: "Check your ranking", path: "/check?mode=rank", detail: "See which brands appear for a buyer’s question.",
+      icon: "M4 20v-6h4v6m2 0V4h4v16m2 0V9h4v11M2 20h20" },
+    { name: "Explore the evidence", path: "/sample-report", detail: "Open a sample report with citations and fixes.",
+      icon: "M14 3H5v18h14V8Zm0 0v5h5M9 12h6m-6 4h4" },
   ];
 
   const faqs = [
@@ -142,107 +140,71 @@ export default function LandingPage() {
   return (
     <div className="lp">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <style>{`
-        .lp { --ink:#1f2138; --muted:#5b6078; --line:#e6e7f0; --brand:#5142c5; --brand-strong:#4031aa; --soft:#f4f2ff;
-          font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-          color: var(--ink); background: #ffffff; -webkit-font-smoothing: antialiased; }
-        .lp * { box-sizing: border-box; }
-        .lp-wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
-        .lp-nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
-        .lp-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 700; letter-spacing: -.02em; }
-        .lp-mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #5142c5, #7c6cf0); display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
-        .lp-links { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 13px; }
-        .lp-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
-        .lp-links a:hover { color: var(--brand); }
-        .lp-hero { position: relative; overflow: hidden; border-radius: 24px; margin-top: 8px; padding: 56px 40px 48px;
-          color: #fff; background: radial-gradient(ellipse at 85% 115%, #6757ce, transparent 62%), linear-gradient(115deg, #191834, #352b79); }
-        .lp-kicker { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .13em; color: #c6c2fa; }
-        .lp-hero h1 { margin: 14px 0 12px; font-size: clamp(30px, 4.4vw, 46px); line-height: 1.12; letter-spacing: -.03em; font-weight: 700; max-width: 760px; }
-        .lp-hero p { margin: 0; max-width: 620px; font-size: 15px; line-height: 1.65; color: #e2e1f7; }
-        .lp-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
-        .lp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 22px; border-radius: 12px; font-weight: 700; font-size: 14px; text-decoration: none; transition: background .15s ease, transform .15s ease; }
-        .lp-btn-light { background: #fff; color: #241f5c; }
-        .lp-btn-light:hover { background: #ece9ff; transform: translateY(-1px); }
-        .lp-btn-ghost { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.28); }
-        .lp-btn-ghost:hover { background: rgba(255,255,255,.2); }
-        .lp-btn-brand { background: var(--brand); color: #fff; }
-        .lp-btn-brand:hover { background: var(--brand-strong); transform: translateY(-1px); }
-        .lp-facts { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 28px; font-size: 12px; color: #cfcbf3; }
-        .lp-facts span { display: inline-flex; align-items: center; gap: 7px; }
-        .lp-facts b { color: #a3f3db; font-weight: 600; }
-        .lp-section { padding: 56px 0 0; }
-        .lp-heading { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--brand); }
-        .lp-h2 { margin: 8px 0 20px; font-size: clamp(22px, 2.6vw, 30px); font-weight: 700; letter-spacing: -.025em; }
-        .lp-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-        .lp-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: 0 4px 18px rgba(31,33,56,.04); }
-        .lp-card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-        .lp-card p { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
-        .lp-step-n { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--soft); color: var(--brand); font-weight: 700; font-size: 13px; margin-bottom: 14px; }
-        .lp-strip { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-top: 44px; padding: 24px 28px; border-radius: 18px; background: var(--soft); border: 1px solid #dedaf8; }
-        .lp-strip p { margin: 0; font-size: 14px; color: #33305c; font-weight: 500; max-width: 560px; line-height: 1.55; }
-        .lp-faq { display: grid; gap: 10px; margin-top: 18px; }
-        .lp-faq details { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; }
-        .lp-faq summary { cursor: pointer; font-weight: 600; font-size: 14px; }
-        .lp-faq p { margin: 10px 0 0; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
-        .lp-footer { margin-top: 64px; border-top: 1px solid var(--line); padding: 26px 0 40px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
-        .lp-footer a { color: var(--muted); text-decoration: none; margin-right: 16px; }
-        .lp-footer a:hover { color: var(--brand); }
-        @media (max-width: 840px) { .lp-grid3 { grid-template-columns: minmax(0,1fr); } .lp-hero { padding: 40px 24px 34px; border-radius: 20px; } }
-        @media (max-width: 520px) { .lp-links { gap: 10px; } .lp-cta-row .lp-btn { flex: 1 0 100%; } }
-      `}</style>
+
 
       <div className="lp-wrap">
         <header className="lp-nav">
-          <Link to="/" className="lp-brand">
-            <span className="lp-mark" aria-hidden="true">R</span>
-            RankPulse
-          </Link>
+          <Link to="/" className="lp-brand"><span className="lp-mark" aria-hidden="true">R</span>RankPulse</Link>
           <nav className="lp-links" aria-label="Main">
-            <Link to="/check">Free check</Link>
+            <a href="#tools">Tools</a>
             <Link to="/sample-report">Sample report</Link>
-            <Link to="/ai-price-error-index">AI price error index</Link>
-            <Link to="/privacy">Privacy</Link>
+            <Link to="/ai-price-error-index">Price index</Link>
+            <Link to="/check" className="launch-link">Free check →</Link>
           </nav>
         </header>
-
-        <section className="lp-hero">
-          <div className="lp-kicker">AI Search Visibility · Shopify</div>
-          <h1>Is ChatGPT recommending your store — or your competitor with the wrong price?</h1>
-          <p>
-            RankPulse checks what live AI shopping answers say about your Shopify products, compares the quoted price
-            and currency with your catalog, and shows exactly which product data to fix.
-          </p>
-          <div className="lp-cta-row">
-            <Link to="/check?utm_source=landing&utm_medium=hero&utm_campaign=free_audit" className="lp-btn lp-btn-light">
-              Run a free 15-second AI audit →
-            </Link>
-            <Link to="/sample-report?utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">
-              See a sample scorecard
-            </Link>
+        <section className="signal-hero">
+          <svg className="signal-field" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
+            {Array.from({ length: 38 }, (_, i) => <path key={i}
+              d={"M-30 " + (520 + i * 3) + " C445 " + (490 - i * 5) + ",520 " + (10 + i * 17) + ",1060 " + (50 + i * 5)} />)}
+          </svg>
+          <div className="signal-intro">
+            <div className="signal-kicker">AI shopping monitor for Shopify</div>
+            <h1>Catch the prices <em>AI gets wrong.</em></h1>
+            <p>See what ChatGPT and Perplexity tell shoppers. Check prices, see who gets recommended and trace answers back to their sources.</p>
+            <div className="lp-cta-row">
+              <Link to="/check?mode=price&utm_source=landing&utm_medium=hero&utm_campaign=free_audit" className="lp-btn lp-btn-light">Check a price free →</Link>
+              <Link to="/check?mode=rank&utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">Check AI ranking</Link>
+            </div>
+            <small>No login or Shopify installation required</small>
           </div>
-          <div className="lp-facts">
-            <span><b>✓</b> No login required</span>
-            <span><b>✓</b> robots.txt, no-JS price markup &amp; JSON-LD</span>
-            <span><b>✓</b> Top 5 AI competitors + cited sources</span>
+          <div className="proof-shell">
+            <div className="proof-card">
+              <div className="proof-line"><b>Price check</b><span>Example report</span></div>
+              <div className="proof-product">
+                <svg viewBox="0 0 80 80" width="66" height="66" fill="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="metal" x2="1" y2=".5"><stop stopColor="#7365cf"/><stop offset=".5" stopColor="#f2f1ff"/><stop offset="1" stopColor="#958ce2"/></linearGradient>
+                  </defs>
+                  <g transform="rotate(-19 40 40)">
+                    <path d="M14 48V36a26 27 0 0 1 52 0v12" stroke="#302f65" strokeWidth="8"/>
+                    <path d="M14 46V34a26 27 0 0 1 52 0v12" stroke="url(#metal)" strokeWidth="5"/>
+                    {[0, 1].map(side => <g key={side} transform={side ? "translate(80 0) scale(-1 1)" : undefined}>
+                      <rect x="8" y="38" width="20" height="30" rx="10" fill="url(#metal)"/>
+                      <rect x="21" y="36" width="11" height="34" rx="5" fill="#343268" stroke="#8b84c2" strokeWidth="2"/>
+                    </g>)}
+                  </g>
+                </svg>
+                <div><strong>Studio headphones</strong><small>Midnight · US market</small></div>
+              </div>
+              <div className="proof-values">
+                <div>Shopify price<strong>$129</strong></div>
+                <div>AI quote<strong>$159</strong></div>
+              </div>
+              <div className="proof-warning"><b>↑ $30 above store price</b><span>Mismatch</span></div>
+              <Link to="/sample-report?utm_source=landing&utm_medium=hero">Explore a sample report <span>↗</span></Link>
+            </div>
           </div>
         </section>
-
-        <section className="lp-section">
-          <div className="lp-heading">Built for AI shopping</div>
-          <h2 className="lp-h2">Three jobs that decide whether AI recommends you</h2>
-          <div className="lp-grid3">
-            {features.map((f) => (
-              <article className="lp-card" key={f.title}>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
-              </article>
-            ))}
-          </div>
+        <section id="tools" className="signal-tools" aria-label="Free tools">
+          {features.map(f => <Link to={f.path} key={f.name}>
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={f.icon}/></svg>
+            <div><h2>{f.name} <span>↗</span></h2><p>{f.detail}</p></div>
+          </Link>)}
         </section>
 
         <section className="lp-section">
           <div className="lp-heading">How it works</div>
-          <h2 className="lp-h2">From invisible to AI-cited in three steps</h2>
+          <h2 className="lp-h2">Check, fix and recheck</h2>
           <div className="lp-grid3">
             {steps.map((s) => (
               <article className="lp-card" key={s.n}>
@@ -256,8 +218,7 @@ export default function LandingPage() {
 
         <div className="lp-strip">
           <p>
-            Installed on Shopify? Run catalog-wide audits, publish verified JSON-LD &amp; FAQs, and get price-error
-            alerts before a shopper sees the wrong number.
+            In the Shopify app, audit your catalog, publish structured product data and FAQs, and schedule price checks.
           </p>
           <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
             Start with a free audit →

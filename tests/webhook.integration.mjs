@@ -498,7 +498,14 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
       return response.json();
     };
     const before = rankCalls;
+    for (const sampleProduct of ["", "Headphones", "Headphones €129"]) {
+      const invalid = await post({ intent: "check_rank", mode: "price", sampleProduct });
+      assert.equal(invalid.ok, false);
+      assert.match(invalid.error, /USD price/);
+    }
+    assert.equal(rankCalls, before);
     const first = await post({ intent: "check_rank" });
+    assert.equal(first.priceRequested, false);
     assert.equal(first.ok, true, first.error);
     assert.equal(first.cached, false);
     assert.ok(first.reportId);

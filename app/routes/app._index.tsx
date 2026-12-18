@@ -1003,6 +1003,17 @@ export default function GeoDashboard() {
         </div>
       </div>
 
+      <nav className="rp-shortcuts" aria-label={zh ? "常用功能" : "Quick access"}>
+        <Link to="/app/citation#price-check">{zh ? "核对 AI 报价" : "Check AI prices"}</Link>
+        <Link to="/app/citation#rank-check">{zh ? "查推荐排名" : "Check ranking"}</Link>
+        <Link to="/app/citation#saved-checks">{zh ? "定时监控" : "Scheduled checks"}</Link>
+        <a href="#product-audit" onClick={() => { setSelectedTab("all"); setSearchQuery(""); }}>
+          {zh ? "商品诊断" : "Product audit"}
+        </a>
+        <Link to="/app/knowledge">{zh ? "知识库核查" : "Knowledge base"}</Link>
+        <Link to="/app/llms">llms.txt</Link>
+      </nav>
+
       {Boolean(data.reviewUrl) &&
         data.optimizedCount > 0 &&
         !data.catalogFailed &&
@@ -1091,9 +1102,16 @@ export default function GeoDashboard() {
               ? (zh ? "待复查报价 · " : "Open price alerts · ") + data.openPriceAlertsCount
               : data.watched ? (zh ? "暂无待处理错价" : "No open price alerts")
                 : (zh ? "核对首件商品报价" : "Check your first product price")}</h2>
-            <p>{zh ? "对比 Shopify 售价与 AI 报价，查看引用来源。仅覆盖已检查的商品。" :
-              "Compare AI quotes with Shopify prices and inspect sources. Alerts cover checked products only."}</p>
-            <Link className="rp-btn-secondary" to="/app/citation">
+            {data.openPriceAlerts.length ? (
+              <ul className="rp-price-list">
+                {data.openPriceAlerts.map(alert => <li key={alert.id}>
+                  <strong>{alert.productTitle}</strong>
+                  <div>Shopify <b>{alert.verifiedValue}</b> · {alert.engine} <b>{alert.aiClaimedValue}</b></div>
+                </li>)}
+              </ul>
+            ) : <p>{zh ? "对比 Shopify 售价与 AI 报价，查看引用来源。仅覆盖已检查的商品。" :
+              "Compare AI quotes with Shopify prices and inspect sources. Alerts cover checked products only."}</p>}
+            <Link className="rp-btn-secondary" to="/app/citation#price-check">
               {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")} →
             </Link>
           </section>
@@ -1136,34 +1154,6 @@ export default function GeoDashboard() {
             {digest.data?.ok === false && <small role="alert">{zh ? "保存失败，请检查店铺邮箱或联系支持。" : "Could not save. Check the store email or contact support."}</small>}
           </div>
         </div>
-        {data.openPriceAlerts.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {data.openPriceAlerts.map((al) => (
-              <div
-                key={al.id}
-                style={{
-                  background: "rgba(255,255,255,0.85)",
-                  border: "1px solid #fecaca",
-                  borderRadius: 8,
-                  padding: "8px 12px",
-                  fontSize: 12,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: 8,
-                }}
-              >
-                <span>
-                  <strong>{al.productTitle}</strong> ({al.engine})
-                </span>
-                <span>
-                  Shopify: <strong>{al.verifiedValue}</strong> vs AI:{" "}
-                  <strong style={{ color: "#b91c1c" }}>{al.aiClaimedValue}</strong>
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* 操作反馈提示 */}

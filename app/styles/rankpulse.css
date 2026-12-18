@@ -587,3 +587,20 @@ html[lang="zh-CN"] .rp-table th { letter-spacing: 0; text-transform: none; }
 .rp-review-prompt strong { font-size: 13px; font-weight: 600; color: #232247; }
 .rp-review-prompt span { font-size: 12px; line-height: 1.5; color: #5a5e7c; }
 .rp-review-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.rp-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.rp-shortcuts a { flex: 1 0 auto; border: 1px solid #dfdef0; border-radius: 10px; padding: 11px 13px; background: white; color: #393552; font-weight: 600; text-decoration: none; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.rp-shortcuts a::after { content: "↗"; color: #6656bc; }
+.rp-shortcuts a:first-child { color: #493bb0; border-color: #cec9fa; background: #eeedff; }
+.rp-shortcuts a:hover { border-color: #6854c9; background: #f4f2ff; }
+#rank-check, #price-check, #saved-checks, #buyer-questions, #ranking-history { scroll-margin-top: 16px; }
+@media (max-width: 560px) {
+  .rp-shortcuts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .rp-shortcuts a { font-size: 12px; padding: 10px; gap: 4px; overflow-wrap: anywhere; }
+}
+
+.rp-price-list { list-style: none; margin: 10px 0 0; padding: 0; overflow-wrap: anywhere; }
+.rp-price-list li { padding: 9px 0; border-top: 1px solid #e9eaf2; }
+.rp-price-list li div { margin-top: 3px; color: #575e73; font-size: 13px; }
+.rp-price-list b { color: #272343; }
+.rp-price-list b:last-child { color: #b03b24; }
