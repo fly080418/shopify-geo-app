@@ -244,11 +244,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       google_aio: process.env.SERPAPI_API_KEY, gemini: process.env.OPENROUTER_API_KEY,
       claude: process.env.OPENROUTER_API_KEY,
     };
-  if (intent === "search_save") {
+  if (intent === "search_save" || intent === "search_schedule") {
     const target = String(formData.get("brandOrDomain") || "").trim();
     if (!query || query.length > 400 || !target || target.length > 150 || engineRaw !== engine)
       return json({ error: "Enter a query (up to 400 characters), target (up to 150) and valid engine." }, 400);
-    if (!await saveQuery(prisma, shop, query, target, engine))
+    const schedule = intent === "search_schedule";
+    if (schedule && actionSettings.plan === "FREE")
+      return json({ error: "Scheduled checks require a paid plan." }, 403);
+    if (schedule && (!providers[engine] || (process.env.CRON_SECRET?.trim().length ?? 0) < 8))
+      return json({ error: "Scheduled checks are unavailable for this engine." }, 422);
+    if (!await saveQuery(prisma, shop, query, target, engine, schedule ? rankIntervalHours() : undefined))
       return json({ error: "Remove a saved search before adding more (50 maximum)." }, 409);
     return json({ searchSaved: true });
   }
@@ -1475,6 +1480,8 @@ export default function CitationLabPage() {
             <p>{isZh ? "仅统计套餐历史内相同问题、品牌或域名和引擎的检查。位置从原始检查对比到最新复查。命中次数不代表具体商品获推荐，也不能证明变化由优化引起。" :
               "Original check → latest recheck. Counts include matching checks in your plan history. A brand or domain hit does not prove this product was recommended or the update caused a change."}</p>
             {data.outcomes.map(row => {
+              const watch = data.searches.find(item => item.keyword === row.keyword &&
+                item.brandOrDomain === row.brandOrDomain && item.engine === row.engine);
               const position = (rank: number | null) => rank === null ? (isZh ? "未确认" : "Unconfirmed") : "#" + rank;
               const count = (sample: typeof row.before) => sample.total ?
                 sample.hits + "/" + sample.total + " (" + Math.round(100 * sample.hits / sample.total) + "%)" : "—";
@@ -1485,7 +1492,22 @@ export default function CitationLabPage() {
                   (isZh ? "推荐位置" : "Recommendation position")} · {position(row.baseline)} → {row.after.total ?
                     position(row.latest) : (isZh ? "待复查" : "Awaiting recheck")}</p>
                 <p>{isZh ? "命中次数 / 检查次数" : "Hits / checks"} · {count(row.before)} → {count(row.after)}</p>
-                <InlineStack>
+                <p>{data.plan === "FREE" ? (isZh ? "自动复查需付费套餐。" : "Scheduled checks require a paid plan.") :
+                  (isZh ? "同一搜索共用监控，每次成功复查消耗 1 次查询。最短间隔（小时）" :
+                    "Shared across matching searches. One query per successful check. Minimum hours between checks") +
+                    " · " + data.intervalHours}</p>
+                {watch?.nextCheckAt && data.plan !== "FREE" && <p>
+                  {isZh ? "下次计划时间" : "Next scheduled time"} · {watch.nextCheckAt.slice(0, 16).replace("T", " ")} UTC · {watch.status}
+                </p>}
+                <InlineStack gap="200">
+                  {(data.plan !== "FREE" || watch?.nextCheckAt) && <Button disabled={isSubmitting}
+                    onClick={() => submit(watch?.nextCheckAt ?
+                      { intent: "search_pause", id: watch.id } :
+                      { intent: "search_schedule", query: row.keyword, brandOrDomain: row.brandOrDomain, engine: row.engine },
+                    { method: "post" })}>
+                    {watch?.nextCheckAt ? (isZh ? "暂停共享监控和提醒" : "Pause shared checks and alerts") :
+                      (isZh ? "开启定时复查" : "Schedule recurring checks")}
+                  </Button>}
                   <Button disabled={isSubmitting} onClick={() => {
                     setQuery(row.keyword);
                     setBrandOrDomain(row.brandOrDomain);

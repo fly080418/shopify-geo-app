@@ -1,4 +1,5 @@
-import { weeklyInsights, type WeeklyCheck } from "../services/rank-insights";
+import { RANK_HISTORY_LIMITS } from "../shopify.server";
+import { weeklyOutcomes, weeklyInsights, type WeeklyCheck } from "../services/rank-insights";
 import { json, type ActionFunctionArgs } from "@remix-run/node";
 import prisma from "../db.server";
 import { isAuthorized } from "../services/cron-auth.server";
@@ -48,11 +49,23 @@ export async function action({ request }: ActionFunctionArgs) {
         latest(start, end),
         latest(new Date(+start - week), start),
       ]);
+      const settings = await prisma.shopSettings.findUniqueOrThrow({ where: { shop }, select: { plan: true } });
+      const history = await prisma.rankHistory.findMany({
+        where: { shop, createdAt: { lt: end } }, take: RANK_HISTORY_LIMITS[settings.plan] ?? 3,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { id: true, keyword: true, brandOrDomain: true, engine: true, rank: true, topCompetitor: true, createdAt: true },
+      });
+      const updates = history.length ? await prisma.productGeoRecord.findMany({
+        where: { shop, isOptimized: true, rankBaselineId: { in: history.map(h => h.id) }, lastOptimizedAt: { lt: end } },
+        orderBy: { lastOptimizedAt: "desc" }, take: 5,
+        select: { title: true, productId: true, rankBaselineId: true, lastOptimizedAt: true },
+      }) : [];
       const text = [
         "RankPulse weekly report for " + shop,
         start.toISOString() + " to " + end.toISOString() + " (UTC, end excluded)",
         "Rank history entries recorded: " + checks,
         ...weeklyInsights(current, prior),
+        ...weeklyOutcomes(history, updates, start, end),
         "New price alerts: " + alerts,
         "Open price alerts at report time: " + open,
         open ? "Review open alerts and check the cited offers in Price Guard." :

@@ -351,7 +351,7 @@ test("review hints distinguish missing sources, catalog ranges and conditional p
   }
 });
 
-import { observedPosition, weeklyInsights, rankOutcomes } from "../app/services/rank-insights.ts";
+import { observedPosition, weeklyInsights, rankOutcomes, weeklyOutcomes } from "../app/services/rank-insights.ts";
 
 test("domain tracking requires a matching source, not a title mention or similar hostname", () => {
   const ref = { rank: 1, brand: "Review of oak.example", product: "chair", domain: "oak.example.invalid" };
@@ -563,4 +563,14 @@ test("expired, cleared and out-of-order baselines never fall back to other check
   assert.deepEqual(rankOutcomes([outcomeCheck("other", 20, 1)], [trackedUpdate]), []);
   assert.deepEqual(rankOutcomes([outcomeCheck("base", 110, 1)], [trackedUpdate]), []);
   assert.deepEqual(rankOutcomes([outcomeCheck("base", 80, 1)], [{ ...trackedUpdate, rankBaselineId: null }]), []);
+});
+
+test("weekly outcomes exclude end-boundary checks and inactive updates", () => {
+  const report = (start, checks) => weeklyOutcomes(checks, [trackedUpdate], new Date(start), new Date(200));
+  const base = outcomeCheck("base", 90, 4);
+  assert.deepEqual(report(101, [base]), []);
+  assert.deepEqual(report(101, [outcomeCheck("future", 200, 1), base]), []);
+  assert.match(report(100, [base])[1], /awaiting recheck/);
+  const lines = report(120, [outcomeCheck("future", 200, 1), outcomeCheck("new", 120, null), base]);
+  assert.match(lines[1], /#4 → unconfirmed · 1\/1 → 0\/1/);
 });

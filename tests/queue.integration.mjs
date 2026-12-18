@@ -167,7 +167,16 @@ test("saved searches isolate brands and stores and enforce the cap under concurr
   assert.equal(rows.length, 3);
   assert.equal(rows.filter(row => row.rank === 4).length, 1);
   assert.ok(rows.every(row => row.nextCheckAt === null && row.notifyEmail === ""));
-  await client.rankWatch.createMany({ data: Array.from({ length: 47 }, (_, i) => ({ ...key, keyword: "k" + i })) });
+  const schedule = brand => saveQuery(client, key.shop, key.keyword, brand, key.engine, 24);
+  await Promise.all([schedule("Oak"), schedule("Oak"), schedule("Walnut"), schedule("Walnut")]);
+  const scheduled = await client.rankWatch.findMany({ where: { shop: key.shop, nextCheckAt: { not: null } } });
+  assert.equal(scheduled.length, 2);
+  const oak = scheduled.find(row => row.brandOrDomain === "Oak");
+  assert.equal(+oak.nextCheckAt, +oak.checkedAt + 86400000);
+  assert.equal(oak.notifyEmail, "");
+  await saveQuery(client, key.shop, key.keyword, "Oak", key.engine, 48);
+  assert.equal(+(await client.rankWatch.findUnique({ where: { id: oak.id } })).nextCheckAt, +oak.nextCheckAt);
+  await client.rankWatch.createMany({ data: Array.from({ length: 46 }, (_, i) => ({ ...key, keyword: "k" + i })) });
   const results = await Promise.all([save("Last A"), save("Last B")]);
   assert.equal(results.filter(Boolean).length, 1);
   assert.equal(await save("Oak"), true);

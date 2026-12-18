@@ -81,8 +81,23 @@ export function rankOutcomes(history: TimedCheck[], updates: Update[]) {
     return [{
       productId: update.productId, title: update.title, at: at.toISOString(),
       keyword: base.keyword, engine: base.engine, brandOrDomain: base.brandOrDomain,
-      baseline: base.rank, latest: after[0]?.rank ?? null,
+      latestAt: after[0]?.createdAt.toISOString() ?? null, baseline: base.rank, latest: after[0]?.rank ?? null,
       before: sample(before), after: sample(after),
     }];
   });
+}
+
+export function weeklyOutcomes(history: TimedCheck[], updates: Update[], start: Date, end: Date) {
+  const rows = rankOutcomes(history.filter(c => c.createdAt < end),
+    updates.filter(u => u.lastOptimizedAt && u.lastOptimizedAt < end))
+    .filter(r => r.at >= start.toISOString() || (r.latestAt && r.latestAt >= start.toISOString())).slice(0, 5);
+  if (!rows.length) return [];
+  return [
+    "Product updates · original position → latest recheck. Hits/checks use retained plan history before and after the update. Brand/domain matches do not prove product attribution.",
+    ...rows.map(r => [
+      label(r.title), label(r.keyword), label(r.brandOrDomain), label(r.engine),
+      position(r.baseline) + " → " + (r.after.total ? position(r.latest) : "awaiting recheck"),
+      r.before.hits + "/" + r.before.total + " → " + (r.after.total ? r.after.hits + "/" + r.after.total : "—"),
+    ].join(" · ")),
+  ];
 }
