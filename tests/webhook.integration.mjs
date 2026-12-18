@@ -167,11 +167,15 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal((await (await worker()).json()).pending, 1);
   assert.equal(modelCalls, 1);
   assert.equal(writes, 1);
+  assert.equal(await db.productGeoRecord.count({ where: { shop } }), 0);
   await db.productJob.updateMany({ where: { shop }, data: { runAt: new Date(0) } });
   assert.equal((await (await worker()).json()).done, 1);
   assert.equal(writes, 2);
   assert.equal(modelCalls, 1);
   assert.equal((await db.shopSettings.findUnique({ where: { shop } })).optimizedCount, 1);
+  const snapshot = await db.productGeoRecord.findFirstOrThrow({ where: { shop } });
+  assert.equal(snapshot.schemaScoreAfter, snapshot.geoScore);
+  assert.equal(snapshot.schemaScoreAfter - snapshot.schemaScoreBefore, 10);
   const usage = await db.apiUsage.findFirstOrThrow({ where: { shop } });
   assert.equal(usage.calls, 1);
   assert.equal(usage.costMicros, 12500n);
@@ -183,6 +187,8 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal((await (await worker()).json()).done, 1);
   const record = await db.productGeoRecord.findFirstOrThrow({ where: { shop } });
   assert.equal(record.priceStale, true);
+  assert.equal(record.schemaScoreBefore, snapshot.schemaScoreBefore);
+  assert.equal(record.schemaScoreAfter, snapshot.schemaScoreAfter);
   assert.match(record.schemaJsonLd, /89\.00/);
   assert.equal(writes, 3);
   process.env.PRODUCT_QUEUE_ASYNC = "false";

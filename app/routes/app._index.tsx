@@ -1,4 +1,4 @@
-import { auditPriorities } from "../services/dashboard";
+import { auditPriorities, auditSummary } from "../services/dashboard";
 import { OrderAttribution } from "../components/OrderAttribution";
 import { useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -65,6 +65,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const afterCursor = url.searchParams.get("after");
   let shopifyProducts: Awaited<ReturnType<typeof fetchShopifyProducts>> = [];
+  let catalogFailed = false;
   let hasNextPage = false;
   let endCursor: string | null = null;
   try {
@@ -73,19 +74,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     hasNextPage = page.hasNextPage;
     endCursor = page.endCursor;
   } catch (err) {
+    catalogFailed = true;
     console.error("Failed to fetch Shopify products:", err);
   }
 
   const records = await Promise.all(
     shopifyProducts.map(async (p) => {
       const audit = auditProductGeo(p);
-      const existing = await prisma.productGeoRecord.findUnique({
-        where: { shop_productId: { shop, productId: p.id } },
-      });
-
-      // 首页 GET loader 保持无外部写副作用（商品变更由 products/update webhook 实时同步回 Shopify Metafield）
-      const syncedSchema = existing?.schemaJsonLd || "";
-
       return prisma.productGeoRecord.upsert({
         where: { shop_productId: { shop, productId: p.id } },
         update: {
@@ -94,7 +89,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           geoScore: audit.score,
           issuesJson: JSON.stringify(audit.issues),
           isOptimized: p.hasGeoMetafield,
-          ...(syncedSchema ? { schemaJsonLd: syncedSchema } : {}),
         },
         create: {
           shop,
@@ -210,6 +204,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     totalProducts,
     hasNextPage,
     endCursor,
+    catalogFailed,
     isPaginated: Boolean(afterCursor),
     products: records.map((r) => {
       const liveProd = shopifyProducts.find((sp) => sp.id === r.productId);
@@ -255,6 +250,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         title: r.title,
         handle: r.handle,
         geoScore: displayScore,
+        schemaScoreBefore: r.schemaScoreBefore,
+        schemaScoreAfter: r.schemaScoreAfter,
+        lastOptimizedAt: r.lastOptimizedAt,
         priceStale: r.priceStale,
         issues: parsedIssues,
         isOptimized: r.isOptimized,
@@ -593,6 +591,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         await prisma.productGeoRecord.upsert({
           where: { shop_productId: { shop, productId: target.id } },
           update: {
+            schemaScoreBefore: auditProductGeo(target).score,
+            schemaScoreAfter: newAudit.score,
             geoScore: newAudit.score,
             issuesJson: JSON.stringify(newAudit.issues),
             aiSummary: llmOutput.aiSummary,
@@ -608,6 +608,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             productId: target.id,
             title: target.title,
             handle: target.handle,
+            schemaScoreBefore: auditProductGeo(target).score,
+            schemaScoreAfter: newAudit.score,
             geoScore: newAudit.score,
             issuesJson: JSON.stringify(newAudit.issues),
             aiSummary: llmOutput.aiSummary,
@@ -715,6 +717,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await prisma.productGeoRecord.upsert({
       where: { shop_productId: { shop, productId: target.id } },
       update: {
+        schemaScoreBefore: auditProductGeo(target).score,
+        schemaScoreAfter: newAudit.score,
         geoScore: newAudit.score,
         issuesJson: JSON.stringify(newAudit.issues),
         aiSummary: llmOutput.aiSummary,
@@ -730,6 +734,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         productId: target.id,
         title: target.title,
         handle: target.handle,
+        schemaScoreBefore: auditProductGeo(target).score,
+        schemaScoreAfter: newAudit.score,
         geoScore: newAudit.score,
         issuesJson: JSON.stringify(newAudit.issues),
         aiSummary: llmOutput.aiSummary,
@@ -813,6 +819,7 @@ export default function GeoDashboard() {
     pendingAction?.productId ||
     "";
 
+  const summary = auditSummary(data.products);
   const priorities = auditPriorities(data.products);
   const remaining = Math.max(0, data.planLimit - data.optimizedCount);
   const unoptimizedCount = data.products.filter((p) => !p.isOptimized).length;
@@ -1053,8 +1060,22 @@ export default function GeoDashboard() {
           </Link>
         </div>
         <div>
-          <strong>{zh ? "本页商品诊断" : "Product audit on this page"} · {priorities.length} / {data.products.length}
-            {zh ? " 件需复查" : " need review"}</strong>
+          {data.catalogFailed ? (
+            <p role="alert">{zh ? "无法获取 Shopify 商品，请刷新后重试。" : "Could not load Shopify products. Refresh to retry."}</p>
+          ) : summary.average === null ? (
+            <p>{zh ? "本页没有商品可供诊断。" : "No products to audit on this page."}</p>
+          ) : (
+            <>
+              <strong>{zh ? "本页商品诊断" : "Page audit"} · {summary.average}/100 · {priorities.length} / {data.products.length}
+                {zh ? " 件需复查" : " need review"}</strong>
+              <p>{zh ? "按商品资料完整度评分，不代表 AI 搜索排名。每页最多检查 50 件商品。" :
+                "Scores measure product data completeness, not AI rankings. Up to 50 products per page."}</p>
+              {summary.issues.length > 0 && <details>
+                <summary>{zh ? "最常见问题及影响商品数" : "Top issues by affected products"}</summary>
+                <ul>{summary.issues.map(([issue, count]) => <li key={issue}>{count} × {issue}</li>)}</ul>
+              </details>}
+            </>
+          )}
           {priorities.slice(0, 3).map(product => (
             <div className="rp-row" key={product.id} style={{ paddingTop: 8 }}>
               <span style={{ overflowWrap: "anywhere" }}>{product.title} · {product.geoScore}/100 · {product.issues[0]}</span>
@@ -1713,6 +1734,12 @@ export default function GeoDashboard() {
                             />
                           </div>
                         </div>
+                        {item.schemaScoreBefore !== null && item.schemaScoreAfter !== null && item.lastOptimizedAt && (
+                          <small style={{ display: "block", marginTop: 6 }}>
+                            {zh ? "最近写入结构化数据前后" : "Last schema write"}<br />
+                            {item.schemaScoreBefore} → {item.schemaScoreAfter} · {item.lastOptimizedAt.slice(0, 10)} UTC
+                          </small>
+                        )}
                       </td>
 
                       <td>

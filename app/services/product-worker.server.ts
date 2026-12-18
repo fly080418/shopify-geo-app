@@ -81,6 +81,8 @@ async function processJob(job: ProductJob): Promise<Persist | undefined> {
       schemaJsonLd,
       isOptimized: true,
       priceStale: false,
+      schemaScoreBefore: auditProductGeo(product).score,
+      schemaScoreAfter: audit.score,
       lastOptimizedAt: new Date(),
     };
     return async (tx) => {

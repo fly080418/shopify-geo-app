@@ -16,3 +16,18 @@ export function auditPriorities<T extends { priceStale: boolean; geoScore: numbe
   return products.filter(p => p.priceStale || p.issues.length > 0)
     .sort((a, b) => Number(b.priceStale) - Number(a.priceStale) || a.geoScore - b.geoScore);
 }
+
+export function auditSummary(products: { geoScore: number; issues: string[] }[]) {
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const product of products) {
+    total += product.geoScore;
+    for (const issue of new Set(product.issues)) {
+      counts.set(issue, (counts.get(issue) ?? 0) + 1);
+    }
+  }
+  return {
+    average: products.length ? Math.round(total / products.length) : null,
+    issues: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3),
+  };
+}
