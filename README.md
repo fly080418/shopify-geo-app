@@ -180,3 +180,12 @@ Use the same setting on all web and worker instances. Configure it only after ch
 normal usage in the admin dashboard. A single action can require multiple requests.
 Failures, interrupted requests, retries and scheduled checks count. Public checks
 without a shop identifier use separate controls. This limits requests, not dollar spend.
+
+## Continuous integration
+
+RankPulse CI checks pushes and pull requests targeting dev or main. It also supports
+manual runs. The verify job uses Node 22, a fresh PostgreSQL 16 service and the
+rp_test schema. It runs deployment preflight with fixtures, builds the server,
+checks two consecutive database initializations and runs the database suites in
+sequence. External provider calls in the webhook test are mocked. No Shopify or
+cloud credentials are required. The workflow never deploys the application.

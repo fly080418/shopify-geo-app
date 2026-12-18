@@ -1,0 +1,68 @@
+name: RankPulse CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rankpulse-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rp
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: rankpulse_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rp -d rankpulse_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://rp:local_ci_only@127.0.0.1:5432/rankpulse_ci?schema=rp_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate schema and generate client
+        run: |
+          npx --no-install prisma validate
+          npx --no-install prisma generate
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Check deployment configuration with fixtures
+        shell: pwsh
+        run: ./tests/deploy.test.ps1
+      - name: Build production server
+        run: npm run build
+      - name: Initialize isolated database and verify repeatable startup
+        run: |
+          npx --no-install prisma db push --skip-generate
+          node scripts/init-db.mjs
+          node scripts/init-db.mjs
+      - name: Queue, quota and schema integration tests
+        run: npm run test:queue
+      - name: Built server and signed webhook integration tests
+        run: npm run test:webhook
