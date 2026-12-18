@@ -1,0 +1,47 @@
+app/services/merchant-metrics.ts
+  s_a72616805f5a9d::t_b37b7e07fb0eb9 1-50
+scripts/init-db.mjs
+  s_a72616805f5a9d::t_b37b7e07fb0eb9 81-86
+app/routes/app.citation.tsx
+  s_a72616805f5a9d::t_b37b7e07fb0eb9 1,544
+app/routes/app.billing.tsx
+  s_a72616805f5a9d::t_b37b7e07fb0eb9 1,67,90-91,99-100
+prisma/schema.prisma
+  s_a72616805f5a9d::t_b37b7e07fb0eb9 40-45
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_a72b7f8ffb938a 295-316
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_a72b7f8ffb938a 333-342
+tests/queue.integration.mjs
+  s_a72616805f5a9d::t_a72b7f8ffb938a 108-132
+app/routes/admin.tsx
+  s_a72616805f5a9d::t_77f529a68e9c4c 346-347
+  s_a72616805f5a9d::t_a72b7f8ffb938a 1,8,78,86-87,295-296,328-345
+app/routes/webhooks.app.subscriptions.tsx
+  s_a72616805f5a9d::t_b37b7e07fb0eb9 1,12,36,65-66
+app/routes/privacy.tsx
+  s_a72616805f5a9d::t_a72b7f8ffb938a 36-38
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_b37b7e07fb0eb9 1,56,108-109,628,756
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "c7ca96051ba7e27da8e4cbfe100ded34b64682b6",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":300,"deletions":23}},
+        "stats_total_additions": 300,
+        "stats_total_deletions": 23
+      }
+    }
+  }
+}
