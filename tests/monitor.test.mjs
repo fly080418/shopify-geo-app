@@ -229,3 +229,22 @@ test("theme tags only recognized sources and updates the last successful AI sour
   }
   assert.deepEqual(sources, ["chatgpt", "chatgpt", "claude", "chatgpt"]);
 });
+
+import { rankSeries, auditPriorities } from "../app/services/dashboard.ts";
+
+test("trend compares only identical prompts, brands and engines, retaining unranked results", () => {
+  const latest = { keyword: "chair", brandOrDomain: "A", engine: "one", rank: null };
+  const rows = [latest, { ...latest, keyword: "desk" }, { ...latest, brandOrDomain: "B" },
+    { ...latest, engine: "two" }, ...Array.from({ length: 14 }, (_, i) => ({ ...latest, rank: i % 5 + 1 }))];
+  const groups = rankSeries(rows);
+  assert.deepEqual(groups.map(g => g.checks.length), [12, 1, 1, 1]);
+  assert.deepEqual(groups[0].checks.slice(0, 2).map(c => c.rank), [null, 1]);
+  assert.deepEqual(rankSeries([]), []);
+});
+
+test("audit prioritizes stale prices, then low scores without reordering the catalog", () => {
+  const issue = { priceStale: false, geoScore: 20, issues: ["Missing image"] };
+  const rows = [issue, { ...issue, issues: [] }, { ...issue, priceStale: true, geoScore: 90 }];
+  assert.deepEqual(auditPriorities(rows), [rows[2], issue]);
+  assert.equal(rows[0], issue);
+});

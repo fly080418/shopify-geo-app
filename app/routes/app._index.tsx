@@ -1,3 +1,4 @@
+import { auditPriorities } from "../services/dashboard";
 import { OrderAttribution } from "../components/OrderAttribution";
 import { useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -254,6 +255,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         title: r.title,
         handle: r.handle,
         geoScore: displayScore,
+        priceStale: r.priceStale,
         issues: parsedIssues,
         isOptimized: r.isOptimized,
         aiSummary: r.aiSummary,
@@ -811,6 +813,8 @@ export default function GeoDashboard() {
     pendingAction?.productId ||
     "";
 
+  const priorities = auditPriorities(data.products);
+  const remaining = Math.max(0, data.planLimit - data.optimizedCount);
   const unoptimizedCount = data.products.filter((p) => !p.isOptimized).length;
   const coveragePct =
     data.totalProducts > 0
@@ -1023,12 +1027,12 @@ export default function GeoDashboard() {
           <button
             type="button"
             className="rp-btn-primary"
-            disabled={unoptimizedCount === 0 || isSubmitting}
+            disabled={!remaining || unoptimizedCount === 0 || isSubmitting}
             onClick={handleBatchOptimize}
           >
             {isSubmitting && activeIntent === "batch"
               ? t.optimizingBatch
-              : `${t.batchOptimize} (${Math.min(5, unoptimizedCount)})`}
+              : `${t.batchOptimize} (${Math.min(5, remaining, unoptimizedCount)})`}
           </button>
         </div>
       </div>
@@ -1048,6 +1052,24 @@ export default function GeoDashboard() {
             {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")}
           </Link>
         </div>
+        <div>
+          <strong>{zh ? "本页商品诊断" : "Product audit on this page"} · {priorities.length} / {data.products.length}
+            {zh ? " 件需复查" : " need review"}</strong>
+          {priorities.slice(0, 3).map(product => (
+            <div className="rp-row" key={product.id} style={{ paddingTop: 8 }}>
+              <span style={{ overflowWrap: "anywhere" }}>{product.title} · {product.geoScore}/100 · {product.issues[0]}</span>
+              <a href="#product-audit" onClick={() => {
+                setSelectedTab("all");
+                setSearchQuery(product.title);
+              }}>{zh ? "定位商品" : "Find product"}</a>
+            </div>
+          ))}
+        </div>
+        {!remaining && <div role="status" className="rp-row">
+          <span>{zh ? "本月商品优化额度已用完，仍可查看诊断和历史记录。" :
+            "Monthly product optimizations used up. You can still review audits and history."}</span>
+          <Link to="/app/billing">{zh ? "比较套餐额度" : "Compare plan limits"}</Link>
+        </div>}
         <div className="rp-steps">
           <a href="#product-audit">{zh ? "1 · 查看商品诊断" : "1 · Review products"}
             <small>{zh ? "本页已优化 " : "Optimized on this page · "}{data.products.filter(p => p.isOptimized).length} / {data.products.length}</small>
@@ -1591,7 +1613,7 @@ export default function GeoDashboard() {
             <button
               type="button"
               className="rp-btn-secondary rp-btn-sm"
-              disabled={isSubmitting}
+              disabled={!remaining || isSubmitting}
               onClick={handleBatchFixImage}
             >
               {isSubmitting && activeIntent === "batch_fix_image"
@@ -1605,7 +1627,7 @@ export default function GeoDashboard() {
             <button
               type="button"
               className="rp-btn-secondary rp-btn-sm"
-              disabled={data.optimizedTotal === 0 || isSubmitting}
+              disabled={!remaining || data.optimizedTotal === 0 || isSubmitting}
               onClick={handleBatchReoptimize}
             >
               {isSubmitting && activeIntent === "batch_reoptimize"
@@ -1711,7 +1733,7 @@ export default function GeoDashboard() {
                             <button
                               type="button"
                               className="rp-btn-secondary rp-btn-sm"
-                              disabled={isSubmitting}
+                              disabled={!remaining || isSubmitting}
                               onClick={() => handleFixImage(item.id)}
                             >
                               {isSubmitting &&
@@ -1762,7 +1784,7 @@ export default function GeoDashboard() {
                             className={`${
                               item.isOptimized ? "rp-btn-secondary" : "rp-btn-primary"
                             } rp-btn-sm`}
-                            disabled={isSubmitting && !loading}
+                            disabled={!remaining || isSubmitting}
                             onClick={() => handleOptimize(item.id)}
                           >
                             {loading

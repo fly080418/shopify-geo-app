@@ -1,3 +1,4 @@
+import { rankSeries } from "../services/dashboard";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { OfferCheck, citationLabel } from "../components/OfferCheck";
 import { readOffer } from "../services/variant-pricing.server";
@@ -650,6 +651,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export default function CitationLabPage() {
   const data = useLoaderData<typeof loader>();
+  const [seriesKey, setSeriesKey] = useState("");
+  const series = rankSeries(data.rankHistory);
+  const current = series.find(group => group.key === seriesKey) ?? series[0];
+  const checks = current?.checks ?? [];
+  const rankLabel = (rank: number | null) => rank === null ? "—" : "#" + rank;
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -1629,7 +1635,21 @@ export default function CitationLabPage() {
                 </Badge>
               </InlineStack>
 
-              {data.rankHistory.length >= 2 && (
+              <label>
+                {isZh ? "选择关键词、品牌及引擎 " : "Keyword, brand and engine "}
+                <select style={{ maxWidth: "100%" }} value={current?.key}
+                  onChange={event => setSeriesKey(event.target.value)}>
+                  {series.map(({ key, checks: [first] }) => (
+                    <option key={key} value={key}>
+                      {first.keyword} · {first.brandOrDomain} · {first.engine}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {checks.length < 2 && <p>{isZh
+                ? "使用相同关键词、品牌和引擎再次检查，即可对比排名。"
+                : "Repeat this check with the same keyword, brand and engine to compare rankings."}</p>}
+              {checks.length >= 2 && (
                 <div
                   style={{
                     background: "#f8fafc",
@@ -1643,9 +1663,11 @@ export default function CitationLabPage() {
                       ? "排名趋势（越靠上排名越高 · #1 为榜首 · 底部表示暂未进前5）"
                       : "Rank Trend (Higher = Better · #1 at top · Bottom = Outside Top 5)"}
                   </div>
+                  <p>{isZh ? "上次 → 最近一次" : "Previous → latest"} · {rankLabel(checks[1].rank)} → {rankLabel(checks[0].rank)}
+                    {" · "}{isZh ? "未进前五记为 —" : "— means outside the top five"}</p>
                   <svg viewBox="0 0 420 90" style={{ width: "100%", height: 90 }}>
                     {(() => {
-                      const pts = [...data.rankHistory].reverse().slice(-12);
+                      const pts = [...checks].reverse();
                       const coords = pts.map((p, i) => {
                         const x =
                           pts.length === 1
@@ -1670,7 +1692,9 @@ export default function CitationLabPage() {
                               cy={c.y}
                               r="4"
                               fill={c.rank ? "#10b981" : "#94a3b8"}
-                            />
+                            >
+                              <title>{pts[idx].createdAt} · {rankLabel(c.rank)}</title>
+                            </circle>
                           ))}
                         </>
                       );
