@@ -1,0 +1,35 @@
+.env.example
+  s_93af12c97802f0::t_80fc2c24e72b0f 51-52
+app/routes/check.tsx
+  s_93af12c97802f0::t_8e8dd16f0bf481 15
+  s_93af12c97802f0::t_f6716cc5b0f56e 232-240
+app/services/mailer.server.ts
+  s_93af12c97802f0::t_2af9dafd93e40d 66-113
+  s_93af12c97802f0::t_a1ec8a3e6564da 114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "762074abe06da86d2e3a61944b48ceca68e60aa2",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  },
+  "sessions": {
+    "s_93af12c97802f0": {
+      "agent_id": {
+        "tool": "workbuddy",
+        "id": "d5c46e45-7124-4496-9874-82b0966b1404",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash":{"additions":61,"deletions":3}},
+        "stats_total_additions": 61,
+        "stats_total_deletions": 3
+      }
+    }
+  }
+}
