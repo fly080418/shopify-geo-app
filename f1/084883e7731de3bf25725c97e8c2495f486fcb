@@ -20,6 +20,11 @@ app/services/mailer.server.ts
   "git_ai_version": "5.30.15",
   "base_commit_sha": "f1084883e7731de3bf25725c97e8c2495f486fcb",
   "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  },
   "sessions": {
     "s_a72616805f5a9d": {
       "agent_id": {
