@@ -38,7 +38,8 @@ try {
   Write-Host "Deployment preflight tests passed."
 } finally {
   foreach ($file in @($prod, $stage, $deploy)) {
-    if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
+    # Dotfiles are hidden on Unix. Delete only the three fixture files by path.
+    [IO.File]::Delete($file)
   }
   [IO.Directory]::Delete($scriptDir)
   [IO.Directory]::Delete($fixture)
