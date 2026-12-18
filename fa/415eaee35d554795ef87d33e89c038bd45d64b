@@ -1,0 +1,66 @@
+app/routes/check.tsx
+  s_93af12c97802f0::t_2865614fffd049 17-50
+  s_93af12c97802f0::t_26fa9ec0a424c5 601
+  s_93af12c97802f0::t_cc7d6b2d17dad9 1486
+app/routes/app._index.tsx
+  s_93af12c97802f0::t_4042a48a3cec52 194
+  s_93af12c97802f0::t_dac27063dd7928 799
+  s_93af12c97802f0::t_82adcd2f757896 1006-1038
+  s_93af12c97802f0::t_b2feaf5689e5a3 822-840
+app/routes/report.$id.tsx
+  s_93af12c97802f0::t_beddfbf13540cc 103
+app/routes/robots[.]txt.tsx
+  s_93af12c97802f0::t_c125000b6344b7 1-36
+app/routes/agency.tsx
+  s_93af12c97802f0::t_a68d2259663da1 684-691
+  s_93af12c97802f0::t_13944edb809592 887-892
+app/routes/_index.tsx
+  s_93af12c97802f0::t_366ed45a2fee54 1,3,7-29,36-39,42-290,294-295
+app/routes/sample-report.tsx
+  s_93af12c97802f0::t_1cc4c7049ba0ae 1-144
+docs/GTM_ACQUISITION_PLAYBOOK.md
+  s_93af12c97802f0::t_190893cab6d815 1-115
+app/styles/rankpulse.css
+  s_93af12c97802f0::t_331332534e010d 579-589
+APP_STORE_LISTING.md
+  s_93af12c97802f0::t_c2d3fdbd79eed0 1,6,8,10,15,19,22-29,35,41-47,49-51,55-71,73-85,99-102,104,112,114-162
+app/services/mailer.server.ts
+  s_93af12c97802f0::t_dd62be4751d488 20-23
+  s_93af12c97802f0::t_5152d47cf1cef1 84-87,93
+  s_93af12c97802f0::t_8c3ee0d8f42d58 128-131,134
+app/routes/sitemap[.]xml.tsx
+  s_93af12c97802f0::t_693868584788ee 1-40
+app/routes/ai-price-error-index.tsx
+  s_93af12c97802f0::t_a601dd5499d5f7 33-34
+  s_93af12c97802f0::t_f929f33c0b5201 188-189
+  s_93af12c97802f0::t_9ad560116daaf3 174-175
+  s_93af12c97802f0::t_938de301d9aa15 1-32,35-173,176-187,190-230
+.env.example
+  s_93af12c97802f0::t_7695215ab686b1 49-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "fa415eaee35d554795ef87d33e89c038bd45d64b",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  },
+  "sessions": {
+    "s_93af12c97802f0": {
+      "agent_id": {
+        "tool": "workbuddy",
+        "id": "d5c46e45-7124-4496-9874-82b0966b1404",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash":{"additions":1094,"deletions":51}},
+        "stats_total_additions": 1094,
+        "stats_total_deletions": 51
+      }
+    }
+  }
+}
