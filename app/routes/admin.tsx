@@ -1,9 +1,13 @@
 import { merchantFunnel, planCosts } from "../services/merchant-metrics";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
+import { randomBytes } from "node:crypto";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
 import prisma from "../db.server";
+import { getTrustedClientIp } from "../services/check.server";
+import { adminSessionToken, agencyApiKeyHash, checkBypassToken, isAdminAuthorized, safeEqualText } from "../services/auth-tokens.server";
+import { authLoginLimiter } from "../services/rate-limit.server";
+import { privatePageHeaders } from "../services/security-headers.server";
 import {
   isWhitelistedStagingShop,
   AI_QUERY_LIMITS,
@@ -11,30 +15,9 @@ import {
   PLAN_LIMITS,
 } from "../shopify.server";
 
-function expectedCookieToken(secret: string): string {
-  return createHash("sha256").update(`rp-admin:${secret}`).digest("hex");
-}
-
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
-
-function checkAdminAuth(request: Request): boolean {
-  const secret = (process.env.ADMIN_SECRET || "").trim();
-  if (secret.length < 8) return false;
-
-  const headerKey = request.headers.get("x-admin-secret") || "";
-  if (headerKey && safeEqual(headerKey, secret)) return true;
-
-  const cookieHeader = request.headers.get("cookie") || "";
-  const match = cookieHeader.match(/(?:^|;\s*)rp_admin_token=([^;]+)/);
-  const token = match ? decodeURIComponent(match[1]) : "";
-  return Boolean(token && safeEqual(token, expectedCookieToken(secret)));
-}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  if (!checkAdminAuth(request)) {
+  if (!isAdminAuthorized(request)) {
     return json({ authorized: false as const }, { status: 403 });
   }
 
@@ -145,9 +128,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "login") {
     const secret = (process.env.ADMIN_SECRET || "").trim();
     const inputKey = String(fd.get("secret") || "").trim();
-    if (secret.length >= 8 && safeEqual(inputKey, secret)) {
-      const token = expectedCookieToken(secret);
-      const bypassToken = createHash("sha256").update(`rp-check-bypass:${secret}`).digest("hex");
+    const loginIp = getTrustedClientIp(request);
+    const limit = authLoginLimiter.consume(`admin-login:${loginIp}`, 10, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      await new Promise((r) => setTimeout(r, 400));
+      return json(
+        { ok: false, message: "登录尝试过于频繁，请稍后再试" },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+      );
+    }
+    if (secret.length >= 8 && safeEqualText(inputKey, secret)) {
+      const token = adminSessionToken(secret);
+      const bypassToken = checkBypassToken(secret);
       const isHttps = new URL(request.url).protocol === "https:";
       const headers = new Headers();
       headers.append(
@@ -165,7 +157,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ ok: false, message: "密钥无效或服务端未配置 ADMIN_SECRET" }, { status: 403 });
   }
 
-  if (!checkAdminAuth(request)) {
+  if (!isAdminAuthorized(request)) {
     return json({ ok: false, message: "Forbidden" }, { status: 403 });
   }
   if (intent === "create_agency") {
@@ -202,7 +194,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
     const rawKey = `rpa_${randomBytes(16).toString("hex")}`;
-    const keyHash = createHash("sha256").update(`rp-agency-key:${rawKey}`).digest("hex");
+    const keyHash = agencyApiKeyHash(rawKey);
     await prisma.agencyAccount.create({
       data: {
         name,
@@ -568,3 +560,5 @@ export default function AdminDashboard() {
     </div>
   );
 }
+
+export const headers: HeadersFunction = () => privatePageHeaders();

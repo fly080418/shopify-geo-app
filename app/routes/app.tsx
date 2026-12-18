@@ -7,6 +7,7 @@ import { NavMenu } from "@shopify/app-bridge-react";
 import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 import rankpulseStyles from "../styles/rankpulse.css?url";
 import { authenticate } from "../shopify.server";
+import { hardenHeaders } from "../services/security-headers.server";
 
 export const links = () => [
   { rel: "stylesheet", href: polarisStyles },
@@ -54,5 +55,5 @@ export function ErrorBoundary() {
 }
 
 export const headers: HeadersFunction = (headersArgs) => {
-  return boundary.headers(headersArgs);
+  return hardenHeaders(boundary.headers(headersArgs));
 };

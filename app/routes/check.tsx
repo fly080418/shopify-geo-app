@@ -1,10 +1,14 @@
 import { samplePrice } from "../services/price-evidence";
-import { createHash, timingSafeEqual } from "node:crypto";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Form, useActionData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
+import checkStyles from "../styles/public-check.css?url";
+import { isCheckBypassAuthorized } from "../services/auth-tokens.server";
+import { logError, logWarn } from "../services/logger.server";
+import { publicPageHeaders } from "../services/security-headers.server";
+import { TtlCache } from "../services/ttl-cache.server";
 import {
   crawlStoreAiReadiness,
   getTrustedClientIp,
@@ -15,6 +19,13 @@ import { auditAiHallucination, checkLiveAiRank, type CitationEngine } from "../s
 import { sendCheckChecklistEmail, sendLeadNotificationEmail } from "../services/mailer.server";
 
 const CHECK_SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
+
+export const links = () => [{ rel: "stylesheet", href: checkStyles }];
+
+type LiveCheckResult = Awaited<ReturnType<typeof checkLiveAiRank>>;
+type LivePriceAudit = Awaited<ReturnType<typeof auditAiHallucination>>;
+const LIVE_CHECK_CACHE_TTL_MS = 30 * 60 * 1000;
+const liveCheckCache = new TtlCache<{ result: LiveCheckResult; priceAudit: LivePriceAudit | null }>(300);
 
 export const meta: MetaFunction = () => {
   const title = "Free AI Search Visibility Checker for Shopify Stores | RankPulse";
@@ -104,18 +115,6 @@ function sanitizeInput(raw: string, maxLen: number): string {
     .slice(0, maxLen);
 }
 
-function isAdminCheckBypass(request: Request): boolean {
-  const secret = (process.env.ADMIN_SECRET || "").trim();
-  if (secret.length < 8) return false;
-  const cookieHeader = request.headers.get("cookie") || "";
-  const match = cookieHeader.match(/(?:^|;\s*)rp_check_bypass=([^;]+)/);
-  const token = match ? decodeURIComponent(match[1]) : "";
-  if (!token) return false;
-  const expected = createHash("sha256").update(`rp-check-bypass:${secret}`).digest("hex");
-  if (token.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(token), Buffer.from(expected));
-}
-
 export const action = async ({ request }: ActionFunctionArgs) => {
   if (!isSameOriginPost(request)) {
     return json(
@@ -173,6 +172,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         },
         { status: 429 }
       );
+    }
+
+    // DB-backed hourly limit per hashed IP (shared across Cloud Run instances).
+    try {
+      const wlNow = new Date().toISOString();
+      const wlKey = `wl:${hashIpForDay(ip, wlNow.slice(0, 10))}:${wlNow.slice(0, 13)}`;
+      await prisma.publicCheckDay.createMany({ data: [{ day: wlKey, count: 0 }], skipDuplicates: true });
+      const wlClaimed = await prisma.publicCheckDay.updateMany({
+        where: { day: wlKey, count: { lt: 5 } },
+        data: { count: { increment: 1 } },
+      });
+      if (wlClaimed.count === 0) {
+        return json(
+          {
+            ok: false,
+            step: "waitlist_error" as const,
+            error: "Too many submissions from this IP. Please try again later.",
+          },
+          { status: 429 }
+        );
+      }
+    } catch (limitErr) {
+      logWarn("[/check] waitlist DB rate limit unavailable, relying on memory limiter", {
+        error: limitErr instanceof Error ? limitErr.message : String(limitErr),
+      });
     }
 
     // 利用 @@unique([email, storeDomain]) 原子 upsert，如旧库约束尚未就绪则降级 updateMany/create
@@ -289,7 +313,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     try {
       ipHash = hashIpForDay(ip, today);
     } catch (saltErr) {
-      console.error("[/check] IP hashing configuration error:", saltErr);
+      logError("check.ip_hash", saltErr);
       return json(
         {
           ok: false,
@@ -312,7 +336,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       skipDuplicates: true,
     });
 
-    const bypassLimit = isAdminCheckBypass(request);
+    const bypassLimit = isCheckBypassAuthorized(request);
 
     if (!bypassLimit) {
       const ipClaimed = await prisma.publicCheckDay.updateMany({
@@ -343,7 +367,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           .updateMany({ where: { day: ipHourKey, count: { gt: 0 } }, data: { count: { decrement: 1 } } })
           .catch(() => {});
       }
-      console.error("[/check] daily budget DB error:", dbErr);
+      logError("check.daily_budget", dbErr);
       return json(
         {
           ok: false,
@@ -383,38 +407,56 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const parsedSampleTitle = sample?.title ?? "";
       const parsedSamplePrice = sample?.price ?? "";
 
-      const [result, priceAudit] = await Promise.all([
-        checkLiveAiRank({
-          query: effectiveKeyword,
-          brandOrDomain: storeDomain,
-          engine: selectedEngine,
-        }).catch(async (primaryErr) => {
-          if (selectedEngine === "chatgpt") {
-            console.warn("[/check] chatgpt engine failed, falling back to perplexity:", primaryErr);
-            return checkLiveAiRank({
-              query: effectiveKeyword,
-              brandOrDomain: storeDomain,
-              engine: "perplexity",
-            });
-          }
-          throw primaryErr;
-        }),
-        parsedSampleTitle && parsedSamplePrice
-          ? auditAiHallucination({
-              shopDomain: storeDomain,
-              engine: selectedEngine,
-              product: {
-                title: parsedSampleTitle,
-                price: parsedSamplePrice,
-                currencyCode: "USD",
-                vendor: storeDomain.replace(/^www\./i, "").split(".")[0] || storeDomain,
-                productType: "",
-                description: "",
-                hasGeoMetafield: crawl.hasJsonLd,
-              },
-            }).catch(() => null)
-          : Promise.resolve(null),
-      ]);
+      const liveCacheKey = [
+        selectedEngine,
+        storeDomain.toLowerCase(),
+        effectiveKeyword.trim().toLowerCase(),
+        parsedSampleTitle,
+        parsedSamplePrice,
+      ].join("|");
+      const cachedLive = liveCheckCache.get(liveCacheKey);
+      let result: LiveCheckResult;
+      let priceAudit: LivePriceAudit | null;
+      if (cachedLive) {
+        result = cachedLive.result;
+        priceAudit = cachedLive.priceAudit;
+      } else {
+        [result, priceAudit] = await Promise.all([
+          checkLiveAiRank({
+            query: effectiveKeyword,
+            brandOrDomain: storeDomain,
+            engine: selectedEngine,
+          }).catch(async (primaryErr) => {
+            if (selectedEngine === "chatgpt") {
+              logWarn("[/check] chatgpt engine failed, falling back to perplexity", {
+                error: primaryErr instanceof Error ? primaryErr.message : String(primaryErr),
+              });
+              return checkLiveAiRank({
+                query: effectiveKeyword,
+                brandOrDomain: storeDomain,
+                engine: "perplexity",
+              });
+            }
+            throw primaryErr;
+          }),
+          parsedSampleTitle && parsedSamplePrice
+            ? auditAiHallucination({
+                shopDomain: storeDomain,
+                engine: selectedEngine,
+                product: {
+                  title: parsedSampleTitle,
+                  price: parsedSamplePrice,
+                  currencyCode: "USD",
+                  vendor: storeDomain.replace(/^www\./i, "").split(".")[0] || storeDomain,
+                  productType: "",
+                  description: "",
+                  hasGeoMetafield: crawl.hasJsonLd,
+                },
+              }).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        liveCheckCache.set(liveCacheKey, { result, priceAudit }, LIVE_CHECK_CACHE_TTL_MS);
+      }
 
       const top3 = result.topResults.slice(0, 5).map((b) => ({
         rank: b.rank,
@@ -449,7 +491,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           prisma.publicReport.deleteMany({ where: { createdAt: { lt: cutoff90d } } }).catch(() => {});
         }
       } catch (saveErr) {
-        console.error("[/check] PublicReport save skipped:", saveErr);
+        logError("check.report_save", saveErr);
       }
 
       return json({
@@ -488,7 +530,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         );
       }
       await Promise.all(refunds);
-      console.error("[/check] live AI check failed:", err);
+      logError("check.live_ai", err, { storeDomain });
       const rawMsg = err instanceof Error ? err.message : String(err);
       const codeHint = rawMsg.match(/HTTP \d{3}/i)?.[0] || (rawMsg.includes("Timeout") || rawMsg.includes("abort") ? "Upstream Timeout" : rawMsg.includes("JSON") ? "Parse Error" : "");
       return json(
@@ -608,190 +650,7 @@ export default function PublicAiVisibilityCheck() {
       }}
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(checkJsonLd) }} />
-      <style>{`
-        @keyframes rpAurora1 {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          50% { transform: translate(40px, 24px) scale(1.08); }
-        }
-        @keyframes rpAurora2 {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          50% { transform: translate(-36px, -20px) scale(1.06); }
-        }
-        @keyframes rpFadeUp {
-          from { opacity: 0; transform: translateY(18px) scale(0.985); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        @keyframes rpPulse {
-          0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
-          50% { transform: scale(1.2); opacity: 0.85; box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-        }
-        @keyframes rpShimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
-        }
-        @keyframes rpBtnSweep {
-          0% { transform: translateX(-140%) skewX(-22deg); }
-          35%, 100% { transform: translateX(260%) skewX(-22deg); }
-        }
-        @keyframes rpMarquee {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-50%); }
-        }
-        @keyframes rpGradientShift {
-          0%, 100% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-        }
-        @keyframes rpBorderSpin {
-          0% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
-        }
-        @keyframes rpScanLine {
-          0% { transform: translateY(-100%); opacity: 0; }
-          20% { opacity: 0.7; }
-          80% { opacity: 0.7; }
-          100% { transform: translateY(420%); opacity: 0; }
-        }
-        .rp-glow-border {
-          position: relative;
-          padding: 2px;
-          border-radius: 18px;
-          background: linear-gradient(120deg, #10B981, #2563EB, #8B5CF6, #10B981);
-          background-size: 300% 300%;
-          animation: rpBorderSpin 6s ease infinite;
-          box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.14), 0 0 30px -6px rgba(16, 185, 129, 0.18);
-        }
-        .rp-scan-line {
-          position: absolute;
-          left: 0;
-          right: 0;
-          height: 54px;
-          background: linear-gradient(180deg, transparent, rgba(16, 185, 129, 0.14), transparent);
-          pointer-events: none;
-          animation: rpScanLine 3.6s ease-in-out infinite;
-        }
-        .rp-sim-panel {
-          transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        .rp-check-bg {
-          background-color: #FAFAFA;
-          background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
-          background-size: 24px 24px;
-        }
-        .rp-aurora-1 {
-          position: fixed;
-          top: -140px;
-          left: -120px;
-          width: 520px;
-          height: 520px;
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0) 70%);
-          pointer-events: none;
-          z-index: 0;
-          animation: rpAurora1 14s ease-in-out infinite;
-        }
-        .rp-aurora-2 {
-          position: fixed;
-          top: 80px;
-          right: -140px;
-          width: 560px;
-          height: 560px;
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(37, 99, 235, 0.11) 0%, rgba(37, 99, 235, 0) 70%);
-          pointer-events: none;
-          z-index: 0;
-          animation: rpAurora2 16s ease-in-out infinite;
-        }
-        .rp-fade-up { animation: rpFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
-        .rp-pulse-dot { animation: rpPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-        .rp-btn {
-          position: relative;
-          overflow: hidden;
-          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.2s ease;
-        }
-        .rp-btn::after {
-          content: "";
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 42%;
-          height: 100%;
-          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
-          animation: rpBtnSweep 3.8s ease-in-out infinite;
-          pointer-events: none;
-        }
-        .rp-btn:hover:not(:disabled) {
-          transform: translateY(-2px) scale(1.01);
-          box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.25), 0 0 0 3px rgba(16, 185, 129, 0.14);
-        }
-        .rp-btn:active:not(:disabled) { transform: translateY(0) scale(0.99); }
-        .rp-card-hover {
-          transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s ease, box-shadow 0.24s ease;
-          backdrop-filter: blur(8px);
-        }
-        .rp-card-hover:hover {
-          transform: translateY(-4px);
-          border-color: rgba(16, 185, 129, 0.45) !important;
-          box-shadow: 0 18px 36px -10px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(16, 185, 129, 0.12);
-        }
-        .rp-chip { transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
-        .rp-chip:hover {
-          background-color: #ECFDF5 !important;
-          border-color: #10B981 !important;
-          color: #047857 !important;
-          transform: translateY(-1.5px);
-          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.14);
-        }
-        .rp-shimmer-bar {
-          background: linear-gradient(90deg, #10B981 0%, #34D399 42%, #2563EB 50%, #34D399 58%, #10B981 100%);
-          background-size: 200% 100%;
-          animation: rpShimmer 1.6s linear infinite;
-        }
-        .rp-marquee-wrap {
-          overflow: hidden;
-          position: relative;
-          mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-          -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-          margin: 0 auto 28px;
-        }
-        .rp-marquee-track {
-          display: flex;
-          gap: 12px;
-          width: max-content;
-          animation: rpMarquee 26s linear infinite;
-        }
-        .rp-marquee-wrap:hover .rp-marquee-track { animation-play-state: paused; }
-        .rp-marquee-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 6px 14px;
-          border-radius: 999px;
-          background: rgba(255, 255, 255, 0.9);
-          border: 1px solid #E2E8F0;
-          font-size: 12px;
-          font-weight: 600;
-          color: #334155;
-          white-space: nowrap;
-          box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-        }
-        .rp-gradient-text {
-          background: linear-gradient(90deg, #0F172A 0%, #10B981 50%, #2563EB 100%);
-          background-size: 200% auto;
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          animation: rpGradientShift 6s ease infinite;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .rp-aurora-1, .rp-aurora-2, .rp-fade-up, .rp-pulse-dot, .rp-btn::after, .rp-marquee-track, .rp-shimmer-bar, .rp-glow-border, .rp-scan-line, .rp-gradient-text {
-            animation: none !important;
-          }
-          .rp-sim-panel, .rp-card-hover, .rp-btn, .rp-chip {
-            transition: none !important;
-          }
-        }
-      `}</style>
+      {/* Page styles live in app/styles/public-check.css */}
       <div className="rp-aurora-1" />
       <div className="rp-aurora-2" />
       <div style={{ maxWidth: 880, margin: "0 auto", position: "relative", zIndex: 1 }}>
@@ -1927,3 +1786,5 @@ export default function PublicAiVisibilityCheck() {
     </div>
   );
 }
+
+export const headers = () => publicPageHeaders({ "Cache-Control": "no-store, max-age=0" });

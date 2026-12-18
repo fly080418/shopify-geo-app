@@ -1,5 +1,6 @@
 import type { MetaFunction } from "@remix-run/node";
 import { Link } from "@remix-run/react";
+import { publicPageHeaders } from "../services/security-headers.server";
 
 const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
@@ -142,3 +143,5 @@ export default function SampleReport() {
     </div>
   );
 }
+
+export const headers = () => publicPageHeaders({ "Cache-Control": "public, max-age=3600" });

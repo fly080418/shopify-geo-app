@@ -1,3 +1,5 @@
+import { publicPageHeaders } from "../services/security-headers.server";
+
 export default function PrivacyPolicyPage() {
   return (
     <main
@@ -108,3 +110,5 @@ export default function PrivacyPolicyPage() {
     </main>
   );
 }
+
+export const headers = () => publicPageHeaders({ "Cache-Control": "public, max-age=3600" });

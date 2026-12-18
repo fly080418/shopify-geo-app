@@ -1,37 +1,24 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { useState } from "react";
-import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
 import { checkLiveAiRank } from "../services/llm-optimizer.server";
+import { getTrustedClientIp } from "../services/check.server";
+import { agencyApiKeyHash, agencySessionToken, readCookie, safeEqualText } from "../services/auth-tokens.server";
+import { authLoginLimiter } from "../services/rate-limit.server";
+import { privatePageHeaders } from "../services/security-headers.server";
 
 export const meta: MetaFunction = () => [
   { title: "RankPulse Agency Portal — Multi-Store AI Price Guard & White-Label Reports" },
 ];
 
-function hashAgencyKey(raw: string): string {
-  return createHash("sha256").update(`rp-agency-key:${raw}`).digest("hex");
-}
-
-function hashToken(raw: string): string {
-  return createHash("sha256").update(`rp-agency:${raw}`).digest("hex");
-}
-
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
-
 async function resolveAgencyAuth(request: Request) {
-  const cookieHeader = request.headers.get("cookie") || "";
   const adminSecret = (process.env.ADMIN_SECRET || "").trim();
-
-  const match = cookieHeader.match(/(?:^|;\s*)rp_agency_token=([^;]+)/);
-  const token = match ? decodeURIComponent(match[1]) : "";
+  const token = readCookie(request.headers.get("cookie"), "rp_agency_token");
   if (!token) return null;
 
-  if (adminSecret.length >= 8 && safeEqual(token, hashToken(adminSecret))) {
+  if (adminSecret.length >= 8 && safeEqualText(token, agencySessionToken(adminSecret))) {
     return {
       isSuperAdmin: true,
       agency: {
@@ -246,15 +233,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const intent = String(fd.get("intent") || "");
 
   if (intent === "login") {
+    const loginIp = getTrustedClientIp(request);
+    const limit = authLoginLimiter.consume(`agency-login:${loginIp}`, 10, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      await new Promise((r) => setTimeout(r, 400));
+      return json(
+        { ok: false, message: "Too many sign-in attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+      );
+    }
     const key = String(fd.get("apiKey") || "").trim();
     const adminSecret = (process.env.ADMIN_SECRET || "").trim();
     const isHttps = new URL(request.url).protocol === "https:";
 
     let cookieToken = "";
-    if (adminSecret.length >= 8 && safeEqual(key, adminSecret)) {
-      cookieToken = hashToken(adminSecret);
+    if (adminSecret.length >= 8 && safeEqualText(key, adminSecret)) {
+      cookieToken = agencySessionToken(adminSecret);
     } else if (key.length >= 8) {
-      const keyHash = hashAgencyKey(key);
+      const keyHash = agencyApiKeyHash(key);
       const foundHashed = await prisma.agencyAccount.findUnique({ where: { apiKey: keyHash } });
       if (foundHashed) {
         cookieToken = keyHash;
@@ -1001,3 +997,5 @@ export default function AgencyPortal() {
     </div>
   );
 }
+
+export const headers: HeadersFunction = () => privatePageHeaders();

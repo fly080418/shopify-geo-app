@@ -3,6 +3,7 @@ import { redirect } from "@remix-run/node";
 import { Link, useRouteError } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { authenticate } from "../shopify.server";
+import { publicPageHeaders } from "../services/security-headers.server";
 
 const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
@@ -295,6 +296,4 @@ export function ErrorBoundary() {
   return boundary.error(error);
 }
 
-export const headers: HeadersFunction = (headersArgs) => {
-  return boundary.headers(headersArgs);
-};
+export const headers: HeadersFunction = () => publicPageHeaders({ "Cache-Control": "public, max-age=300" });

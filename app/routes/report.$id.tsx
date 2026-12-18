@@ -3,6 +3,7 @@ import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
 import prisma from "../db.server";
+import { publicPageHeaders } from "../services/security-headers.server";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
   if (!data || !data.found) {
@@ -297,3 +298,5 @@ export default function PublicShareableReport() {
     </div>
   );
 }
+
+export const headers = () => publicPageHeaders({ "Cache-Control": "no-store, max-age=0" });

@@ -2,6 +2,9 @@ import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
 import prisma from "../db.server";
+import { publicPageHeaders } from "../services/security-headers.server";
+import { logError } from "../services/logger.server";
+import { TtlCache } from "../services/ttl-cache.server";
 
 const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
@@ -35,7 +38,12 @@ type IndexStats = {
   updatedAt: string;
 };
 
+const indexCache = new TtlCache<IndexStats>(1);
+const INDEX_CACHE_TTL_MS = 5 * 60 * 1000;
+
 export const loader = async (_args: LoaderFunctionArgs) => {
+  const cached = indexCache.get("index");
+  if (cached) return json({ stats: cached });
   let stats: IndexStats = {
     total: 0,
     fixed: 0,
@@ -44,6 +52,7 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     errorTypes: [],
     updatedAt: new Date().toISOString(),
   };
+  let ok = false;
   try {
     const [total, fixed, shopGroups, engineGroups, typeGroups] = await Promise.all([
       prisma.hallucinationAlert.count(),
@@ -64,11 +73,16 @@ export const loader = async (_args: LoaderFunctionArgs) => {
       errorTypes: toRows(typeGroups, "errorType").slice(0, 8),
       updatedAt: new Date().toISOString(),
     };
-  } catch {
+    ok = true;
+  } catch (err) {
     // Keep the page indexable with an empty baseline if the table is not reachable.
+    logError("price_index.load", err);
   }
+  if (ok) indexCache.set("index", stats, INDEX_CACHE_TTL_MS);
   return json({ stats });
 };
+
+export const headers = () => publicPageHeaders({ "Cache-Control": "public, max-age=300, stale-while-revalidate=600" });
 
 export default function AiPriceErrorIndex() {
   const { stats } = useLoaderData<typeof loader>();
