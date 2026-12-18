@@ -63,8 +63,55 @@ export async function sendTransactionalEmail(params: {
   }
 }
 
-export async function sendCheckChecklistEmail(params: {
-  to: string;
+/**
+ * Notify the site owner when a store leaves an email on the public /check page.
+ * Recipient: LEAD_NOTIFY_EMAIL, or the address in MAIL_FROM, or alerts@rankpulsegeo.com.
+ */
+export async function sendLeadNotificationEmail(params: {
+  email: string;
+  storeDomain: string;
+  keyword: string;
+  lastRank: number | null;
+  createdAt?: string;
+}): Promise<MailSendResult> {
+  const { from } = getMailConfig();
+  const fromAddress = (from.match(/<([^>]+)>/)?.[1] || from || "").trim();
+  const to = (process.env.LEAD_NOTIFY_EMAIL || fromAddress || "alerts@rankpulsegeo.com").trim();
+  if (!to) return { sent: false, skipped: true };
+  const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const rankText = params.lastRank ? `#${params.lastRank}` : "not mentioned";
+  const when = (params.createdAt || new Date().toISOString()).slice(0, 16).replace("T", " ");
+  const adminUrl = `${publicAppUrl()}/admin`;
+  const html = `
+    <div style="font-family:Inter,system-ui,sans-serif;max-width:600px;margin:0 auto;color:#0f172a;">
+      <div style="padding:12px 16px;background:#f4f2ff;border:1px solid #dedaf8;border-radius:10px;color:#2b2366;font-weight:700;margin-bottom:16px;">
+        New /check email lead
+      </div>
+      <div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;line-height:1.7;">
+        <div><strong>Email:</strong> ${escape(params.email)}</div>
+        <div><strong>Store:</strong> ${escape(params.storeDomain)}</div>
+        <div><strong>Query:</strong> ${escape(params.keyword || "(not provided)")}</div>
+        <div><strong>Rank in check:</strong> ${escape(rankText)}</div>
+        <div><strong>Time:</strong> ${escape(when)} UTC</div>
+      </div>
+      <p style="margin-top:16px;font-size:13px;color:#475569;">
+        Reply to this lead directly, or view all leads in the admin console:
+        <a href="${adminUrl}" style="color:#5142c5;font-weight:700;">${adminUrl}</a>
+        (section “Waitlist 线索邮箱”).
+      </p>
+    </div>
+  `;
+  const text = `New /check email lead\nEmail: ${params.email}\nStore: ${params.storeDomain}\nQuery: ${params.keyword || "(not provided)"}\nRank: ${rankText}\nTime: ${when} UTC\n\nAdmin: ${adminUrl}`;
+
+  return sendTransactionalEmail({
+    to,
+    subject: `[RankPulse] New /check lead: ${params.email} · ${params.storeDomain}`,
+    html,
+    text,
+  });
+}
+
+export async function sendCheckChecklistEmail(params: {  to: string;
   storeDomain: string;
   keyword: string;
   checklist: string[];

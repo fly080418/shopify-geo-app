@@ -12,7 +12,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const posText = report.rank ? `Position #${report.rank}` : "Not Mentioned";
   const title = `${report.storeDomain} AI Visibility Scorecard (${posText}) | RankPulse`;
   const desc = `Live Perplexity observation for "${report.keyword}": ${report.storeDomain} — ${posText}. Check your Shopify store free.`;
-  let origin = "https://rankpulse-geo-585472031705.europe-west1.run.app";
+  let origin = "https://rankpulsegeo.com";
   try {
     origin = new URL(data.shareUrl).origin;
   } catch {

@@ -12,7 +12,7 @@ import {
   type StoreCrawlReadiness,
 } from "../services/check.server";
 import { auditAiHallucination, checkLiveAiRank, type CitationEngine } from "../services/llm-optimizer.server";
-import { sendCheckChecklistEmail } from "../services/mailer.server";
+import { sendCheckChecklistEmail, sendLeadNotificationEmail } from "../services/mailer.server";
 
 const CHECK_SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
@@ -227,6 +227,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       storeDomain,
       keyword: keyword || storeDomain,
       checklist: tailoredChecklist,
+    }).catch(() => {});
+
+    // 同步给站长/运营发一封新线索通知（LEAD_NOTIFY_EMAIL，默认取 MAIL_FROM 地址）
+    sendLeadNotificationEmail({
+      email,
+      storeDomain,
+      keyword,
+      lastRank,
+      createdAt: new Date().toISOString(),
     }).catch(() => {});
 
     return json({

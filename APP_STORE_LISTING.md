@@ -7,9 +7,9 @@
 * **App card subtitle** (<= 62 chars):
   `Get recommended by ChatGPT & Perplexity — fix product data` (59 chars)
 * **App URL**:
-  `https://rankpulse-geo-585472031705.europe-west1.run.app`（上线自定义域名后改为自定义域名）
+  `https://rankpulsegeo.com`（自定义域名，当前指向服务；确认生产服务与域名绑定一致）
 * **Privacy policy URL**:
-  `https://rankpulse-geo-585472031705.europe-west1.run.app/privacy`
+  `https://rankpulsegeo.com/privacy`
 * **Category**:
   - Primary: `Marketing and conversion` -> `SEO`
 * **Languages**: English（主 listing）+ 见 §9 本地化草稿
