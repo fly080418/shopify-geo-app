@@ -1,3 +1,4 @@
+import { siteUrl } from "../services/site-url";
 import { claimImageCredits, refundImageCredits } from "../services/image-credits.server";
 import { imageCost, verifiedPack } from "../services/credit-policy";
 import { useEffect, useState } from "react";
@@ -241,9 +242,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     }
 
-    const appUrl =
-      process.env.SHOPIFY_APP_URL ||
-      new URL(request.url).origin;
+    const appUrl = siteUrl();
     const res = await admin.graphql(
       `#graphql
         mutation BuyImageCreditPack($name: String!, $price: MoneyInput!, $returnUrl: URL!, $test: Boolean) {

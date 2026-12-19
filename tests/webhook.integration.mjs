@@ -140,6 +140,15 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal(await db.productJob.count(), 0, "Use an empty test queue");
   assert.equal(await db.shopSettings.count(), 0, "Use an empty test database");
   const { routes } = await import("../build/server/index.js");
+  assert.equal(typeof routes["routes/webhooks.app.purchases_one_time"].module.action, "function");
+  const alternate = new Request("https://alternate.invalid/");
+  for (const name of ["_index", "sample-report", "check", "ai-price-error-index"]) {
+    const page = routes["routes/" + name].module;
+    const result = await page.loader({ request: alternate });
+    const data = result instanceof Response ? await result.json() : result;
+    const canonical = page.meta({ data }).find(tag => tag.rel === "canonical");
+    assert.equal(new URL(canonical.href).origin, "https://test.invalid", name);
+  }
   for (const path of ["app.price-guard", "app.competitors", "app.optimizer", "app.reports"]) {
     const page = routes["routes/" + path].module;
     assert.equal(typeof page.loader, "function");
@@ -536,7 +545,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     const publicPage = routes["routes/report.$id"].module;
     const reportUrl = "https://test.invalid/report/" + chat.id;
     const shared = await (await publicPage.loader({ params: { id: chat.id },
-      request: new Request(reportUrl + "?utm_source=scorecard&_data=routes%2Freport") })).json();
+      request: new Request(reportUrl.replace("test.invalid", "alternate.invalid") + "?utm_source=scorecard&_data=routes%2Freport") })).json();
     assert.equal(shared.shareUrl, reportUrl);
     const meta = publicPage.meta({ data: shared });
     assert.match(meta.find(tag => tag.name === "description").content, /ChatGPT/);

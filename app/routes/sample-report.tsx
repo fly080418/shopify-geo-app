@@ -1,10 +1,13 @@
+import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { MetaFunction } from "@remix-run/node";
 import { Link } from "@remix-run/react";
 import { publicPageHeaders } from "../services/security-headers.server";
 
-const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
-export const meta: MetaFunction = () => {
+export const loader = () => ({ origin: siteUrl() });
+
+export const meta: MetaFunction<typeof loader> = ({ data }) => {
+  const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
   const title = "Sample AI Visibility Scorecard for a Shopify Store | RankPulse";
   const desc =
     "See what a RankPulse AI visibility scorecard looks like: live position, top competing brands, cited sources and the product data gap to fix. Then run the same free check for your store.";

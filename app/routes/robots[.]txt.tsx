@@ -1,14 +1,6 @@
-import type { LoaderFunctionArgs } from "@remix-run/node";
-
-function siteOrigin(request: Request) {
-  const env = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
-  if (env) return env;
-  const url = new URL(request.url);
-  return `${url.protocol}//${url.host}`;
-}
-
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const origin = siteOrigin(request);
+import { siteUrl } from "../services/site-url";
+export const loader = async () => {
+  const origin = siteUrl();
   const body = `User-agent: *
 Allow: /
 Allow: /check

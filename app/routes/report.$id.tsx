@@ -1,3 +1,4 @@
+import { siteUrl } from "../services/site-url";
 import { useState } from "react";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { listingUrl } from "../services/acquisition";
@@ -15,12 +16,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const posText = report.rank ? `Position #${report.rank}` : "Not Mentioned";
   const title = `${report.storeDomain} AI Visibility Scorecard (${posText}) | RankPulse`;
   const desc = `${report.engineLabel} observation for "${report.keyword}": ${report.storeDomain} — ${posText}. Check your Shopify store free.`;
-  let origin = "https://rankpulsegeo.com";
-  try {
-    origin = new URL(data.shareUrl).origin;
-  } catch {
-    // keep default
-  }
+  const origin = new URL(data.shareUrl).origin;
   const ogImage = `${origin}/og-image`;
   return [
     { title },
@@ -37,7 +33,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   ];
 };
 
-export const loader = async ({ params, request }: LoaderFunctionArgs) => {
+export const loader = async ({ params }: LoaderFunctionArgs) => {
   const id = String(params.id || "").trim();
   if (!id || id.length > 64) {
     return json({ found: false as const }, { status: 404 });
@@ -74,7 +70,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 
   return json({
     found: true as const,
-    shareUrl: new URL("/report/" + row.id, request.url).href,
+    shareUrl: new URL("/report/" + row.id, siteUrl()).href,
     listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL),
     report: {
       id: row.id,

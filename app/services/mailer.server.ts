@@ -1,3 +1,4 @@
+import { siteUrl } from "../services/site-url";
 /**
  * Lightweight transactional mailer via Resend HTTP API (zero extra npm dependencies).
  * Configure RESEND_API_KEY (and optionally MAIL_FROM) in environment variables.
@@ -15,10 +16,6 @@ function getMailConfig() {
   const apiKey = (process.env.RESEND_API_KEY || "").trim();
   const from = (process.env.MAIL_FROM || "RankPulse Alerts <alerts@rankpulsegeo.com>").trim();
   return { apiKey, from };
-}
-
-function publicAppUrl() {
-  return (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 }
 
 export async function sendTransactionalEmail(params: {
@@ -82,7 +79,7 @@ export async function sendLeadNotificationEmail(params: {
   const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const rankText = params.lastRank ? `#${params.lastRank}` : "unconfirmed";
   const when = (params.createdAt || new Date().toISOString()).slice(0, 16).replace("T", " ");
-  const adminUrl = `${publicAppUrl()}/admin`;
+  const adminUrl = `${siteUrl()}/admin`;
   const html = `
     <div style="font-family:Inter,system-ui,sans-serif;max-width:600px;margin:0 auto;color:#0f172a;">
       <div style="padding:12px 16px;background:#f4f2ff;border:1px solid #dedaf8;border-radius:10px;color:#2b2366;font-weight:700;margin-bottom:16px;">
@@ -130,7 +127,7 @@ export async function sendCheckChecklistEmail(params: {  to: string;
       <ol style="padding-left:20px;font-size:14px;color:#1e293b;">${itemsHtml}</ol>
       <p style="margin-top:20px;font-size:13px;color:#475569;">
         Run another free 15-second audit anytime at
-        <a href="${publicAppUrl()}/check?utm_source=email&utm_medium=transactional&utm_campaign=checklist" style="color:#059669;font-weight:700;">${publicAppUrl()}/check</a>.
+        <a href="${siteUrl()}/check?utm_source=email&utm_medium=transactional&utm_campaign=checklist" style="color:#059669;font-weight:700;">${siteUrl()}/check</a>.
       </p>
       <p style="margin-top:16px;font-size:11px;color:#94a3b8;">
         Sent by RankPulse — AI visibility &amp; price error guard for Shopify.
@@ -139,7 +136,7 @@ export async function sendCheckChecklistEmail(params: {  to: string;
   `;
   const text = `Your RankPulse AI Checklist for ${safeStore} (${safeKw}):\n\n${params.checklist
     .map((c, i) => `${i + 1}. ${c}`)
-    .join("\n")}\n\nRe-audit anytime: ${publicAppUrl()}/check?utm_source=email&utm_medium=transactional&utm_campaign=checklist`;
+    .join("\n")}\n\nRe-audit anytime: ${siteUrl()}/check?utm_source=email&utm_medium=transactional&utm_campaign=checklist`;
 
   return sendTransactionalEmail({
     to: params.to,
@@ -176,11 +173,11 @@ export async function sendPriceAlertEmail(params: {
       </p>
       <p style="margin-top:12px;font-size:12px;color:#475569;">
         Know another store with an AI price error? Share the free checker:
-        <a href="${publicAppUrl()}/check?utm_source=email&utm_medium=price_alert&utm_campaign=share" style="color:#059669;font-weight:700;">${publicAppUrl()}/check</a>
+        <a href="${siteUrl()}/check?utm_source=email&utm_medium=price_alert&utm_campaign=share" style="color:#059669;font-weight:700;">${siteUrl()}/check</a>
       </p>
     </div>
   `;
-  const text = `[RankPulse Price Alert] ${params.shop}\nProduct: ${params.productTitle}\nShopify Live: ${params.shopifyPrice}\nAI (${params.engine}) Quoted: ${params.aiQuotedPrice}\n\nOpen RankPulse in Shopify Admin to fix & re-audit.\nFree checker for another store: ${publicAppUrl()}/check?utm_source=email&utm_medium=price_alert&utm_campaign=share`;
+  const text = `[RankPulse Price Alert] ${params.shop}\nProduct: ${params.productTitle}\nShopify Live: ${params.shopifyPrice}\nAI (${params.engine}) Quoted: ${params.aiQuotedPrice}\n\nOpen RankPulse in Shopify Admin to fix & re-audit.\nFree checker for another store: ${siteUrl()}/check?utm_source=email&utm_medium=price_alert&utm_campaign=share`;
 
   return sendTransactionalEmail({
     to: params.to,

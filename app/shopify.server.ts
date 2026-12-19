@@ -1,3 +1,4 @@
+import { siteUrl } from "./services/site-url";
 import "@shopify/shopify-app-remix/adapters/node";
 import {
   ApiVersion,
@@ -28,9 +29,7 @@ const shopify = shopifyApp({
     "write_products",
     "write_app_proxy",
   ],
-  appUrl:
-    process.env.SHOPIFY_APP_URL ||
-    "https://rankpulsegeo.com",
+  appUrl: siteUrl(),
   authPathPrefix: "/auth",
   sessionStorage: new PrismaSessionStorage(prisma, {
     connectionRetries: 15,

@@ -1,3 +1,4 @@
+import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
@@ -6,9 +7,9 @@ import { publicPageHeaders } from "../services/security-headers.server";
 import { logError } from "../services/logger.server";
 import { TtlCache } from "../services/ttl-cache.server";
 
-const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
-export const meta: MetaFunction = () => {
+export const meta: MetaFunction<typeof loader> = ({ data }) => {
+  const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
   const title = "AI Price Error Index — Shopify Price & Currency Errors in AI Answers | RankPulse";
   const desc =
     "Live anonymized statistics from RankPulse Price Error Guard: how often AI shopping answers quote a wrong price or currency versus the Shopify catalog, which engines, and how many alerts were fixed after re-audit.";
@@ -43,7 +44,7 @@ const INDEX_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   const cached = indexCache.get("index");
-  if (cached) return json({ stats: cached });
+  if (cached) return json({ origin: siteUrl(), stats: cached });
   let stats: IndexStats = {
     total: 0,
     fixed: 0,
@@ -79,7 +80,7 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     logError("price_index.load", err);
   }
   if (ok) indexCache.set("index", stats, INDEX_CACHE_TTL_MS);
-  return json({ stats });
+  return json({ origin: siteUrl(), stats });
 };
 
 export const headers = () => publicPageHeaders({ "Cache-Control": "public, max-age=300, stale-while-revalidate=600" });

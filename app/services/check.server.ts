@@ -1,3 +1,4 @@
+import { siteUrl } from "../services/site-url";
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
@@ -65,7 +66,7 @@ async function fetchTextLimited(
   maxBytes = 350_000,
   maxRedirects = 3
 ): Promise<{ ok: boolean; status: number; text: string }> {
-  const appBaseUrl = (process.env.SHOPIFY_APP_URL || "https://rankpulse.app").replace(/\/$/, "");
+  const appBaseUrl = siteUrl();
   const ua = `RankPulseBot/1.0 (+${appBaseUrl}/check)`;
   let currentUrl = initialUrl;
 

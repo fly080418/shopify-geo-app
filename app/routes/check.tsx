@@ -1,3 +1,4 @@
+import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { countPublic } from "../services/acquisition.server";
 import { listingUrl } from "../services/acquisition";
@@ -5,7 +6,7 @@ import { samplePrice } from "../services/price-evidence";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { Form, Link, useSearchParams, useActionData, useNavigation } from "@remix-run/react";
+import { Form, Link, useLoaderData, useSearchParams, useActionData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
 import discoveryStyles from "../styles/discovery.css?url";
 import checkStyles from "../styles/public-check.css?url";
@@ -22,7 +23,6 @@ import {
 import { auditAiHallucination, checkLiveAiRank, type CitationEngine } from "../services/llm-optimizer.server";
 import { sendCheckChecklistEmail, sendLeadNotificationEmail } from "../services/mailer.server";
 
-const CHECK_SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
 export const links = () => [{ rel: "stylesheet", href: checkStyles }, { rel: "stylesheet", href: discoveryStyles }];
 
@@ -34,19 +34,22 @@ const liveCheckCache = new TtlCache<{
   checkedAt: string; reportId: string; keyword: string;
 }>(300);
 
-export const meta: MetaFunction = () => {
+export const loader = () => ({ origin: siteUrl() });
+
+export const meta: MetaFunction<typeof loader> = ({ data }) => {
+  const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
   const title = "Free AI Search Visibility Checker for Shopify Stores | RankPulse";
   const desc =
     "Check if Perplexity or ChatGPT recommends your Shopify store in live web answers. See your rank, top competing brands, the sources cited and what to fix. Free, no login.";
-  const image = `${CHECK_SITE_URL}/og-image`;
+  const image = `${SITE_URL}/og-image`;
   return [
     { title },
     { name: "description", content: desc },
-    { tagName: "link", rel: "canonical", href: `${CHECK_SITE_URL}/check` },
+    { tagName: "link", rel: "canonical", href: `${SITE_URL}/check` },
     { property: "og:title", content: title },
     { property: "og:description", content: desc },
     { property: "og:type", content: "website" },
-    { property: "og:url", content: `${CHECK_SITE_URL}/check` },
+    { property: "og:url", content: `${SITE_URL}/check` },
     { property: "og:image", content: image },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
@@ -55,17 +58,17 @@ export const meta: MetaFunction = () => {
   ];
 };
 
-const checkJsonLd = {
+const checkJsonLd = (SITE_URL: string) => ({
   "@context": "https://schema.org",
   "@type": "WebApplication",
   name: "RankPulse Free AI Visibility Checker",
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
-  url: `${CHECK_SITE_URL}/check`,
+  url: `${SITE_URL}/check`,
   description:
     "Free live audit that checks whether AI shopping answers mention a Shopify store, which competitors are recommended, and whether the storefront is readable by AI crawlers.",
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-};
+});
 
 // Waitlist 轻量内存限流（主限流与日预算均通过按日加盐哈希持久化在 Postgres PublicCheckDay，多实例共享）
 const ipWaitlistHits = new Map<string, number[]>();
@@ -555,6 +558,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function PublicAiVisibilityCheck() {
+  const { origin } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -660,7 +664,7 @@ export default function PublicAiVisibilityCheck() {
     <div
       className="audit-page"
     >
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(checkJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(checkJsonLd(origin)) }} />
       <PublicView event="checker" />
       <div className="audit-wrap">
         <header className="audit-nav">
@@ -978,7 +982,6 @@ export default function PublicAiVisibilityCheck() {
                 <button
                   type="button"
                   onClick={() => {
-                    const origin = typeof window !== "undefined" ? window.location.origin : "https://rankpulse.app";
                     const snippet = `<a href="${origin}/check?utm_source=verified_badge&utm_medium=embed" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#0f172a;color:#6ee7b7;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid #10b981;">✓ Verified AI-Ready Store (${lastChecked.crawl?.technicalScore}/100) · RankPulse</a>`;
                     if (typeof navigator !== "undefined" && navigator.clipboard) {
                       navigator.clipboard.writeText(snippet).then(() => setBadgeCopied(true)).catch(() => {});

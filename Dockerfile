@@ -16,7 +16,6 @@ ENV NODE_ENV=production
 ENV PORT=8080
 ENV HOST=0.0.0.0
 ENV SHOPIFY_API_KEY=07721456ab6ad906a0f4c86db40a398a
-ENV SHOPIFY_APP_URL=https://rankpulse-geo-585472031705.europe-west1.run.app
 ENV SCOPES=read_products,write_products,write_app_proxy
 ENV LLM_API_BASE_URL=https://api.deepseek.com/v1
 ENV LLM_MODEL=deepseek-chat

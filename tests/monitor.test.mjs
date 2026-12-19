@@ -208,6 +208,23 @@ test("order report follows cursors, discloses its limit, and rejects partial Gra
 });
 
 import { readFileSync } from "node:fs";
+import { siteUrl } from "../app/services/site-url.ts";
+
+test("site URL has one fallback and normalizes the configured origin", () => {
+  assert.equal(siteUrl(" "), "https://rankpulsegeo.com");
+  assert.equal(siteUrl(" https://staging.example.org/// "), "https://staging.example.org");
+  assert.equal(siteUrl("http://localhost:3000/"), "http://localhost:3000");
+  assert.throws(() => siteUrl("javascript:void(0)"));
+});
+
+test("both Shopify apps subscribe once to the one-time purchase handler", () => {
+  for (const file of ["shopify.app.toml", "shopify.app.staging.toml"]) {
+    const config = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+    const entries = config.split("[[webhooks.subscriptions]]").filter(s => s.includes('"app_purchases_one_time/update"'));
+    assert.equal(entries.length, 1, file);
+    assert.match(entries[0], /uri\s*=\s*"\/webhooks\/app\/purchases_one_time"/);
+  }
+});
 
 test("Shopify launch config keeps callback and proxy origins aligned and privacy topics registered", () => {
   const config = readFileSync(new URL("../shopify.app.toml", import.meta.url), "utf8");

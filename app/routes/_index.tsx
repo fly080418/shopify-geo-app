@@ -1,3 +1,4 @@
+import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
 import { Link, useLoaderData, useRouteError } from "@remix-run/react";
@@ -11,9 +12,9 @@ import discoveryStyles from "../styles/discovery.css?url";
 
 export const links = () => [{ rel: "stylesheet", href: discoveryStyles }];
 
-const SITE_URL = (process.env.SHOPIFY_APP_URL || "https://rankpulsegeo.com").replace(/\/$/, "");
 
-export const meta: MetaFunction = () => {
+export const meta: MetaFunction<typeof loader> = ({ data }) => {
+  const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
   const title = "RankPulse — AI Visibility & Price Error Guard for Shopify";
   const desc =
     "Check whether ChatGPT, Perplexity and Google AI recommend your Shopify store, catch wrong prices in AI answers, and fix product structured data in one click. Free audit, no login.";
@@ -43,10 +44,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (url.searchParams.get("host")) {
     throw redirect(`/app?${url.searchParams.toString()}`);
   }
-  return { listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
+  return { origin: siteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
 };
 
-const jsonLd = {
+const jsonLd = (SITE_URL: string) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -94,10 +95,10 @@ const jsonLd = {
       ],
     },
   ],
-};
+});
 
 export default function LandingPage() {
-  const { listing } = useLoaderData<typeof loader>();
+  const { listing, origin } = useLoaderData<typeof loader>();
   const steps = [
     {
       n: "01",
@@ -143,7 +144,7 @@ export default function LandingPage() {
   return (
     <div className="lp">
       <PublicView event="landing" />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(origin)) }} />
 
 
       <div className="lp-wrap">
