@@ -660,3 +660,30 @@ html[lang="zh-CN"] .rp-table th { letter-spacing: 0; text-transform: none; }
   .rp-shell .rp-shortcuts a,.rp-radar-actions a:first-child{transition:transform .18s,box-shadow .18s}
   .rp-shell .rp-shortcuts a:hover,.rp-radar-actions a:first-child:hover{transform:translateY(-2px);box-shadow:0 6px 16px #2e27861a}
 }
+
+.rp-discovery{background:radial-gradient(ellipse at 90% 0,#254e66,transparent 55%),linear-gradient(130deg,#10162f,#32296d);color:white;border-radius:18px;padding:clamp(16px,3vw,28px);overflow-wrap:anywhere}
+.rp-discovery-head,.rp-question-note{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.rp-discovery-head strong{font-size:17px}
+.rp-discovery-head span,.rp-discovery p{color:#d0d6ee;font-size:12px;line-height:1.5}
+.rp-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 14px}
+.rp-split button{font:inherit;text-align:left;cursor:pointer;min-width:0;color:#eeeaff;border:1px solid #ffffff40;background:#ffffff0d;border-radius:14px;padding:16px;display:grid;gap:8px;align-content:start;overflow-wrap:anywhere}
+.rp-split button[aria-pressed=true]{border-color:#91f5d5;background:#82ffdb16;color:#9ff7da}
+.rp-split button:focus-visible{outline:3px solid white;outline-offset:2px}
+.rp-split button:hover{background:#ffffff24}
+.rp-split strong{font-size:32px;line-height:1.1;letter-spacing:-.04em}
+.rp-split small{color:#e0e5f9}
+.rp-split i{display:block;height:5px;background:#ffffff26;border-radius:4px}
+.rp-split i i{background:currentColor}
+.rp-question-note{padding:13px 16px;border-radius:12px;background:#e4f8f0;color:#0c5e4a;line-height:1.5}
+.rp-question-note[data-named=true]{background:#f0edff;color:#463798}
+.rp-question-note span{flex:1 1 240px}
+@media(max-width:520px){.rp-split{gap:8px}.rp-split button{padding:12px 9px;font-size:12px;grid-template-rows:36px auto 32px auto}.rp-split strong{font-size:26px}}
+
+.rp-share-rows{display:grid;gap:6px}
+.rp-share-rows>div{padding:12px 14px;border-radius:12px;background:#f6f7fb;min-width:0;overflow-wrap:anywhere}
+.rp-share-rows>div[data-tracked=true]{background:#e5f8f1;color:#065846}
+.rp-share-rows>div>div:not(.rp-share-track){display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.rp-share-rows small{font-size:12px}
+.rp-share-track{background:#dee2ed;border-radius:8px;margin:8px 0;height:7px}
+.rp-share-track i{display:block;background:#6a5bd0;height:100%;border-radius:inherit}
+.rp-share-rows [data-tracked=true] i{background:#09836a}

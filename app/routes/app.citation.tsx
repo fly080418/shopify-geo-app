@@ -5,7 +5,7 @@ import type { loader as gapLoader } from "./app.catalog-gaps";
 import { CatalogGaps } from "../components/CatalogGaps";
 import { rankWritingFocus } from "../services/catalog-gaps";
 import { RecommendationShare } from "../components/RecommendationShare";
-import { captureBrands, recommendationShare } from "../services/recommendation-share";
+import { captureBrands, namesTarget, recommendationShare } from "../services/recommendation-share";
 import { saveQuery } from "../services/saved-search";
 import { rankEngines, rankIntervalHours } from "../services/rank-watch.server";
 import { BuyerQuestions } from "../components/BuyerQuestions";
@@ -230,7 +230,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     opportunities,
     outcomes: rankOutcomes(rankHistory, updates),
     gaps: view === "competitors" ? citationGaps(rankHistory) : [],
-    shares: recommendationShare(rankHistory),
+    shares: view === "competitors" ? recommendationShare(rankHistory) : [],
     storeProducts,
     ucpReady,
     recentAlerts: recentAlerts.map((a) => ({
@@ -840,6 +840,13 @@ export default function CitationLabPage() {
   const initialCheck = [...data.opportunities, ...data.rankHistory].find(row => row.keyword === data.initialQuery);
   const [brandOrDomain, setBrandOrDomain] = useState(initialCheck?.brandOrDomain || data.shop.replace(".myshopify.com", ""));
   const [engine, setEngine] = useState<CitationEngine>((initialCheck?.engine as CitationEngine) || "perplexity");
+  const namedQuestion = namesTarget(query, brandOrDomain);
+  function reviewQuestion(keyword: string, target: string, provider: string) {
+    setQuery(keyword);
+    setBrandOrDomain(target);
+    setEngine(provider as CitationEngine);
+    document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+  }
   const bridge = useAppBridge();
   const [picked, setPicked] = useState<{productId: string; title: string} | null>(null);
   const [rankPick, setRankPick] = useState<{ checkId: string; productId: string; title: string } | null>(null);
@@ -1457,12 +1464,7 @@ export default function CitationLabPage() {
         {/* 历史排名追踪与趋势图（按套餐分层） */}
         <div id="ranking-history" />
         <RecommendationShare groups={data.shares} zh={isZh} busy={isSubmitting}
-          onReview={(keyword, target, provider) => {
-            setQuery(keyword);
-            setBrandOrDomain(target);
-            setEngine(provider as CitationEngine);
-            document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
-          }} />
+          onReview={reviewQuestion} />
 
         </>}
         <div className="rp-panel" id="rank-check">
@@ -1511,6 +1513,13 @@ export default function CitationLabPage() {
                 />
               </div>
             </InlineStack>
+            {query.trim() && brandOrDomain.trim() && engine !== "google_aio" && <div className="rp-question-note" data-named={namedQuestion} role="status">
+              <b>{namedQuestion ? (isZh ? "点名提问" : "Named question") : (isZh ? "未点名提问" : "Unprompted discovery")}</b>
+              <span>{namedQuestion ? (isZh ? "问题中含追踪目标。若要测试自然发现，试试只写品类、预算和使用场景。" :
+                "Your target appears in the question. To test discovery, try only the category, budget and use case.") :
+                (isZh ? "未识别到目标名。检查是否包含品牌别名或独有型号，以免提示答案。" :
+                "No target name detected. Check for aliases or model names that could hint at the answer.")}</span>
+            </div>}
             <InlineStack gap="300">
               <Button disabled={isSubmitting || !query.trim() || !brandOrDomain.trim() ||
                 data.searches.some(s => s.keyword === query.trim() && s.brandOrDomain === brandOrDomain.trim() && s.engine === engine)}
@@ -1852,8 +1861,10 @@ export default function CitationLabPage() {
             {data.gaps.length === 0 && <p>{isZh ? "尚无符合条件的来源，请运行新检测。" : "No qualifying sources yet. Run a new check to collect evidence."}</p>}
             {data.gaps.map(g => <div key={g.host} className="rp-impact">
               <a href={g.url} target="_blank" rel="noreferrer">{g.host} ↗ · {g.count} {isZh ? "次回答" : "answers"}</a>
-              <p>{g.engine} · {g.query}</p><small>{isZh ? "同一回答中的竞品示例" : "Competitors in this example"} · {g.brands.join(", ")}</small>
-              <Link to={"/app/citation?q=" + encodeURIComponent(g.query)}>{isZh ? "查看并复查问题 →" : "Review this question →"}</Link>
+              <p>{g.target} · {g.engine} · {g.query}</p><small>{isZh ? "同一回答中的竞品示例" : "Competitors in this example"} · {g.brands.join(", ")}</small>
+              <Button disabled={isSubmitting} onClick={() => reviewQuestion(g.query, g.target, g.engine)}>
+                {isZh ? "填入原问题、目标和引擎" : "Load original question, target and engine"}
+              </Button>
             </div>)}
           </BlockStack>
         </Card>

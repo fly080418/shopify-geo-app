@@ -719,3 +719,22 @@ test("dashboard buckets checks by UTC day without treating unknowns as mismatche
   assert.deepEqual(week.days[6], { date: "12-19", match: 0, mismatch: 1, unknown: 1 });
   assert.equal(priceWeek([], now).total, 0);
 });
+
+import { namesTarget } from "../app/services/recommendation-share.ts";
+test("named prompts never inflate unprompted inclusion or paired changes", () => {
+  const groups = recommendationShare([
+    answer("best chair", 0, ["Elm"]), answer("Oak chair", 1, ["Oak"]),
+    answer("Oak chair", 8, ["Elm"]),
+  ], shareNow);
+  const blind = groups.find(g => !g.named), named = groups.find(g => g.named);
+  assert.equal(blind.answered, 1);
+  assert.equal(blind.rows[0].count, 0);
+  assert.equal(blind.matched, 0);
+  assert.equal(named.rows[0].count, 1);
+  assert.equal(named.matched, 1);
+  assert.equal(namesTarget("Oakland chair", "Oak"), false);
+  assert.equal(namesTarget("Is OAK worth it?", "https://www.oak.example"), true);
+  assert.equal(namesTarget("小米怎么样", "小米"), true);
+  assert.equal(namesTarget("推荐Oak吗", "Oak"), true);
+  assert.equal(namesTarget("Which chair?", ""), false);
+});

@@ -67,13 +67,30 @@ function totals(lists: Brand[][]) {
 
 type Pair = { current?: Brand[] | null; previous?: Brand[] | null };
 
+// A wording check, not a claim about buyer intent or brand awareness.
+export function namesTarget(question: string, target: string) {
+  const normalize = (s: string) => clean(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const host = hostname(target);
+  const label = host.includes(".") ? host.split(".")[0] : target;
+  if (host.includes(".") && clean(question).toLowerCase().includes(host)) {
+    const domains = clean(question).toLowerCase().split(/[^a-z0-9.-]+/);
+    if (domains.some(d => d === host || d.endsWith("." + host))) return true;
+  }
+  const phrase = normalize(label);
+  if (!phrase) return false;
+  const text = normalize(question);
+  if (/\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u.test(phrase)) return text.includes(phrase);
+  return (" " + text.replace(/([\p{Script=Han}])/gu, " $1 ") + " ").replace(/ +/g, " ").includes(" " + phrase + " ");
+}
+
 export function recommendationShare(history: History[], now = new Date()) {
-  const groups = new Map<string, { target: string; engine: string; queries: Map<string, Pair> }>();
+  const groups = new Map<string, { target: string; engine: string; named: boolean; queries: Map<string, Pair> }>();
   for (const row of [...history].sort((a, b) => +b.createdAt - +a.createdAt)) {
     const age = +now - +row.createdAt;
     if (age < 0 || age >= 2 * week || row.engine === "google_aio") continue;
-    const key = JSON.stringify([row.brandOrDomain, row.engine]);
-    const group = groups.get(key) ?? { target: row.brandOrDomain, engine: row.engine, queries: new Map<string, Pair>() };
+    const named = namesTarget(row.keyword, row.brandOrDomain);
+    const key = JSON.stringify([row.brandOrDomain, row.engine, named]);
+    const group = groups.get(key) ?? { target: row.brandOrDomain, engine: row.engine, named, queries: new Map<string, Pair>() };
     const pair = group.queries.get(row.keyword) ?? {};
     const window = age < week ? "current" : "previous";
     // A newer incomplete result must not silently fall back to an older favorable result.
@@ -99,7 +116,7 @@ export function recommendationShare(history: History[], now = new Date()) {
       delta: matched.length && (id === "target" || current.counts.has(id) || prior.counts.has(id))
         ? share(current, id) - share(prior, id) : null,
     })) : [];
-    return [{ key, target: group.target, engine: group.engine, rows, total: all.total,
+    return [{ key, target: group.target, engine: group.engine, named: group.named, rows, total: all.total,
       answered: usable.length, excluded: latest.length - usable.length, matched: matched.length,
       gaps: usable.filter(([, p]) => !p.current!.some(b => b.tracked)).slice(0, 3)
         .map(([keyword, p]) => ({ keyword, first: p.current![0].name })),
@@ -109,7 +126,7 @@ export function recommendationShare(history: History[], now = new Date()) {
 
 // Co-occurrence is evidence about an answer, not attribution to a specific brand.
 export function citationGaps(rows: (History & { sourcesJson: string | null; storeCited: boolean | null })[]) {
-  const groups = new Map<string, { host: string; url: string; count: number; query: string; engine: string; brands: string[] }>();
+  const groups = new Map<string, { host: string; url: string; count: number; query: string; engine: string; target: string; brands: string[] }>();
   for (const row of rows) {
     if (row.storeCited !== false || !row.sourcesJson) continue;
     const brands = readBrands(row.recommendationsJson)?.filter(b => !b.tracked).map(b => b.name);
@@ -123,7 +140,7 @@ export function citationGaps(rows: (History & { sourcesJson: string | null; stor
         const host = hostname(link);
         if (!host || seen.has(host)) continue;
         seen.add(host);
-        const group = groups.get(host) ?? { host, url: link, count: 0, query: row.keyword, engine: row.engine, brands: brands.slice(0, 3) };
+        const group = groups.get(host) ?? { host, url: link, count: 0, query: row.keyword, engine: row.engine, target: row.brandOrDomain, brands: brands.slice(0, 3) };
         group.count++;
         groups.set(host, group);
       }
