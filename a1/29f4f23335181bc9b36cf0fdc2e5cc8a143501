@@ -1,0 +1,103 @@
+app/styles/rankpulse.css
+  s_a72616805f5a9d::t_2222cf5c4a26de 626-635
+app/routes/app.reports.tsx
+  s_a72616805f5a9d::t_2222cf5c4a26de 6,14,20-22,24,40-41,48-62
+app/routes/cron.monitor.tsx
+  s_a72616805f5a9d::t_3d6968657af200 46-50,54,57,65,68-77,101-102,109-114
+app/routes/tools.$slug.tsx
+  s_a72616805f5a9d::t_11cc13e0ef7733 1-34,37-39,42-50
+  s_a72616805f5a9d::t_9f1c91fdc466f6 35-36,40-41
+app/routes/price-report.$id.tsx
+  s_a72616805f5a9d::t_0fe3a8478a01b8 1-7,9-33,36-37,40-43,46-47,49-50,52,55-56
+  s_a72616805f5a9d::t_9f1c91fdc466f6 8,34-35,38-39,44-45,48,51,53-54
+  s_a72616805f5a9d::t_03341bb439e9f6 57-58
+app/routes/app.citation.tsx
+  s_a72616805f5a9d::t_03341bb439e9f6 1,232,1847-1855,1857-1859
+  s_a72616805f5a9d::t_9727fecb7ced70 1379,1391-1393,1396
+  s_a72616805f5a9d::t_11cc13e0ef7733 1856
+  s_a72616805f5a9d::t_3d6968657af200 102,149,168,277-290,516,1342,1389-1390,1394-1395,1397-1401
+app/routes/webhooks.app.purchases_one_time.tsx
+  s_a72616805f5a9d::t_93d886297d6121 31-35,41,44
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_2222cf5c4a26de 202,1033-1034,1036-1043
+  s_a72616805f5a9d::t_9727fecb7ced70 162,190,194,1035
+app/routes/privacy.tsx
+  s_a72616805f5a9d::t_03341bb439e9f6 78-80
+scripts/init-db.mjs
+  s_a72616805f5a9d::t_93d886297d6121 193-198
+  s_a72616805f5a9d::t_03341bb439e9f6 238
+  s_a72616805f5a9d::t_2222cf5c4a26de 129-132
+app/services/recommendation-share.ts
+  s_a72616805f5a9d::t_03341bb439e9f6 109-133
+app/services/price-alert.server.ts
+  s_a72616805f5a9d::t_2222cf5c4a26de 10-12
+  s_a72616805f5a9d::t_3d6968657af200 17,22
+app/services/fact-pages.ts
+  s_a72616805f5a9d::t_9f1c91fdc466f6 1-26
+app/services/knowledge-base.server.ts
+  s_a72616805f5a9d::t_93d886297d6121 39-41,56-58,115,121,255
+  s_a72616805f5a9d::t_9f1c91fdc466f6 3,116,119
+app/services/rank-watch.server.ts
+  s_a72616805f5a9d::t_3d6968657af200 77
+app/services/rank-insights.ts
+  s_a72616805f5a9d::t_0fe3a8478a01b8 104-115
+app/services/free-tools.ts
+  s_a72616805f5a9d::t_11cc13e0ef7733 1-32
+app/shopify.server.ts
+  s_a72616805f5a9d::t_93d886297d6121 31
+app/services/visibility.ts
+  s_a72616805f5a9d::t_2222cf5c4a26de 43-55
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_3d6968657af200 131,341-342,347-349
+  s_a72616805f5a9d::t_93d886297d6121 79-82,220-238
+  s_a72616805f5a9d::t_03341bb439e9f6 351
+  s_a72616805f5a9d::t_2222cf5c4a26de 130,528
+app/routes/_index.tsx
+  s_a72616805f5a9d::t_11cc13e0ef7733 1,247-250,252,258
+  s_a72616805f5a9d::t_9727fecb7ced70 251,253-257
+app/styles/discovery.css
+  s_a72616805f5a9d::t_9727fecb7ced70 127-133
+app/routes/webhooks.compliance.tsx
+  s_a72616805f5a9d::t_2222cf5c4a26de 62
+scripts/deploy.ps1
+  s_a72616805f5a9d::t_93d886297d6121 63
+docs/LAUNCH_READINESS.md
+  s_a72616805f5a9d::t_9727fecb7ced70 17-23
+Dockerfile
+  s_a72616805f5a9d::t_93d886297d6121 19
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_03341bb439e9f6 652-680
+  s_a72616805f5a9d::t_9f1c91fdc466f6 688-709
+  s_a72616805f5a9d::t_11cc13e0ef7733 681-687
+app/routes/sitemap[.]xml.tsx
+  s_a72616805f5a9d::t_11cc13e0ef7733 1,8
+app/routes/check.tsx
+  s_a72616805f5a9d::t_0fe3a8478a01b8 1,479-484,727,833,841
+  s_a72616805f5a9d::t_11cc13e0ef7733 568-571,585,591,678,687,690
+app/routes/report.$id.tsx
+  s_a72616805f5a9d::t_0fe3a8478a01b8 1,17,81,119,214
+prisma/schema.prisma
+  s_a72616805f5a9d::t_93d886297d6121 100,131-133,179-180
+  s_a72616805f5a9d::t_2222cf5c4a26de 266-275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "a129f4f23335181bc9b36cf0fdc2e5cc8a143501",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":576,"deletions":117}},
+        "stats_total_additions": 576,
+        "stats_total_deletions": 117
+      }
+    }
+  }
+}
