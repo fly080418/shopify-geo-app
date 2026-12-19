@@ -85,6 +85,9 @@ export default function PrivacyPolicyPage() {
         again to refresh the address. Manage immediate price alerts separately in AI Shopping Monitor.
       </p>
       <p>
+        <strong>Public site measurement.</strong> We count page opens, completed checks, new leads and app listing clicks by day and broad referral source. These counters store no visitor identifiers and do not link browsing to a Shopify subscription.
+      </p>
+      <p>
         <strong>Shared reports.</strong> Anyone with a public report link can view its results, including
         the store domain, query and AI findings. Avoid submitting confidential information.
       </p>

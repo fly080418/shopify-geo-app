@@ -1,3 +1,6 @@
+import { PublicView, StoreLink } from "../components/PublicMetrics";
+import { countPublic } from "../services/acquisition.server";
+import { listingUrl } from "../services/acquisition";
 import { samplePrice } from "../services/price-evidence";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -235,6 +238,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       "Check that the canonical product URL is crawlable and images have descriptive alt text.",
       "After indexing, repeat the same search with the same engine and compare the sources.",
     ];
+    if (isNew) await countPublic("lead", request);
     const [delivery, notification] = await Promise.allSettled([
       sendCheckChecklistEmail({ to: email, storeDomain, keyword: keyword || storeDomain, checklist: tailoredChecklist }),
       isNew ? sendLeadNotificationEmail({ ...lead, engineLabel: observation?.engineLabel, createdAt: new Date().toISOString() }) : null,
@@ -493,8 +497,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         cachedLive.reportId = reportId;
       }
 
+      await countPublic("completed", request);
       return json({
         ok: true,
+        listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL),
         step: "checked" as const,
         storeDomain,
         keyword: effectiveKeyword,
@@ -592,6 +598,7 @@ export default function PublicAiVisibilityCheck() {
     cached: boolean;
     reportId?: string;
     crawl?: StoreCrawlReadiness;
+    listing: string | null;
     priceRequested: boolean;
     priceAudit?: {
       productTitle: string;
@@ -629,6 +636,7 @@ export default function PublicAiVisibilityCheck() {
         cached: actionData.cached,
         reportId: actionData.reportId,
         crawl: actionData.crawl,
+        listing: actionData.listing,
         priceRequested: actionData.priceRequested,
         priceAudit: actionData.priceAudit,
         report: actionData.report,
@@ -653,6 +661,7 @@ export default function PublicAiVisibilityCheck() {
       className="audit-page"
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(checkJsonLd) }} />
+      <PublicView event="checker" />
       <div className="audit-wrap">
         <header className="audit-nav">
           <Link to="/"><span>R</span>RankPulse</Link>
@@ -836,6 +845,10 @@ export default function PublicAiVisibilityCheck() {
               </section>
             )}
 
+            {lastChecked.listing && <div className="audit-unavailable">
+              <p>Connect Shopify to check catalog prices, schedule rechecks and receive alerts.</p>
+              <StoreLink url={lastChecked.listing} />
+            </div>}
             {/* Live Technical Storefront Crawl Report */}
             {lastChecked.crawl && (
               <div

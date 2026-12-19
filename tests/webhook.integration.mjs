@@ -140,6 +140,19 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal(await db.productJob.count(), 0, "Use an empty test queue");
   assert.equal(await db.shopSettings.count(), 0, "Use an empty test database");
   const { routes } = await import("../build/server/index.js");
+  for (const path of ["app.price-guard", "app.competitors", "app.optimizer", "app.reports"]) {
+    const page = routes["routes/" + path].module;
+    assert.equal(typeof page.loader, "function");
+    assert.equal(typeof page.default, "function");
+    if (path !== "app.reports") assert.equal(typeof page.action, "function");
+  }
+  const sendPublicEvent = name => routes["routes/public-event"].module.action({
+    request: new Request("https://test.invalid/public-event?utm_source=landing&event=" + name, {
+      method: "POST", headers: { origin: "https://test.invalid", "x-real-ip": "192.0.2.4" },
+    }),
+  });
+  assert.equal((await sendPublicEvent("landing")).status, 204);
+  assert.equal((await sendPublicEvent("lead")).status, 400);
   const health = routes["routes/health"].module.loader;
   const healthy = await health();
   assert.equal(healthy.status, 200);
@@ -520,6 +533,14 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     const report = await db.publicReport.findUniqueOrThrow({ where: { id: first.reportId } });
     assert.equal(report.createdAt.toISOString(), first.checkedAt);
     const chat = await db.publicReport.create({ data: { storeDomain, keyword, engineLabel: "ChatGPT", rank: 2 } });
+    const publicPage = routes["routes/report.$id"].module;
+    const reportUrl = "https://test.invalid/report/" + chat.id;
+    const shared = await (await publicPage.loader({ params: { id: chat.id },
+      request: new Request(reportUrl + "?utm_source=scorecard&_data=routes%2Freport") })).json();
+    assert.equal(shared.shareUrl, reportUrl);
+    const meta = publicPage.meta({ data: shared });
+    assert.match(meta.find(tag => tag.name === "description").content, /ChatGPT/);
+    assert.doesNotMatch(JSON.stringify(meta), /Perplexity/);
     const join = { intent: "join_waitlist", consent: "on", email, reportId: chat.id, lastRank: "42" };
     const offset = emails.length;
     const leads = await Promise.all([post(join), post(join)]);

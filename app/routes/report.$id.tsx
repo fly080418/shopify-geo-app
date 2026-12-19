@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { PublicView, StoreLink } from "../components/PublicMetrics";
+import { listingUrl } from "../services/acquisition";
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
@@ -12,7 +14,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const { report } = data;
   const posText = report.rank ? `Position #${report.rank}` : "Not Mentioned";
   const title = `${report.storeDomain} AI Visibility Scorecard (${posText}) | RankPulse`;
-  const desc = `Live Perplexity observation for "${report.keyword}": ${report.storeDomain} — ${posText}. Check your Shopify store free.`;
+  const desc = `${report.engineLabel} observation for "${report.keyword}": ${report.storeDomain} — ${posText}. Check your Shopify store free.`;
   let origin = "https://rankpulsegeo.com";
   try {
     origin = new URL(data.shareUrl).origin;
@@ -72,7 +74,8 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 
   return json({
     found: true as const,
-    shareUrl: request.url,
+    shareUrl: new URL("/report/" + row.id, request.url).href,
+    listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL),
     report: {
       id: row.id,
       storeDomain: row.storeDomain,
@@ -91,6 +94,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 export default function PublicShareableReport() {
   const data = useLoaderData<typeof loader>();
   const [copied, setCopied] = useState(false);
+  const [manualCopy, setManualCopy] = useState(false);
 
   if (!data.found) {
     return (
@@ -113,18 +117,18 @@ export default function PublicShareableReport() {
 
   const { report, shareUrl } = data;
   const tweetText = encodeURIComponent(
-    `Just ran a live Perplexity AI visibility check for ${report.storeDomain} on "${report.keyword}" — ${
+    `AI visibility check via ${report.engineLabel} for ${report.storeDomain} on "${report.keyword}" — ${
       report.rank ? `Position #${report.rank}` : "not mentioned in Top AI results"
     }. Check your Shopify store free:`
   );
 
-  const handleCopy = () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard && shareUrl) {
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      });
-    }
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setManualCopy(false);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { setManualCopy(true); }
   };
 
   return (
@@ -138,6 +142,9 @@ export default function PublicShareableReport() {
       }}
     >
       <div style={{ maxWidth: 840, margin: "0 auto" }}>
+        <PublicView event="report" />
+        {manualCopy && <input aria-label="Copy report URL" readOnly value={shareUrl} onFocus={e => e.target.select()}
+          style={{ display: "block", width: "100%", maxWidth: 840, margin: "0 auto", padding: 10 }} />}
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28, paddingBottom: 16, borderBottom: "1px solid #E2E8F0" }}>
           <Link to="/check" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#0F172A" }}>
@@ -231,6 +238,13 @@ export default function PublicShareableReport() {
           </div>
 
           {/* Evidence & Citations */}
+          <section style={{ padding: 18, marginBottom: 22, background: "#f2f0ff", borderRadius: 14 }}>
+            <strong>What to check next</strong>
+            <p>{report.rank ? "Review the wording and product facts in this answer before making changes." :
+              "Review the recommended brands and compare their documented features with your catalog."}</p>
+            <p>{report.citations.length} cited sources · This snapshot covers one question and engine. It does not verify an individual product’s price.</p>
+            <Link to="/check?mode=price&utm_source=scorecard">Compare a product price →</Link>
+          </section>
           {(report.summary || report.citations.length > 0) && (
             <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
@@ -277,15 +291,16 @@ export default function PublicShareableReport() {
             Does AI recommend your Shopify store—or your competitors?
           </h2>
           <p style={{ margin: "0 0 18px", fontSize: 14, color: "#475569" }}>
-            Run a free 15-second live audit (robots.txt, no-JS price markup, JSON-LD &amp; Top 5 AI competitors). No login required.
+            Check your own domain for free or connect Shopify to monitor changes.
           </p>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <Link
               to="/check?utm_source=scorecard&utm_medium=report"
               style={{ padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", fontWeight: 700, fontSize: 14, textDecoration: "none" }}
             >
-              Run Free AI Audit →
+              Check my store →
             </Link>
+            <StoreLink url={data.listing} />
             <Link
               to="/privacy"
               style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", fontWeight: 600, fontSize: 13, textDecoration: "none" }}

@@ -191,6 +191,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return json({
     shop,
+    optimizer: url.pathname.endsWith("/optimizer"),
+    startGuide: !settings.firstManualAt && !settings.firstSubscriptionAt,
     reviewUrl: (process.env.SHOPIFY_APP_REVIEW_URL || "").trim(),
     aiTraffic,
     watched: await prisma.watchTarget.count({ where: { shop, enabled: true } }),
@@ -787,6 +789,17 @@ export default function GeoDashboard() {
 
   const [previewItem, setPreviewItem] = useState<ProductRow | null>(null);
   const [selectedTab, setSelectedTab] = useState<"all" | "pending" | "ready">("all");
+  const [guideProduct, chooseGuideProduct] = useState("");
+  const [dismissed, dismiss] = useState(false);
+  const guideKey = "rp_guide:" + data.shop;
+  useEffect(() => {
+    try { dismiss(localStorage.getItem(guideKey) === "done"); } catch { /* optional preference */ }
+  }, [guideKey]);
+  function toggleGuide(hide: boolean) {
+    dismiss(hide);
+    try { localStorage.setItem(guideKey, hide ? "done" : "show"); } catch { /* private browsing */ }
+  }
+  const selected = data.products.find(p => p.id === guideProduct) ?? data.products[0];
   const [searchQuery, setSearchQuery] = useState("");
   const [copied, setCopied] = useState(false);
   const [targetLanguage, setTargetLanguage] = useState(data.targetLanguage);
@@ -960,7 +973,7 @@ export default function GeoDashboard() {
           </svg>
           <div>
             <div className="rp-identity">
-              <h1>{t.appTitle}</h1>
+              <h1>{data.optimizer ? (zh ? "商品优化" : "Product Optimizer") : t.appTitle}</h1>
               <Link to="/app/billing">{data.plan} →</Link>
             </div>
             <small>{data.shop}</small>
@@ -1004,16 +1017,37 @@ export default function GeoDashboard() {
       </div>
 
       <nav className="rp-shortcuts" aria-label={zh ? "常用功能" : "Quick access"}>
-        <Link to="/app/citation#price-check">{zh ? "核对 AI 报价" : "Check AI prices"}</Link>
-        <Link to="/app/citation#rank-check">{zh ? "查推荐排名" : "Check ranking"}</Link>
-        <Link to="/app/citation#saved-checks">{zh ? "定时监控" : "Scheduled checks"}</Link>
-        <a href="#product-audit" onClick={() => { setSelectedTab("all"); setSearchQuery(""); }}>
-          {zh ? "商品诊断" : "Product audit"}
-        </a>
-        <Link to="/app/knowledge">{zh ? "知识库核查" : "Knowledge base"}</Link>
-        <Link to="/app/llms">llms.txt</Link>
+        {data.optimizer && <Link to="/app">{zh ? "返回总览" : "Overview"}</Link>}
+        <Link to="/app/price-guard">{zh ? "核对 AI 报价" : "Price Guard"}</Link>
+        <Link to="/app/citation">{zh ? "查推荐排名" : "AI Visibility"}</Link>
+        <Link to="/app/competitors">{zh ? "竞品分析" : "Competitors"}</Link>
+        {!data.optimizer && <Link to="/app/optimizer">{zh ? "商品优化" : "Product Optimizer"}</Link>}
+        <Link to="/app/reports">{zh ? "报告中心" : "Reports"}</Link>
+        <Link to="/app/billing">{zh ? "设置与订阅" : "Settings & billing"}</Link>
       </nav>
 
+      {!data.optimizer && <>
+      {data.startGuide && !dismissed && selected && <section className="rp-guide">
+        <div className="rp-row">
+          <h2 className="rp-heading">{zh ? "第一次核价" : "Check your first product"}</h2>
+          <button className="rp-btn-secondary rp-btn-sm" onClick={() => toggleGuide(true)}>{zh ? "稍后再说" : "Dismiss"}</button>
+        </div>
+        <p>{zh ? "1 选择商品 → 2 确认规格并运行检测 → 3 核对回答与来源" :
+          "1 Choose a product → 2 Confirm the offer and run a check → 3 Review the answer and sources"}</p>
+        <div className="rp-row">
+          <select className="rp-search-input" aria-label={zh ? "选择首件商品" : "First product"} value={selected.id}
+            onChange={e => chooseGuideProduct(e.target.value)}>
+            {data.products.map(product => <option key={product.id} value={product.id}>{product.title}</option>)}
+          </select>
+          <Link className="rp-btn-primary" to={"/app/price-guard?product=" + encodeURIComponent(selected.id)}>
+            {zh ? "下一步 · 核对规格" : "Next · Review offer"} →
+          </Link>
+        </div>
+        <small>{zh ? "此步骤免费。手动运行单次 AI 核价消耗 1 次查询，不会自动修改商品。" :
+          "Choosing a product is free. Running a single AI check uses one query and does not edit your product."}</small>
+      </section>}
+      {data.startGuide && dismissed && <button className="rp-btn-secondary rp-btn-sm" onClick={() => toggleGuide(false)}>
+        {zh ? "显示首次核价引导" : "Show first check guide"}</button>}
       {Boolean(data.reviewUrl) &&
         data.optimizedCount > 0 &&
         !data.catalogFailed &&
@@ -1111,7 +1145,7 @@ export default function GeoDashboard() {
               </ul>
             ) : <p>{zh ? "对比 Shopify 售价与 AI 报价，查看引用来源。仅覆盖已检查的商品。" :
               "Compare AI quotes with Shopify prices and inspect sources. Alerts cover checked products only."}</p>}
-            <Link className="rp-btn-secondary" to="/app/citation#price-check">
+            <Link className="rp-btn-secondary" to="/app/price-guard">
               {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")} →
             </Link>
           </section>
@@ -1156,6 +1190,7 @@ export default function GeoDashboard() {
         </div>
       </div>
 
+      </>}
       {/* 操作反馈提示 */}
       {actionData && "error" in actionData && actionData.error && (
         <div style={{ marginBottom: 16 }}>
@@ -1176,6 +1211,7 @@ export default function GeoDashboard() {
       )}
 
       {/* 真实 AI 引擎引流归因统计（最近 30 天，按套餐分层展示） */}
+      {!data.optimizer && <>
       <div className="rp-attribution">
         <div className="rp-attribution-main">
           <span className="rp-pill rp-pill-green">
@@ -1472,6 +1508,8 @@ export default function GeoDashboard() {
         </div>
       </div>
 
+      </>}
+      <div id="preferences" />
       {/* AI 生成偏好与 Auto-Pilot 快捷栏 */}
       <div
         className="rp-panel"
@@ -1804,13 +1842,13 @@ export default function GeoDashboard() {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               {data.isPaginated && (
-                <Link to="/app" className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
+                <Link to={data.optimizer ? "/app/optimizer" : "/app"} className="rp-btn-secondary rp-btn-sm" style={{ textDecoration: "none" }}>
                   {uiLocale === "zh" ? "← 返回第 1 页" : "← First Page"}
                 </Link>
               )}
               {data.hasNextPage && data.endCursor && (
                 <Link
-                  to={`/app?after=${encodeURIComponent(data.endCursor)}`}
+                  to={(data.optimizer ? "/app/optimizer" : "/app") + "?after=" + encodeURIComponent(data.endCursor)}
                   className="rp-btn-primary rp-btn-sm"
                   style={{ textDecoration: "none" }}
                 >

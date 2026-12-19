@@ -1,3 +1,4 @@
+import { Link } from "@remix-run/react";
 import { markOnce, monthlyUSD } from "../services/merchant-metrics";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
@@ -117,11 +118,19 @@ export default function BillingPage() {
 
   return (
     <Page
-      title="Plans & Billing"
+      title="Settings & Billing"
       subtitle="Choose the right plan to scale your store's visibility across ChatGPT, Perplexity & Google AI"
       backAction={{ content: "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
+        <nav className="rp-shortcuts" aria-label="Settings">
+          <Link to="/app/optimizer#preferences">AI preferences</Link>
+          <Link to="/app/price-guard#price-alerts">Price alerts</Link>
+          <Link to="/app/citation#saved-checks">Scheduled searches</Link>
+          <Link to="/app/knowledge">Knowledge base</Link>
+          <Link to="/app/llms">llms.txt</Link>
+          <Link to="/app/reports">Weekly email</Link>
+        </nav>
         {isStaging && (
           <Banner tone="info" title="Staging 测试环境快捷切换（仅 Staging 可见）">
             <InlineStack gap="200" blockAlign="center">

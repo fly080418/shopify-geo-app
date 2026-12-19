@@ -1,3 +1,4 @@
+import { recentPublicTotals } from "../services/acquisition.server";
 import { merchantFunnel, planCosts } from "../services/merchant-metrics";
 import { randomBytes } from "node:crypto";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
@@ -66,6 +67,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     authorized: true as const,
     summary: {
+      acquisition: await recentPublicTotals().catch(() => null),
       funnel: merchantFunnel(measured),
       costs: planCosts(measured, byShop),
       totalShops: shops.length,
@@ -317,6 +319,17 @@ export default function AdminDashboard() {
           <small>按保留的商品记录和当前套餐统计，含自动优化及测试店。无法据此判断付费先后顺序。单店每日 AI 请求上限（UTC）{summary.dailyCap}</small>
         </section>
 
+        <section style={{ background: "white", borderRadius: 12, padding: 16 }}>
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>公开页获客 · 最近 30 个 UTC 自然日</h2>
+          {summary.acquisition ? <div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth: 700, textAlign: "left" }}>
+            <thead><tr>{["来源", "首页打开", "检测页打开", "完成检测", "新线索", "报告打开", "商店跳转"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+            <tbody>{summary.acquisition.map(row => <tr key={row.source}>
+              <td>{row.source}</td><td>{row.landing}</td><td>{row.checker}</td><td>{row.completed}</td>
+              <td>{row.leads}</td><td>{row.report}</td><td>{row.storeClicks}</td>
+            </tr>)}</tbody>
+          </table></div> : <p>统计暂不可用</p>}
+          <small>按当前链接的 utm_source 分组。页面及跳转按次数统计，检测含缓存，新线索按邮箱和店铺去重。跳转不代表安装，实际店铺行为见下方漏斗。</small>
+        </section>
         <section style={{ background: "white", borderRadius: 12, padding: 16 }}>
           <h2 style={{ fontSize: 16, marginTop: 0 }}>首次观测漏斗与回访</h2>
           <p>打开首页 {funnel.visits} → 完成商品诊断 {funnel.audits} → 手动优化 {funnel.manual} → 有效非测试订阅 {funnel.subscriptions}</p>

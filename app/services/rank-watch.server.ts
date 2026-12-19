@@ -1,3 +1,4 @@
+import { storeCitation } from "./visibility";
 import { captureBrands } from "./recommendation-share";
 import type { RankWatch } from "@prisma/client";
 import prisma from "../db.server";
@@ -73,6 +74,7 @@ export async function monitorRanks(limit: number, now: Date) {
         } });
         if (!saved.count) throw Error("Watch cancelled");
         await tx.rankHistory.create({ data: { ...key, rank, topCompetitor, createdAt: checkedAt,
+          storeCited: storeCitation(answer.citations, settings.primaryDomain || shop),
           recommendationsJson: captureBrands(engine, brandOrDomain, answer.topResults) } });
       });
       reserved = null;

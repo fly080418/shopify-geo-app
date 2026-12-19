@@ -116,6 +116,7 @@ async function main() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
       `ALTER TABLE ${s}."RankHistory" ADD COLUMN IF NOT EXISTS "recommendationsJson" TEXT`,
+      `ALTER TABLE ${s}."RankHistory" ADD COLUMN IF NOT EXISTS "storeCited" BOOLEAN`,
       `CREATE INDEX IF NOT EXISTS "RankHistory_shop_createdAt_idx" ON ${s}."RankHistory"("shop", "createdAt")`,
       `CREATE TABLE IF NOT EXISTS ${s}."AiTrafficEvent" (
         "id" TEXT NOT NULL PRIMARY KEY,

@@ -96,6 +96,7 @@ model RankHistory {
   engine        String
   rank          Int?
   recommendationsJson String?
+  storeCited    Boolean?
   topCompetitor String   @default("")
   createdAt     DateTime @default(now())
 

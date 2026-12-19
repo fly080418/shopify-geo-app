@@ -1,6 +1,8 @@
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
-import { Link, useRouteError } from "@remix-run/react";
+import { Link, useLoaderData, useRouteError } from "@remix-run/react";
+import { PublicView, StoreLink } from "../components/PublicMetrics";
+import { listingUrl } from "../services/acquisition";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { authenticate } from "../shopify.server";
 import { publicPageHeaders } from "../services/security-headers.server";
@@ -41,7 +43,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (url.searchParams.get("host")) {
     throw redirect(`/app?${url.searchParams.toString()}`);
   }
-  return null;
+  return { listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
 };
 
 const jsonLd = {
@@ -95,6 +97,7 @@ const jsonLd = {
 };
 
 export default function LandingPage() {
+  const { listing } = useLoaderData<typeof loader>();
   const steps = [
     {
       n: "01",
@@ -114,9 +117,9 @@ export default function LandingPage() {
   ];
 
   const features = [
-    { name: "Check a price", path: "/check?mode=price", detail: "Compare an AI quote with your product’s USD price.",
+    { name: "Check a price", path: "/check?mode=price&utm_source=landing", detail: "Compare an AI quote with your product’s USD price.",
       icon: "M3 4h10l8 8-9 9-9-9Z M8 8h.01" },
-    { name: "Check your ranking", path: "/check?mode=rank", detail: "See which brands appear for a buyer’s question.",
+    { name: "Check your ranking", path: "/check?mode=rank&utm_source=landing", detail: "See which brands appear for a buyer’s question.",
       icon: "M4 20v-6h4v6m2 0V4h4v16m2 0V9h4v11M2 20h20" },
     { name: "Explore the evidence", path: "/sample-report", detail: "Open a sample report with citations and fixes.",
       icon: "M14 3H5v18h14V8Zm0 0v5h5M9 12h6m-6 4h4" },
@@ -139,6 +142,7 @@ export default function LandingPage() {
 
   return (
     <div className="lp">
+      <PublicView event="landing" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
 
@@ -149,7 +153,7 @@ export default function LandingPage() {
             <a href="#tools">Tools</a>
             <Link to="/sample-report">Sample report</Link>
             <Link to="/ai-price-error-index">Price index</Link>
-            <Link to="/check" className="launch-link">Free check →</Link>
+            <Link to="/check?utm_source=landing" className="launch-link">Free check →</Link>
           </nav>
         </header>
         <section className="signal-hero">
@@ -220,9 +224,9 @@ export default function LandingPage() {
           <p>
             In the Shopify app, audit your catalog, publish structured product data and FAQs, and schedule price checks.
           </p>
-          <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
+          {listing ? <StoreLink url={listing} /> : <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
             Start with a free audit →
-          </Link>
+          </Link>}
         </div>
 
         <section className="lp-section">
@@ -241,7 +245,7 @@ export default function LandingPage() {
         <footer className="lp-footer">
           <span>© {new Date().getFullYear()} RankPulse · AI SEO &amp; GEO for Shopify</span>
           <span>
-            <Link to="/check">Free checker</Link>
+            <Link to="/check?utm_source=landing">Free checker</Link>
             <Link to="/sample-report">Sample report</Link>
             <Link to="/ai-price-error-index">Price error index</Link>
             <Link to="/privacy">Privacy</Link>

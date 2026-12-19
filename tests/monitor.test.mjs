@@ -1,4 +1,6 @@
 import { catalogSignals, compareSignals, rankWritingFocus } from "../app/services/catalog-gaps.ts";
+import { storeCitation, weeklyActivity, priceDifference } from "../app/services/visibility.ts";
+import { channel, publicTotals, listingUrl } from "../app/services/acquisition.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compareQuote, samplePrice } from "../app/services/price-evidence.ts";
@@ -206,6 +208,21 @@ test("order report follows cursors, discloses its limit, and rejects partial Gra
 });
 
 import { readFileSync } from "node:fs";
+
+test("Shopify launch config keeps callback and proxy origins aligned and privacy topics registered", () => {
+  const config = readFileSync(new URL("../shopify.app.toml", import.meta.url), "utf8");
+  const origin = new URL(config.match(/^application_url\s*=\s*"([^"]+)"/m)[1]);
+  assert.equal(origin.protocol, "https:");
+  const redirects = config.match(/redirect_urls\s*=\s*\[([^\]]+)\]/)[1];
+  const urls = [...redirects.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  assert.ok(urls.length);
+  urls.push(config.match(/^url\s*=\s*"([^"]+)"/m)[1]);
+  for (const url of urls) assert.equal(new URL(url).origin, origin.origin);
+  const privacy = config.split("[[webhooks.subscriptions]]").find(section => section.includes("compliance_topics"));
+  assert.match(privacy, /uri\s*=\s*"\/webhooks\/compliance"/);
+  const topics = JSON.parse(privacy.match(/compliance_topics\s*=\s*(\[[^\]]*\])/)[1]);
+  for (const topic of ["customers/data_request", "customers/redact", "shop/redact"]) assert.ok(topics.includes(topic));
+});
 import { runInNewContext } from "node:vm";
 
 test("theme tags only recognized sources and updates the last successful AI source", async () => {
@@ -581,3 +598,37 @@ test("image cost scales with the selected quality and batch size", () => {
   assert.equal(imageCost("2K", 3), 6);
   assert.equal(imageCost("1K", 0), 0);
 });
+
+test("citation rates require store URLs and preserve missing historical samples", () => {
+  assert.equal(storeCitation(["https://blog.example.com/p"], "www.example.com"), true);
+  assert.equal(storeCitation(["https://notexample.com/?q=example.com", "not a URL"], "example.com"), false);
+  assert.equal(storeCitation([], ""), null);
+  const now = new Date("2026-12-15T00:00:00Z");
+  const prior = new Date("2026-12-08T00:00:00Z");
+  const weeks = weeklyActivity([
+    { createdAt: now, storeCited: true }, { createdAt: now, storeCited: false },
+    { createdAt: now, storeCited: null }, { createdAt: prior, storeCited: null },
+  ], [{ createdAt: prior }], now);
+  assert.equal(weeks[2].rate, null);
+  assert.equal(weeks[2].alerts, 1);
+  assert.equal(weeks[3].rate, 50);
+  assert.equal(weeks[3].alerts, 0);
+});
+
+test("only comparable single currency offers display a signed difference", () => {
+  assert.equal(priceDifference("129 USD", "USD 159"), "+30.00 USD");
+  assert.equal(priceDifference("USD 8.01", "8.00 USD"), "−0.01 USD");
+  for (const value of ["129 CAD", "$139", "129–150 USD", "unknown"])
+    assert.equal(priceDifference("129 USD", value), null);
+});
+
+test("public counters accept bounded sources and reject untrusted listing links", () => {
+  assert.equal(channel("unrecognized"), "other");
+  assert.equal(listingUrl("https://apps.shopify.com/example?utm_term=x"), "https://apps.shopify.com/example");
+  assert.equal(listingUrl("https://apps.shopify.com.example.org/test"), null);
+  assert.equal(listingUrl("https://apps.shopify.com/test/reviews"), null);
+  const [first] = publicTotals([{ day: "acq:2026-09-10:landing:completed", count: 2 },
+    { day: "acq:2026-09-11:landing:completed", count: 1 }, { day: "acq:2026-09-10:other:lead", count: 7 }]);
+  assert.equal(first.completed, 3);
+  assert.equal(first.leads, 0);
+})

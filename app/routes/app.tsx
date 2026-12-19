@@ -26,13 +26,15 @@ export default function AppLayout() {
     <AppProvider isEmbeddedApp apiKey={apiKey}>
       <NavMenu>
         <Link to="/app" rel="home">
-          GEO Dashboard
+          Overview
         </Link>
-        <Link to="/app/studio">AI Image Studio</Link>
-        <Link to="/app/citation">AI Shopping Monitor</Link>
-        <Link to="/app/knowledge">Knowledge Base Audit</Link>
-        <Link to="/app/llms">llms.txt Directory</Link>
-        <Link to="/app/billing">Plans &amp; Billing</Link>
+        <Link to="/app/price-guard">Price Guard</Link>
+        <Link to="/app/citation">AI Visibility</Link>
+        <Link to="/app/competitors">Competitors</Link>
+        <Link to="/app/optimizer">Product Optimizer</Link>
+        <Link to="/app/studio">Image Studio</Link>
+        <Link to="/app/reports">Reports</Link>
+        <Link to="/app/billing">Settings &amp; Billing</Link>
       </NavMenu>
       <Outlet />
     </AppProvider>

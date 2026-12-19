@@ -1,3 +1,4 @@
+import { priceDifference, storeCitation } from "../services/visibility";
 import { rankOutcomes } from "../services/rank-insights";
 import type { loader as gapLoader } from "./app.catalog-gaps";
 import { CatalogGaps } from "../components/CatalogGaps";
@@ -18,6 +19,7 @@ import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import {
+  Link,
   useActionData,
   useLoaderData,
   useNavigation,
@@ -60,10 +62,20 @@ import {
   saveGeoSchemaMetafield,
 } from "../services/shopify-sync.server";
 
+function alertLinks(raw?: string): string[] {
+  try {
+    const links: unknown = JSON.parse(raw || "[]");
+    return Array.isArray(links) ? links.filter(x => typeof x === "string" && /^https?:\/\//i.test(x)).slice(0, 8) : [];
+  } catch { return []; }
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
   const url = new URL(request.url);
+  const view = url.pathname.endsWith("/price-guard") ? "price" :
+    url.pathname.endsWith("/competitors") ? "competitors" : "rank";
+  const requestedProduct = url.searchParams.get("product");
   const requestedQuery = url.searchParams.get("q")?.trim();
   const count = await prisma.productGeoRecord.count({ where: { shop } });
   const optimizedCount = await prisma.productGeoRecord.count({
@@ -117,6 +129,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     select: { productId: true, title: true },
   });
 
+  if (view === "price" && requestedProduct && !storeProducts.some(p => p.productId === requestedProduct)) {
+    const requested = await prisma.productGeoRecord.findFirst({
+      where: { shop, productId: requestedProduct }, select: { productId: true, title: true },
+    });
+    if (requested) storeProducts.unshift(requested);
+  }
   let recentAlerts: Array<{
     id: string;
     productId: string;
@@ -126,13 +144,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     productTitle: string;
     engine: string;
     errorType: string;
+    rawAnswer?: string; citationsJson?: string;
     aiClaimedValue: string;
     verifiedValue: string;
     fixed: boolean;
     createdAt: Date;
   }> = [];
   try {
-    recentAlerts = await prisma.hallucinationAlert.findMany({
+    if (view === "price") recentAlerts = await prisma.hallucinationAlert.findMany({
       where: { shop },
       orderBy: [{ fixed: "asc" }, { createdAt: "desc" }],
       take: 12,
@@ -143,6 +162,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         productTitle: true,
         engine: true,
         errorType: true,
+        rawAnswer: true, citationsJson: true,
         aiClaimedValue: true,
         verifiedValue: true,
         fixed: true,
@@ -175,6 +195,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // 轻量检测并解析 Shopify Spring '26 Agentic Storefronts UCP Manifest (/.well-known/ucp)
   let ucpReady = false;
   try {
+    if (view === "price") {
     const ucpRes = await fetch(`https://${shop}/.well-known/ucp`, {
       method: "GET",
       signal: AbortSignal.timeout(1500),
@@ -183,12 +204,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       const parsedUcp = (await ucpRes.json()) as Record<string, unknown>;
       ucpReady = Boolean(parsedUcp && typeof parsedUcp === "object" && Object.keys(parsedUcp).length > 0);
     }
+    }
   } catch {
     ucpReady = false;
   }
 
   return json({
     shop,
+    view,
+    selectedProduct: storeProducts.find(p => p.productId === requestedProduct)?.productId,
     plan: settings.plan,
     watchlist,
     searches: searches.map(({ notifyEmail, ...row }) => ({ ...row, emailEnabled: Boolean(notifyEmail) })),
@@ -207,6 +231,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ucpReady,
     recentAlerts: recentAlerts.map((a) => ({
       ...a,
+      citations: alertLinks(a.citationsJson),
       createdAt: a.createdAt.toISOString(),
     })),
     hasOpenAi: Boolean(process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY),
@@ -470,6 +495,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           engine,
           rank: liveRank.yourRank,
           topCompetitor: liveRank.topResults[0]?.brand || "",
+          storeCited: storeCitation(liveRank.citations, actionSettings.primaryDomain || shop),
           recommendationsJson: captureBrands(engine, brandOrDomain, liveRank.topResults),
         },
       });
@@ -771,6 +797,8 @@ function evidenceHint(audit: HallucinationAuditResult, zh: boolean) {
 
 export default function CitationLabPage() {
   const data = useLoaderData<typeof loader>();
+  const pricePage = data.view === "price";
+  const competitors = data.view === "competitors";
   const engineChoices = [
     ["perplexity", "Perplexity", data.hasPerplexity, ""],
     ["chatgpt", "ChatGPT", data.hasOpenAi, ""],
@@ -799,7 +827,7 @@ export default function CitationLabPage() {
   const [rankPickerError, setRankPickerError] = useState(false);
   const [pickerError, setPickerError] = useState(false);
   const [auditProductId, setAuditProductId] = useState(
-    data.storeProducts[0]?.productId || ""
+    data.selectedProduct || data.storeProducts[0]?.productId || ""
   );
   const [isZh, setIsZh] = useState(false);
 
@@ -900,8 +928,11 @@ export default function CitationLabPage() {
 
   return (
     <Page
-      title={isZh ? "AI 购物监控" : "AI Shopping Monitor"}
-      subtitle={isZh ? "对比商品报价、核对引用来源并追踪搜索推荐。" : "Compare quotes with Shopify, review sources and track recommendations."}
+      title={pricePage ? (isZh ? "AI 错价监控" : "Price Guard") :
+        competitors ? (isZh ? "竞品分析" : "Competitors") : (isZh ? "AI 推荐排名" : "AI Visibility")}
+      subtitle={pricePage ? (isZh ? "核对售价、币种与引用来源，修改后复查。" : "Compare offers and sources, then recheck the same product.") :
+        competitors ? (isZh ? "查看哪些品牌被推荐，对照商品资料找出缺口。" : "See who gets recommended and compare your product information.") :
+          (isZh ? "按买家问题和引擎追踪推荐位置。" : "Track answer positions by buyer question and engine.")}
       backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
@@ -944,12 +975,16 @@ export default function CitationLabPage() {
           )}
 
         <nav className="rp-shortcuts" aria-label={isZh ? "监控功能" : "Monitor tools"}>
-          <a href="#price-check">{isZh ? "核对报价" : "Prices"}</a>
-          <a href="#rank-check">{isZh ? "查推荐排名" : "Ranking"}</a>
-          <a href="#saved-checks">{isZh ? "定时监控" : "Scheduled checks"}</a>
-          <a href="#buyer-questions">{isZh ? "买家问题" : "Buyer questions"}</a>
-          <a href="#ranking-history">{isZh ? "历史与竞品" : "History & competitors"}</a>
+          <Link to="/app/price-guard" aria-current={pricePage ? "page" : undefined}>{isZh ? "核对报价" : "Price Guard"}</Link>
+          <Link to="/app/citation" aria-current={data.view === "rank" ? "page" : undefined}>{isZh ? "查排名" : "AI Visibility"}</Link>
+          <Link to="/app/competitors" aria-current={competitors ? "page" : undefined}>{isZh ? "竞品分析" : "Competitors"}</Link>
+          <Link to="/app/reports">{isZh ? "报告中心" : "Reports"}</Link>
         </nav>
+        {pricePage && data.selectedProduct && <Banner tone="info" title={isZh ? "确认商品规格和市场" : "Confirm the offer and market"}>
+          <p>{isZh ? "选择引擎后点击单次核价，消耗 1 次查询。查看结果中的价格、币种和引用来源。" :
+            "Select an engine and run a single check for one query. Review the returned price, currency and cited sources."}</p>
+        </Banner>}
+        {pricePage ? <>
         <div id="price-check" className="rp-engines" role="group" aria-label={isZh ? "选择 AI 引擎" : "Select AI engine"}>
           {engineChoices.map(([id, name, live, provider]) => (
             <button key={id} type="button" aria-pressed={engine === id} onClick={() => setEngine(id)}>
@@ -1315,6 +1350,12 @@ export default function CitationLabPage() {
                         </span>{" "}
                         · Shopify: <strong>{a.verifiedValue}</strong> vs AI:{" "}
                         <strong>{a.aiClaimedValue}</strong>
+                        {priceDifference(a.verifiedValue, a.aiClaimedValue) && <b> · Δ {priceDifference(a.verifiedValue, a.aiClaimedValue)}</b>}
+                        {(a.rawAnswer || a.citations.length > 0) && <details className="rp-evidence">
+                          <summary>{isZh ? "查看报价原文与来源" : "View quote and sources"} ({a.citations.length})</summary>
+                          <p>{a.rawAnswer}</p>
+                          {a.citations.map((url, i) => <a key={i} href={url} target="_blank" rel="noreferrer">{url}</a>)}
+                        </details>}
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <Badge tone={a.fixed ? "success" : "critical"}>
@@ -1366,6 +1407,8 @@ export default function CitationLabPage() {
             )}
           </BlockStack>
         </Card>
+        <div id="price-alerts" />
+        {data.plan === "FREE" && <p>{isZh ? "付费套餐支持错价邮件告警。" : "Price alert emails are available on paid plans."}</p>}
         {data.plan !== "FREE" && (
           <Card>
             <BlockStack gap="300">
@@ -1377,134 +1420,19 @@ export default function CitationLabPage() {
             </BlockStack>
           </Card>
         )}
-        <div id="saved-checks">
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">{isZh ? "已收藏搜索词" : "Saved searches"} · {data.searches.length}/50</Text>
-            <p>{isZh ? "收藏免费。付费套餐可开启定时复查，每次成功检查消耗 1 次查询。暂停会同时关闭邮件。" :
-              "Saving is free. Paid plans can schedule checks. Each successful check uses one query. Pausing turns off email."}</p>
-            <p>{isZh ? "最短间隔（小时）" : "Minimum interval (hours)"} · {data.intervalHours} · {isZh ? "本期剩余" : "Queries left"} · {data.remainingQueries}</p>
-            {data.searches.map(row => (
-              <div key={row.id} style={{ borderTop: "1px solid #ddd", paddingTop: 10, overflowWrap: "anywhere" }}>
-                <BlockStack gap="200">
-                  <strong>{row.keyword} · {row.brandOrDomain} · {row.engine}</strong>
-                  {row.checkedAt && <p>{row.checkedAt.slice(0, 16).replace("T", " ")} UTC · {row.previousRank !== null && "#" + row.previousRank + " → "}{rankLabel(row.rank)}</p>}
-                  {row.status === "DROPPED" && <Badge tone="critical">{isZh ? "位置下降，请检查引用来源" : "Position dropped · Review sources"}</Badge>}
-                  {row.status === "UNCONFIRMED" && <p>{isZh ? "本次未确认位置" : "No confirmed position"}</p>}
-                  {row.status === "QUOTA" && <p>{isZh ? "查询额度已用完，等待重试" : "Query limit reached. Waiting to retry."}</p>}
-                  {row.status === "FAILED" && <p>{isZh ? "检查失败，稍后重试" : "Check failed. Retry pending."}</p>}
-                  {row.nextCheckAt && <p>{data.plan === "FREE" ? (isZh ? "免费套餐暂停执行" : "Inactive on Free") :
-                    row.status === "RUNNING" ? (isZh ? "检查中" : "Checking") :
-                    (isZh ? "下次检查最早时间 " : "Next eligible ") + row.nextCheckAt.slice(0, 16).replace("T", " ") + " UTC"}</p>}
-                  <InlineStack gap="200">
-                    <Button disabled={isSubmitting} onClick={() => {
-                      setQuery(row.keyword);
-                      setBrandOrDomain(row.brandOrDomain);
-                      setEngine(row.engine as CitationEngine);
-                      document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
-                    }}>{isZh ? "填入查询" : "Load search"}</Button>
-                    <Button disabled={isSubmitting || (!row.nextCheckAt && data.plan === "FREE")}
-                      onClick={() => submit({ id: row.id, intent: row.nextCheckAt ? "search_pause" : "search_start" }, { method: "post" })}>
-                      {row.nextCheckAt ? (isZh ? "暂停监控" : "Pause checks") : (isZh ? "开启监控" : "Start checks")}
-                    </Button>
-                    {row.nextCheckAt && (row.emailEnabled || data.plan !== "FREE") && <Button disabled={isSubmitting}
-                      onClick={() => submit({ id: row.id, intent: row.emailEnabled ? "search_email_off" : "search_email_on" }, { method: "post" })}>
-                      {row.emailEnabled ? (isZh ? "关闭下降提醒邮件" : "Disable drop emails") :
-                        (isZh ? "位置下降时通知店铺邮箱" : "Email store on position drops")}
-                    </Button>}
-                    <Button tone="critical" disabled={isSubmitting} onClick={() => submit({ id: row.id, intent: "search_remove" }, { method: "post" })}>{isZh ? "移除收藏" : "Remove"}</Button>
-                  </InlineStack>
-                </BlockStack>
-              </div>
-            ))}
-          </BlockStack>
-        </Card>
-        </div>
-        <div id="buyer-questions">
-        <BuyerQuestions products={data.storeProducts} zh={isZh} busy={isSubmitting} target={brandOrDomain}
-          onLoad={question => {
-            setQuery(question);
+        </> : <>
+        {competitors && <>
+        {/* 历史排名追踪与趋势图（按套餐分层） */}
+        <div id="ranking-history" />
+        <RecommendationShare groups={data.shares} zh={isZh} busy={isSubmitting}
+          onReview={(keyword, target, provider) => {
+            setQuery(keyword);
+            setBrandOrDomain(target);
+            setEngine(provider as CitationEngine);
             document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
           }} />
-        </div>
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">{isZh ? "值得复查的搜索词" : "Search opportunities"}</Text>
-            <Text as="p" variant="bodySm" tone="subdued">
-              {isZh ? "根据套餐可见的近 30 天检查和最近更新的 250 条商品记录匹配。优先展示位置下降的词，不代表搜索量。" :
-                "Based on your plan’s visible checks from the last 30 days and up to 250 recently updated product records. Drops appear first. Search volume is unknown."}
-            </Text>
-            {!data.opportunities.length && <p>{isZh ?
-              "暂无明确匹配。用商品名称和买家关心的特征检查一次，再用相同条件复查。" :
-              "No clear matches yet. Try a product name with a feature buyers care about, then repeat the same check."}</p>}
-            {data.opportunities.map(o => (
-              <div key={JSON.stringify([o.keyword, o.brandOrDomain, o.engine])} style={{ borderTop: "1px solid #ddd", paddingTop: 12, overflowWrap: "anywhere" }}>
-                <BlockStack gap="200">
-                  <strong>{o.keyword} · {o.brandOrDomain} · {o.engine}</strong>
-                  <p>{o.checked} UTC · {o.previous !== null && "#" + o.previous + " → "}
-                    {o.rank === null ? (isZh ? "未确认位置" : "Position unconfirmed") : "#" + o.rank}</p>
-                  <p>{o.title} · {o.geoScore}/100 · {isZh ? "匹配词" : "Matched terms"} · {o.matched.join(", ")}</p>
-                  <p>{o.priceStale ? (isZh ? "价格已变动，请先核对 Shopify 售价和商品页。" : "Price changed. Check Shopify and the published offer first.") : o.issue}</p>
-                  <InlineStack gap="200">
-                    <Button url={"https://admin.shopify.com/store/" + data.shop.replace(".myshopify.com", "") +
-                      "/products/" + o.productId.split("/").pop()} target="_blank">{isZh ? "查看商品" : "Review product"}</Button>
-                    <Button disabled={isSubmitting} onClick={() => {
-                      setQuery(o.keyword);
-                      setBrandOrDomain(o.brandOrDomain);
-                      setEngine(o.engine as CitationEngine);
-                      document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
-                    }}>{isZh ? "填入复查条件（免费）" : "Load check settings (free)"}</Button>
-                  </InlineStack>
-                </BlockStack>
-              </div>
-            ))}
-          </BlockStack>
-        </Card>
-        {data.outcomes.length > 0 && <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">{isZh ? "优化前后追踪" : "Visibility after updates"}</Text>
-            <p>{isZh ? "仅统计套餐历史内相同问题、品牌或域名和引擎的检查。位置从原始检查对比到最新复查。命中次数不代表具体商品获推荐，也不能证明变化由优化引起。" :
-              "Original check → latest recheck. Counts include matching checks in your plan history. A brand or domain hit does not prove this product was recommended or the update caused a change."}</p>
-            {data.outcomes.map(row => {
-              const watch = data.searches.find(item => item.keyword === row.keyword &&
-                item.brandOrDomain === row.brandOrDomain && item.engine === row.engine);
-              const position = (rank: number | null) => rank === null ? (isZh ? "未确认" : "Unconfirmed") : "#" + rank;
-              const count = (sample: typeof row.before) => sample.total ?
-                sample.hits + "/" + sample.total + " (" + Math.round(100 * sample.hits / sample.total) + "%)" : "—";
-              return <BlockStack key={row.productId} gap="100">
-                <strong>{row.title} · {row.at.slice(0, 16).replace("T", " ")} UTC</strong>
-                <p>{row.keyword} · {row.brandOrDomain} · {row.engine}</p>
-                <p>{row.engine === "google_aio" ? (isZh ? "引用位置" : "Citation position") :
-                  (isZh ? "推荐位置" : "Recommendation position")} · {position(row.baseline)} → {row.after.total ?
-                    position(row.latest) : (isZh ? "待复查" : "Awaiting recheck")}</p>
-                <p>{isZh ? "命中次数 / 检查次数" : "Hits / checks"} · {count(row.before)} → {count(row.after)}</p>
-                <p>{data.plan === "FREE" ? (isZh ? "自动复查需付费套餐。" : "Scheduled checks require a paid plan.") :
-                  (isZh ? "同一搜索共用监控，每次成功复查消耗 1 次查询。最短间隔（小时）" :
-                    "Shared across matching searches. One query per successful check. Minimum hours between checks") +
-                    " · " + data.intervalHours}</p>
-                {watch?.nextCheckAt && data.plan !== "FREE" && <p>
-                  {isZh ? "下次计划时间" : "Next scheduled time"} · {watch.nextCheckAt.slice(0, 16).replace("T", " ")} UTC · {watch.status}
-                </p>}
-                <InlineStack gap="200">
-                  {(data.plan !== "FREE" || watch?.nextCheckAt) && <Button disabled={isSubmitting}
-                    onClick={() => submit(watch?.nextCheckAt ?
-                      { intent: "search_pause", id: watch.id } :
-                      { intent: "search_schedule", query: row.keyword, brandOrDomain: row.brandOrDomain, engine: row.engine },
-                    { method: "post" })}>
-                    {watch?.nextCheckAt ? (isZh ? "暂停共享监控和提醒" : "Pause shared checks and alerts") :
-                      (isZh ? "开启定时复查" : "Schedule recurring checks")}
-                  </Button>}
-                  <Button disabled={isSubmitting} onClick={() => {
-                    setQuery(row.keyword);
-                    setBrandOrDomain(row.brandOrDomain);
-                    setEngine(row.engine as CitationEngine);
-                    document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
-                  }}>{isZh ? "填入复查条件（免费）" : "Load check settings (free)"}</Button>
-                </InlineStack>
-              </BlockStack>;
-            })}
-          </BlockStack>
-        </Card>}
+
+        </>}
         <div className="rp-panel" id="rank-check">
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">
@@ -1883,16 +1811,136 @@ export default function CitationLabPage() {
             </BlockStack>
           </div>
         )}
-        {/* 历史排名追踪与趋势图（按套餐分层） */}
-        <div id="ranking-history" />
-        <RecommendationShare groups={data.shares} zh={isZh} busy={isSubmitting}
-          onReview={(keyword, target, provider) => {
-            setQuery(keyword);
-            setBrandOrDomain(target);
-            setEngine(provider as CitationEngine);
+        {competitors ? <>
+        <div id="buyer-questions">
+        <BuyerQuestions products={data.storeProducts} zh={isZh} busy={isSubmitting} target={brandOrDomain}
+          onLoad={question => {
+            setQuery(question);
             document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
           }} />
-
+        </div>
+        <Card>
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">{isZh ? "值得复查的搜索词" : "Search opportunities"}</Text>
+            <Text as="p" variant="bodySm" tone="subdued">
+              {isZh ? "根据套餐可见的近 30 天检查和最近更新的 250 条商品记录匹配。优先展示位置下降的词，不代表搜索量。" :
+                "Based on your plan’s visible checks from the last 30 days and up to 250 recently updated product records. Drops appear first. Search volume is unknown."}
+            </Text>
+            {!data.opportunities.length && <p>{isZh ?
+              "暂无明确匹配。用商品名称和买家关心的特征检查一次，再用相同条件复查。" :
+              "No clear matches yet. Try a product name with a feature buyers care about, then repeat the same check."}</p>}
+            {data.opportunities.map(o => (
+              <div key={JSON.stringify([o.keyword, o.brandOrDomain, o.engine])} style={{ borderTop: "1px solid #ddd", paddingTop: 12, overflowWrap: "anywhere" }}>
+                <BlockStack gap="200">
+                  <strong>{o.keyword} · {o.brandOrDomain} · {o.engine}</strong>
+                  <p>{o.checked} UTC · {o.previous !== null && "#" + o.previous + " → "}
+                    {o.rank === null ? (isZh ? "未确认位置" : "Position unconfirmed") : "#" + o.rank}</p>
+                  <p>{o.title} · {o.geoScore}/100 · {isZh ? "匹配词" : "Matched terms"} · {o.matched.join(", ")}</p>
+                  <p>{o.priceStale ? (isZh ? "价格已变动，请先核对 Shopify 售价和商品页。" : "Price changed. Check Shopify and the published offer first.") : o.issue}</p>
+                  <InlineStack gap="200">
+                    <Button url={"https://admin.shopify.com/store/" + data.shop.replace(".myshopify.com", "") +
+                      "/products/" + o.productId.split("/").pop()} target="_blank">{isZh ? "查看商品" : "Review product"}</Button>
+                    <Button disabled={isSubmitting} onClick={() => {
+                      setQuery(o.keyword);
+                      setBrandOrDomain(o.brandOrDomain);
+                      setEngine(o.engine as CitationEngine);
+                      document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+                    }}>{isZh ? "填入复查条件（免费）" : "Load check settings (free)"}</Button>
+                  </InlineStack>
+                </BlockStack>
+              </div>
+            ))}
+          </BlockStack>
+        </Card>
+        </> : <>
+        <div id="saved-checks">
+        <Card>
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">{isZh ? "已收藏搜索词" : "Saved searches"} · {data.searches.length}/50</Text>
+            <p>{isZh ? "收藏免费。付费套餐可开启定时复查，每次成功检查消耗 1 次查询。暂停会同时关闭邮件。" :
+              "Saving is free. Paid plans can schedule checks. Each successful check uses one query. Pausing turns off email."}</p>
+            <p>{isZh ? "最短间隔（小时）" : "Minimum interval (hours)"} · {data.intervalHours} · {isZh ? "本期剩余" : "Queries left"} · {data.remainingQueries}</p>
+            {data.searches.map(row => (
+              <div key={row.id} style={{ borderTop: "1px solid #ddd", paddingTop: 10, overflowWrap: "anywhere" }}>
+                <BlockStack gap="200">
+                  <strong>{row.keyword} · {row.brandOrDomain} · {row.engine}</strong>
+                  {row.checkedAt && <p>{row.checkedAt.slice(0, 16).replace("T", " ")} UTC · {row.previousRank !== null && "#" + row.previousRank + " → "}{rankLabel(row.rank)}</p>}
+                  {row.status === "DROPPED" && <Badge tone="critical">{isZh ? "位置下降，请检查引用来源" : "Position dropped · Review sources"}</Badge>}
+                  {row.status === "UNCONFIRMED" && <p>{isZh ? "本次未确认位置" : "No confirmed position"}</p>}
+                  {row.status === "QUOTA" && <p>{isZh ? "查询额度已用完，等待重试" : "Query limit reached. Waiting to retry."}</p>}
+                  {row.status === "FAILED" && <p>{isZh ? "检查失败，稍后重试" : "Check failed. Retry pending."}</p>}
+                  {row.nextCheckAt && <p>{data.plan === "FREE" ? (isZh ? "免费套餐暂停执行" : "Inactive on Free") :
+                    row.status === "RUNNING" ? (isZh ? "检查中" : "Checking") :
+                    (isZh ? "下次检查最早时间 " : "Next eligible ") + row.nextCheckAt.slice(0, 16).replace("T", " ") + " UTC"}</p>}
+                  <InlineStack gap="200">
+                    <Button disabled={isSubmitting} onClick={() => {
+                      setQuery(row.keyword);
+                      setBrandOrDomain(row.brandOrDomain);
+                      setEngine(row.engine as CitationEngine);
+                      document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+                    }}>{isZh ? "填入查询" : "Load search"}</Button>
+                    <Button disabled={isSubmitting || (!row.nextCheckAt && data.plan === "FREE")}
+                      onClick={() => submit({ id: row.id, intent: row.nextCheckAt ? "search_pause" : "search_start" }, { method: "post" })}>
+                      {row.nextCheckAt ? (isZh ? "暂停监控" : "Pause checks") : (isZh ? "开启监控" : "Start checks")}
+                    </Button>
+                    {row.nextCheckAt && (row.emailEnabled || data.plan !== "FREE") && <Button disabled={isSubmitting}
+                      onClick={() => submit({ id: row.id, intent: row.emailEnabled ? "search_email_off" : "search_email_on" }, { method: "post" })}>
+                      {row.emailEnabled ? (isZh ? "关闭下降提醒邮件" : "Disable drop emails") :
+                        (isZh ? "位置下降时通知店铺邮箱" : "Email store on position drops")}
+                    </Button>}
+                    <Button tone="critical" disabled={isSubmitting} onClick={() => submit({ id: row.id, intent: "search_remove" }, { method: "post" })}>{isZh ? "移除收藏" : "Remove"}</Button>
+                  </InlineStack>
+                </BlockStack>
+              </div>
+            ))}
+          </BlockStack>
+        </Card>
+        </div>
+        {data.outcomes.length > 0 && <Card>
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">{isZh ? "优化前后追踪" : "Visibility after updates"}</Text>
+            <p>{isZh ? "仅统计套餐历史内相同问题、品牌或域名和引擎的检查。位置从原始检查对比到最新复查。命中次数不代表具体商品获推荐，也不能证明变化由优化引起。" :
+              "Original check → latest recheck. Counts include matching checks in your plan history. A brand or domain hit does not prove this product was recommended or the update caused a change."}</p>
+            {data.outcomes.map(row => {
+              const watch = data.searches.find(item => item.keyword === row.keyword &&
+                item.brandOrDomain === row.brandOrDomain && item.engine === row.engine);
+              const position = (rank: number | null) => rank === null ? (isZh ? "未确认" : "Unconfirmed") : "#" + rank;
+              const count = (sample: typeof row.before) => sample.total ?
+                sample.hits + "/" + sample.total + " (" + Math.round(100 * sample.hits / sample.total) + "%)" : "—";
+              return <BlockStack key={row.productId} gap="100">
+                <strong>{row.title} · {row.at.slice(0, 16).replace("T", " ")} UTC</strong>
+                <p>{row.keyword} · {row.brandOrDomain} · {row.engine}</p>
+                <p>{row.engine === "google_aio" ? (isZh ? "引用位置" : "Citation position") :
+                  (isZh ? "推荐位置" : "Recommendation position")} · {position(row.baseline)} → {row.after.total ?
+                    position(row.latest) : (isZh ? "待复查" : "Awaiting recheck")}</p>
+                <p>{isZh ? "命中次数 / 检查次数" : "Hits / checks"} · {count(row.before)} → {count(row.after)}</p>
+                <p>{data.plan === "FREE" ? (isZh ? "自动复查需付费套餐。" : "Scheduled checks require a paid plan.") :
+                  (isZh ? "同一搜索共用监控，每次成功复查消耗 1 次查询。最短间隔（小时）" :
+                    "Shared across matching searches. One query per successful check. Minimum hours between checks") +
+                    " · " + data.intervalHours}</p>
+                {watch?.nextCheckAt && data.plan !== "FREE" && <p>
+                  {isZh ? "下次计划时间" : "Next scheduled time"} · {watch.nextCheckAt.slice(0, 16).replace("T", " ")} UTC · {watch.status}
+                </p>}
+                <InlineStack gap="200">
+                  {(data.plan !== "FREE" || watch?.nextCheckAt) && <Button disabled={isSubmitting}
+                    onClick={() => submit(watch?.nextCheckAt ?
+                      { intent: "search_pause", id: watch.id } :
+                      { intent: "search_schedule", query: row.keyword, brandOrDomain: row.brandOrDomain, engine: row.engine },
+                    { method: "post" })}>
+                    {watch?.nextCheckAt ? (isZh ? "暂停共享监控和提醒" : "Pause shared checks and alerts") :
+                      (isZh ? "开启定时复查" : "Schedule recurring checks")}
+                  </Button>}
+                  <Button disabled={isSubmitting} onClick={() => {
+                    setQuery(row.keyword);
+                    setBrandOrDomain(row.brandOrDomain);
+                    setEngine(row.engine as CitationEngine);
+                    document.getElementById("rank-check")?.scrollIntoView({ block: "center" });
+                  }}>{isZh ? "填入复查条件（免费）" : "Load check settings (free)"}</Button>
+                </InlineStack>
+              </BlockStack>;
+            })}
+          </BlockStack>
+        </Card>}
         {data.rankHistory.length > 0 && (
           <Card>
             <BlockStack gap="300">
@@ -2016,6 +2064,8 @@ export default function CitationLabPage() {
         )}
 
 
+        </>}
+        </>}
       </BlockStack>
     </Page>
   );
