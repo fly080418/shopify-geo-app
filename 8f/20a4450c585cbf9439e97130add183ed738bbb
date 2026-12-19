@@ -1,0 +1,82 @@
+app/routes/app.billing.tsx
+  s_a72616805f5a9d::t_36f5525ec84b91 1,121,126-133
+scripts/init-db.mjs
+  s_a72616805f5a9d::t_56be16aa4c515f 119
+app/routes/report.$id.tsx
+  s_a72616805f5a9d::t_bcfb1a5c2a1f7b 2-3,17,77-78,97,120,125-131,145-147,241-247,294,301,303
+app/routes/public-event.ts
+  s_a72616805f5a9d::t_431096f88e30fa 1-16
+app/routes/admin.tsx
+  s_a72616805f5a9d::t_9d6dfacefcd62d 1,70,322-332
+app/services/rank-watch.server.ts
+  s_a72616805f5a9d::t_56be16aa4c515f 1,77
+scripts/deploy.ps1
+  s_a72616805f5a9d::t_6e16392dd80d74 76
+app/services/acquisition.server.ts
+  s_a72616805f5a9d::t_123566146eb780 1-17
+app/routes/_index.tsx
+  s_a72616805f5a9d::t_9d6dfacefcd62d 3-5,46,100,145,227,229
+  s_a72616805f5a9d::t_6e16392dd80d74 120,122,156,248
+app/routes/app.citation.tsx
+  s_a72616805f5a9d::t_2995f8bb6086dd 207
+  s_a72616805f5a9d::t_56be16aa4c515f 1,22,65-71,76-78,132-137,147,154,165,198,214-215,234,498,800-801,830,931-935,978-981,987,1353-1357,1423-1431,1434-1435,1814-1818,1821-1943,2067-2068
+  s_a72616805f5a9d::t_36f5525ec84b91 983-986,1410-1411
+  s_a72616805f5a9d::t_4fef9022196283 1358
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_b27d3394d782fd 211-225
+  s_a72616805f5a9d::t_ca2d2f4447336a 2-3,601-634
+app/routes/app.price-guard.tsx
+  s_a72616805f5a9d::t_56be16aa4c515f 1
+app/routes/check.tsx
+  s_a72616805f5a9d::t_431096f88e30fa 1-3,241,500,503,601,639,664,848-851
+app/routes/app.competitors.tsx
+  s_a72616805f5a9d::t_56be16aa4c515f 1
+prisma/schema.prisma
+  s_a72616805f5a9d::t_56be16aa4c515f 99
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_ca2d2f4447336a 143-148,150-153,536-543
+  s_a72616805f5a9d::t_6e16392dd80d74 149,154-155
+app/services/visibility.ts
+  s_a72616805f5a9d::t_56be16aa4c515f 1-42
+app/routes/app.tsx
+  s_a72616805f5a9d::t_36f5525ec84b91 29,31-37
+app/services/acquisition.ts
+  s_a72616805f5a9d::t_123566146eb780 1-23
+app/components/PublicMetrics.tsx
+  s_a72616805f5a9d::t_431096f88e30fa 1-25
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_36f5525ec84b91 194-195,792-802,976,1020-1026,1029-1050,1148,1193,1214,1511-1512,1845,1851
+app/routes/app.optimizer.tsx
+  s_a72616805f5a9d::t_36f5525ec84b91 1
+app/routes/privacy.tsx
+  s_a72616805f5a9d::t_9d6dfacefcd62d 88-89
+  s_a72616805f5a9d::t_7ddc554ad2b20f 87
+app/routes/app.reports.tsx
+  s_a72616805f5a9d::t_6e16392dd80d74 5,11
+  s_a72616805f5a9d::t_4fef9022196283 1-4,6-10,12-86
+app/styles/rankpulse.css
+  s_a72616805f5a9d::t_36f5525ec84b91 594,607-625
+docs/LAUNCH_READINESS.md
+  s_a72616805f5a9d::t_e8a13aaead83e4 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "8f20a4450c585cbf9439e97130add183ed738bbb",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":1101,"deletions":1045}},
+        "stats_total_additions": 1101,
+        "stats_total_deletions": 1045
+      }
+    }
+  }
+}
