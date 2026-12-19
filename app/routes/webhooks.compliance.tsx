@@ -59,6 +59,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             tx.productGeoRecord.deleteMany({ where: { shop } }),
             tx.rankHistory.deleteMany({ where: { shop } }),
             tx.aiTrafficEvent.deleteMany({ where: { shop } }),
+            tx.priceObservation.deleteMany({ where: { shop } }),
             tx.hallucinationAlert.deleteMany({ where: { shop } }),
             tx.processedCharge.deleteMany({ where: { shop } }),
             tx.waitlistLead.deleteMany({ where: { storeDomain: { in: domainsToPurge } } }),

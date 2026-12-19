@@ -1,3 +1,4 @@
+import { freeTools } from "../services/free-tools";
 import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
@@ -243,6 +244,18 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="lp-section" id="free-tools">
+          <div className="lp-heading">Free tools</div>
+          <h2 className="lp-h2">Check one question at a time</h2>
+          <div className="lp-grid3">{freeTools.map(tool => <Link className="lp-card" key={tool.slug} to={"/tools/" + tool.slug + "?utm_source=landing"}>
+            <small>{tool.mode === "policy" || tool.mode === "mention" ? "IN YOUR BROWSER" : "LIVE CHECK"}</small>
+            <h3>{tool.title} ↗</h3><p>{tool.detail}</p>
+          </Link>)}
+            <Link className="lp-card lp-example" to="/sample-report"><small>WALKTHROUGH</small>
+              <h3>Explore a sample report ↗</h3><p>See how to read an AI answer, check its sources and decide what to fix before running your own check.</p>
+            </Link>
+          </div>
+        </section>
         <footer className="lp-footer">
           <span>© {new Date().getFullYear()} RankPulse · AI SEO &amp; GEO for Shopify</span>
           <span>

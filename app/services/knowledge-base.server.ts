@@ -1,11 +1,6 @@
 import { findStalePolicyYear } from "./check.server";
 
-type AdminGraphqlClient = {
-  graphql: (
-    query: string,
-    options?: { variables?: Record<string, unknown> }
-  ) => Promise<Response>;
-};
+import { readFactPages, type AdminGraphqlClient } from "./fact-pages";
 
 export interface KnowledgeBaseFact {
   id: string;
@@ -41,8 +36,9 @@ export interface KnowledgeBaseAudit {
 }
 
 const KB_FACTS_QUERY = `#graphql
-  query KnowledgeBaseFacts {
-    metaobjects(type: "shopify--knowledge-base-fact", first: 250) {
+  query KnowledgeBaseFacts($after: String) {
+    metaobjects(type: "shopify--knowledge-base-fact", first: 250, after: $after) {
+      pageInfo { hasNextPage endCursor }
       nodes {
         id
         handle
@@ -57,8 +53,9 @@ const KB_FACTS_QUERY = `#graphql
 `;
 
 const LEGACY_QA_QUERY = `#graphql
-  query LegacyKnowledgeBaseQaPairs {
-    metaobjects(type: "shopify--qa-pair", first: 50) {
+  query LegacyKnowledgeBaseQaPairs($after: String) {
+    metaobjects(type: "shopify--qa-pair", first: 250, after: $after) {
+      pageInfo { hasNextPage endCursor }
       nodes {
         id
       }
@@ -115,41 +112,14 @@ export async function fetchKnowledgeBaseFacts(
   admin: AdminGraphqlClient
 ): Promise<{ ok: boolean; facts: KnowledgeBaseFact[]; legacyQaCount: number; error?: string }> {
   try {
-    const res = await admin.graphql(KB_FACTS_QUERY);
-    const json = (await res.json()) as {
-      data?: {
-        metaobjects?: {
-          nodes?: Array<{
-            id?: string;
-            handle?: string;
-            updatedAt?: string;
-            fields?: Array<{ key?: string | null; value?: string | null }>;
-          }>;
-        };
-      };
-      errors?: Array<{ message?: string }>;
-    };
-    if (json.errors && json.errors.length > 0) {
-      const msg = json.errors.map((e) => e.message || "GraphQL error").join("; ");
-      const scopeHint = /access|scope|denied|forbidden/i.test(msg)
-        ? " The app likely needs the read_metaobjects scope (re-authorize the app after updating scopes)."
-        : "";
-      return { ok: false, facts: [], legacyQaCount: 0, error: `${msg}.${scopeHint}` };
-    }
-    const nodes = json.data?.metaobjects?.nodes || [];
-    const facts = nodes.map(parseFactNode);
-
+    const facts: KnowledgeBaseFact[] = [];
+    await readFactPages<Parameters<typeof parseFactNode>[0]>(admin, KB_FACTS_QUERY, node => facts.push(parseFactNode(node)));
     let legacyQaCount = 0;
     try {
-      const legacyRes = await admin.graphql(LEGACY_QA_QUERY);
-      const legacyJson = (await legacyRes.json()) as {
-        data?: { metaobjects?: { nodes?: Array<unknown> } };
-      };
-      legacyQaCount = legacyJson.data?.metaobjects?.nodes?.length || 0;
+      await readFactPages(admin, LEGACY_QA_QUERY, () => legacyQaCount++);
     } catch {
-      legacyQaCount = 0;
+      legacyQaCount = -1;
     }
-
     return { ok: true, facts, legacyQaCount };
   } catch (err) {
     return {
@@ -282,6 +252,7 @@ export function auditKnowledgeBaseFacts(
     }
   }
 
+  if (opts?.legacyQaCount === -1) issues.push({ severity: "warn", label: "Legacy entries unavailable", detail: "Verify the transfer in Shopify. The old app could not be checked." });
   if ((opts?.legacyQaCount || 0) > 0) {
     issues.push({
       severity: "warn",

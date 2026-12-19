@@ -101,3 +101,15 @@ export function weeklyOutcomes(history: TimedCheck[], updates: Update[], start: 
     ].join(" · ")),
   ];
 }
+
+export function rankLabel(rank: number | null, listed: number | null, answer: string, target: string) {
+  if (rank) return "Position #" + rank;
+  if (!listed) return "Position unconfirmed";
+  const domain = target.trim().toLowerCase().replace(/^www\./, "");
+  const mention = domain && answer.toLowerCase().split(/[^a-z0-9.-]+/).some(word => {
+    const host = word.replace(/\.$/, "");
+    return host === domain || host.endsWith("." + domain);
+  });
+  if (mention) return "Domain mentioned · no confirmed position";
+  return "No domain match in the top " + listed;
+}

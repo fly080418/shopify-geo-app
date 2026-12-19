@@ -97,6 +97,7 @@ model RankHistory {
   rank          Int?
   recommendationsJson String?
   storeCited    Boolean?
+  sourcesJson   String?
   topCompetitor String   @default("")
   createdAt     DateTime @default(now())
 
@@ -127,6 +128,9 @@ model HallucinationAlert {
   verifiedValue  String   @default("")
   rawAnswer      String   @default("")
   citationsJson  String   @default("[]")
+  recheckAt      DateTime?
+  resolvedAt     DateTime?
+  checkedAt      DateTime?
   fixed          Boolean  @default(false)
   createdAt      DateTime @default(now())
 
@@ -172,6 +176,8 @@ model AgencyAccount {
 }
 
 model PublicReport {
+  priceJson     String?
+  listedCount   Int?
   id            String   @id @default(cuid())
   storeDomain   String
   keyword       String
@@ -256,4 +262,14 @@ model RankWatch {
 
   @@unique([shop, keyword, brandOrDomain, engine])
   @@index([nextCheckAt])
+}
+
+model PriceObservation {
+  id        String   @id @default(cuid())
+  shop      String
+  engine    String
+  status    String
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
 }

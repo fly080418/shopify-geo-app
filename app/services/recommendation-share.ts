@@ -106,3 +106,28 @@ export function recommendationShare(history: History[], now = new Date()) {
     }];
   });
 }
+
+// Co-occurrence is evidence about an answer, not attribution to a specific brand.
+export function citationGaps(rows: (History & { sourcesJson: string | null; storeCited: boolean | null })[]) {
+  const groups = new Map<string, { host: string; url: string; count: number; query: string; engine: string; brands: string[] }>();
+  for (const row of rows) {
+    if (row.storeCited !== false || !row.sourcesJson) continue;
+    const brands = readBrands(row.recommendationsJson)?.filter(b => !b.tracked).map(b => b.name);
+    if (!brands?.length) continue;
+    const seen = new Set<string>();
+    try {
+      const links = JSON.parse(row.sourcesJson);
+      if (!Array.isArray(links)) continue;
+      for (const link of links) {
+        if (typeof link !== "string" || !/^https?:\/\//i.test(link)) continue;
+        const host = hostname(link);
+        if (!host || seen.has(host)) continue;
+        seen.add(host);
+        const group = groups.get(host) ?? { host, url: link, count: 0, query: row.keyword, engine: row.engine, brands: brands.slice(0, 3) };
+        group.count++;
+        groups.set(host, group);
+      }
+    } catch { continue; }
+  }
+  return [...groups.values()].sort((a,b) => b.count - a.count).slice(0, 8);
+}

@@ -76,6 +76,10 @@ globalThis.fetch = async (input, init) => {
   }
   assert.equal(host, shop);
   const { query, variables } = await request.json();
+  if (query.includes("VerifyPack")) {
+    assert.match(variables.id, /^gid:\/\/shopify\/AppPurchaseOneTime\/\d+$/);
+    return Response.json({ data: { node: { status: "ACTIVE", test: false, price: { amount: "9.00", currencyCode: "USD" } } } });
+  }
   if (query.includes("CheckActiveSubsOnWebhook"))
     return Response.json({ data: { currentAppInstallation: { activeSubscriptions: subscriptions } } });
   if (query.includes("CurrentOffer")) {
@@ -123,6 +127,8 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     globalThis.fetch = originalFetch;
     await db.agencyAccount.deleteMany({ where: { apiKey: agencyKey } });
     for (const model of [
+      db.priceObservation,
+      db.processedCharge,
       db.watchTarget,
       db.hallucinationAlert,
       db.rankHistory,
@@ -211,6 +217,25 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     },
   });
   await db.shopSettings.create({ data: { shop, plan: "PRO", autoOptimize: true } });
+  const chargeId = String(Date.now());
+  const purchaseBody = JSON.stringify({ app_purchase_one_time: { status: "ACTIVE", id: chargeId } });
+  const purchaseSignature = createHmac("sha256", process.env.SHOPIFY_API_SECRET).update(purchaseBody).digest("base64");
+  const purchaseDelivery = (signature = purchaseSignature) => routes["routes/webhooks.app.purchases_one_time"].module.action({
+    request: new Request("https://test.invalid/webhooks/app/purchases_one_time", {
+      method: "POST", body: purchaseBody, headers: {
+        "x-shopify-shop-domain": shop, "x-shopify-hmac-sha256": signature,
+        "x-shopify-webhook-id": randomUUID(), "x-shopify-event-id": randomUUID(),
+        "x-shopify-api-version": "2026-10", "x-shopify-topic": "app_purchases_one_time/update",
+      },
+    }),
+  });
+  const denied = await purchaseDelivery(hmac).catch(error => error);
+  assert.equal(denied.status, 401);
+  assert.equal(await db.processedCharge.count({ where: { chargeId } }), 0);
+  for (const delivery of await Promise.all([purchaseDelivery(), purchaseDelivery()])) assert.equal(delivery.status, 200);
+  assert.equal((await purchaseDelivery()).status, 200);
+  assert.equal(await db.processedCharge.count({ where: { chargeId } }), 1);
+  assert.equal((await db.shopSettings.findUniqueOrThrow({ where: { shop } })).extraImageCredits, 40);
   assert.equal((await worker("wrong")).status, 401);
   await assert.rejects(deliver("create", "bad", "invalid"), (err) => err.status === 401);
   assert.equal(await db.productJob.count(), 0);
@@ -313,11 +338,17 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   const pending = await db.hallucinationAlert.findUniqueOrThrow({ where: { id: alert.id } });
   assert.equal(pending.fixed, false);
   assert.equal(pending.aiClaimedValue, alert.aiClaimedValue);
+  await db.hallucinationAlert.update({ where: { id: alert.id }, data: { recheckAt: new Date(0) } });
+  await db.watchTarget.update({ where: { id: target.id }, data: { enabled: false } });
   quote = "CAD 129";
   await reset();
   assert.equal((await monitor()).priceResults[0].status, "PASS");
   assert.equal((await db.hallucinationAlert.findUnique({ where: { id: alert.id } })).fixed, true);
+  const closedAlert = await db.hallucinationAlert.findUniqueOrThrow({ where: { id: alert.id } });
+  assert.ok(closedAlert.resolvedAt);
+  assert.equal(closedAlert.recheckAt, null);
   assert.equal(audits, 3);
+  await db.watchTarget.update({ where: { id: target.id }, data: { enabled: true } });
   const whole = await db.watchTarget.create({ data: { shop, productId, title: "Chair", engine: "perplexity" } });
   await reset();
   assert.equal((await monitor()).priceResults[0].product, "Chair");
@@ -494,7 +525,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     assert.equal((await notify("compliance", "shop/redact")).status, 200);
   const agency = await db.agencyAccount.findUniqueOrThrow({ where: { apiKey: agencyKey } });
   assert.deepEqual(JSON.parse(agency.shopsJson), [other]);
-  for (const model of [db.productGeoRecord, db.apiUsage, db.hallucinationAlert, db.shopSettings])
+  for (const model of [db.priceObservation, db.productGeoRecord, db.apiUsage, db.hallucinationAlert, db.shopSettings])
     assert.equal(await model.count({ where: { shop } }), 0);
 
   await t.test("public checks reuse the original observation and notify only on new leads", async sub => {

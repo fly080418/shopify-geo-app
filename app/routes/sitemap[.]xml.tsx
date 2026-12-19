@@ -1,9 +1,11 @@
+import { freeTools } from "../services/free-tools";
 import { siteUrl } from "../services/site-url";
 export const loader = async () => {
   const origin = siteUrl();
   const today = new Date().toISOString().slice(0, 10);
   const pages: Array<{ path: string; priority: string; changefreq: string }> = [
     { path: "/", priority: "1.0", changefreq: "weekly" },
+    ...freeTools.map(tool => ({ path: "/tools/" + tool.slug, priority: "0.8", changefreq: "monthly" })),
     { path: "/check", priority: "0.9", changefreq: "weekly" },
     { path: "/sample-report", priority: "0.8", changefreq: "monthly" },
     { path: "/ai-price-error-index", priority: "0.8", changefreq: "weekly" },

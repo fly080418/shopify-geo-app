@@ -14,3 +14,10 @@ The admin table aggregates anonymous events over 30 UTC dates. Page views and ou
 ## Submission
 
 Capture current in-app screens with representative data. Review [Shopify listing requirements](https://shopify.dev/docs/apps/launch/shopify-app-store/app-store-requirements) and verify delivery of all three [mandatory privacy topics](https://shopify.dev/docs/apps/build/compliance/privacy-law-compliance) against the deployed app. Local configuration checks cannot establish delivery.
+
+## Merchant impact release
+
+- Before switching traffic, run node scripts/init-db.mjs with the release database. This adds PriceObservation, the three alert timestamps, rank source URLs and optional public report fields. Existing reports keep their original evidence. Historical checks without measurements are excluded.
+- Confirm read_metaobjects is granted on an installed store. Check a store with more than 250 facts and compare the last page with Shopify. Verify the staging one-time purchase subscription, close the browser during a test purchase and confirm a single credit entry after delivery and replay.
+- Verify the authenticated monitor job is active. A paid merchant can request a recheck after editing an offer. The next eligible shop monitoring slot after 24 hours prioritizes the oldest due request. A scheduled request runs independently of a paused recurring watch. Cancel pending requests separately. An unavailable product or failed request remains eligible for retry. Inconclusive quotes leave the incident open.
+- Verify /tools/ai-price-checker and its shared report on the intended public host. Do not enter confidential data. Brand mention and return-window comparisons run locally on pasted text. Monitor sample counts and engine mix before interpreting comparisons.

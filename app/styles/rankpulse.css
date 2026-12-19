@@ -623,3 +623,13 @@ html[lang="zh-CN"] .rp-table th { letter-spacing: 0; text-transform: none; }
 .rp-evidence summary { font-weight: 600; cursor: pointer; }
 .rp-evidence a { display: block; margin-top: 6px; }
 .rp-shell > .rp-panel { margin: 16px 0; }
+
+.rp-priority,.rp-impact{padding:20px;border-radius:18px;background:#eff3ff;color:#222955;display:flex;gap:10px;flex-direction:column;overflow-wrap:anywhere}
+.rp-priority{flex-flow:row wrap;align-items:center;justify-content:space-between;background:linear-gradient(115deg,#171d3c,#45349d);color:white;margin:16px 0}
+.rp-priority>div{display:grid;gap:10px;min-width:0}
+.rp-priority h2,.rp-impact strong{font-size:clamp(20px,3vw,28px);font-weight:700;line-height:1.2}
+.rp-priority small{color:#88f8d3;letter-spacing:.08em}
+.rp-priority a{color:white;text-decoration:none}
+.rp-priority a.rp-btn-primary{background:#90f5d5;color:#122a31;text-align:center}
+.rp-priority a:hover{text-decoration:underline}
+.rp-impact strong{color:#4835ad}

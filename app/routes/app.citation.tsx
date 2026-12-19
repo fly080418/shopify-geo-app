@@ -1,3 +1,4 @@
+import { citationGaps } from "../services/recommendation-share";
 import { priceDifference, storeCitation } from "../services/visibility";
 import { rankOutcomes } from "../services/rank-insights";
 import type { loader as gapLoader } from "./app.catalog-gaps";
@@ -98,6 +99,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     engine: string;
     rank: number | null;
     topCompetitor: string;
+    sourcesJson: string | null; storeCited: boolean | null;
     recommendationsJson: string | null;
     createdAt: Date;
   }> = [];
@@ -144,6 +146,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     productTitle: string;
     engine: string;
     errorType: string;
+    recheckAt?: Date | null; resolvedAt?: Date | null; checkedAt?: Date | null;
     rawAnswer?: string; citationsJson?: string;
     aiClaimedValue: string;
     verifiedValue: string;
@@ -162,7 +165,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         productTitle: true,
         engine: true,
         errorType: true,
-        rawAnswer: true, citationsJson: true,
+        rawAnswer: true, citationsJson: true, recheckAt: true, resolvedAt: true, checkedAt: true,
         aiClaimedValue: true,
         verifiedValue: true,
         fixed: true,
@@ -226,6 +229,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     initialQuery: requestedQuery || opportunities[0]?.keyword || rankHistory[0]?.keyword || storeProducts[0]?.title || "",
     opportunities,
     outcomes: rankOutcomes(rankHistory, updates),
+    gaps: view === "competitors" ? citationGaps(rankHistory) : [],
     shares: recommendationShare(rankHistory),
     storeProducts,
     ucpReady,
@@ -270,6 +274,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       google_aio: process.env.SERPAPI_API_KEY, gemini: process.env.OPENROUTER_API_KEY,
       claude: process.env.OPENROUTER_API_KEY,
     };
+  if (intent === "schedule_recheck" || intent === "cancel_recheck") {
+    const id = String(formData.get("alertId") || "");
+    const schedule = intent === "schedule_recheck";
+    if (schedule && actionSettings.plan === "FREE") return json({ error: "Scheduled checks require a paid plan." }, 403);
+    const alert = await prisma.hallucinationAlert.findFirst({ where: { id, shop, fixed: false, productId: { not: "" } } });
+    if (!alert || (schedule && !providers[alert.engine as keyof typeof providers]))
+      return json({ error: "Check the alert and engine availability." }, 400);
+    const saved = await prisma.hallucinationAlert.updateMany({
+      where: { id, shop, fixed: false, recheckAt: schedule ? null : { not: null } },
+      data: { recheckAt: schedule ? new Date(Date.now() + 86400000) : null },
+    });
+    if (!saved.count) return json({ error: "Alert changed. Refresh and retry." }, 409);
+    return json({ recheckScheduled: schedule });
+  }
   if (intent === "search_save" || intent === "search_schedule") {
     const target = String(formData.get("brandOrDomain") || "").trim();
     if (!query || query.length > 400 || !target || target.length > 150 || engineRaw !== engine)
@@ -495,6 +513,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           engine,
           rank: liveRank.yourRank,
           topCompetitor: liveRank.topResults[0]?.brand || "",
+          sourcesJson: JSON.stringify(liveRank.citations),
           storeCited: storeCitation(liveRank.citations, actionSettings.primaryDomain || shop),
           recommendationsJson: captureBrands(engine, brandOrDomain, liveRank.topResults),
         },
@@ -1320,7 +1339,7 @@ export default function CitationLabPage() {
             })()}
 
             {data.recentAlerts && data.recentAlerts.length > 0 && (
-              <div style={{ marginTop: 8, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+              <div id="open-offers" style={{ marginTop: 8, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
                   {isZh
                     ? `📋 历史价格/币种告警记录（待处理优先 · 最近 ${data.recentAlerts.length} 条）`
@@ -1357,7 +1376,7 @@ export default function CitationLabPage() {
                           {a.citations.map((url, i) => <a key={i} href={url} target="_blank" rel="noreferrer">{url}</a>)}
                         </details>}
                       </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
                         <Badge tone={a.fixed ? "success" : "critical"}>
                           {a.fixed
                             ? isZh
@@ -1367,6 +1386,19 @@ export default function CitationLabPage() {
                               ? "待修复复查"
                               : "Open · Needs Re-audit"}
                         </Badge>
+                        {a.checkedAt && <small>{isZh ? "上次核对 " : "Last check "}{a.checkedAt.slice(0, 16).replace("T", " ")} UTC</small>}
+                        {!a.fixed && a.productId && (data.plan !== "FREE" || a.recheckAt) && <div>
+                          {!a.recheckAt && <p>{a.errorType.includes("currency")
+                            ? (isZh ? "核对 Shopify Markets 的当地币种和页面币种标记。" : "Review the market currency and the currency in your offer markup.")
+                            : (isZh ? "核对商品规格、划线价与促销日期，再检查引用页是否仍显示旧价。" : "Compare variant and sale prices, then check cited pages for an old offer.")}</p>}
+                          <small>{a.recheckAt
+                            ? (isZh ? "下次监控复测，最早 " : "Next monitoring slot after ") + a.recheckAt.slice(0,16).replace("T"," ") + " UTC"
+                            : isZh ? "预约复测使用下一次可用的监控时段。" : "Uses the next available monitoring slot."}</small>
+                          <Button size="slim" disabled={isSubmitting} onClick={() => submit({
+                            intent: a.recheckAt ? "cancel_recheck" : "schedule_recheck", alertId: a.id,
+                          }, { method: "post" })}>{a.recheckAt ? (isZh ? "取消复测" : "Cancel recheck") :
+                            (isZh ? "已修复，24 小时后复测" : "Changes made · recheck after 24h")}</Button>
+                        </div>}
                         {!a.fixed && (() => {
                           const matchedProd = data.storeProducts.find(
                             (p) =>
@@ -1812,6 +1844,19 @@ export default function CitationLabPage() {
           </div>
         )}
         {competitors ? <>
+        <Card>
+          <BlockStack gap="300">
+            <Text as="h2" variant="headingMd">{isZh ? "竞品出现、店铺未获引用的回答" : "Citation gaps"}</Text>
+            <p>{isZh ? "按回答次数统计来源。品牌与链接在同一回答出现，不代表该网站推荐了此品牌。" :
+              "Sources in answers that listed competitors without citing your store. A shared answer does not prove a site endorsed a brand."}</p>
+            {data.gaps.length === 0 && <p>{isZh ? "尚无符合条件的来源，请运行新检测。" : "No qualifying sources yet. Run a new check to collect evidence."}</p>}
+            {data.gaps.map(g => <div key={g.host} className="rp-impact">
+              <a href={g.url} target="_blank" rel="noreferrer">{g.host} ↗ · {g.count} {isZh ? "次回答" : "answers"}</a>
+              <p>{g.engine} · {g.query}</p><small>{isZh ? "同一回答中的竞品示例" : "Competitors in this example"} · {g.brands.join(", ")}</small>
+              <Link to={"/app/citation?q=" + encodeURIComponent(g.query)}>{isZh ? "查看并复查问题 →" : "Review this question →"}</Link>
+            </div>)}
+          </BlockStack>
+        </Card>
         <div id="buyer-questions">
         <BuyerQuestions products={data.storeProducts} zh={isZh} busy={isSubmitting} target={brandOrDomain}
           onLoad={question => {

@@ -75,6 +75,9 @@ export default function PrivacyPolicyPage() {
       </p>
 
       <p>
+        <strong>Public reports.</strong> Anyone with a report link can read the submitted public product price, domain,
+        query, AI response, sources and check time. Do not include private information.
+        <br />
         <strong>Email delivery.</strong> We use Resend to deliver requested checklists, price alerts and
         weekly reports. Each saved search also has an optional position drop alert sent to the
         Shopify store address saved when you enable it. Turn off email, pause or remove the search

@@ -1,3 +1,4 @@
+import { rankLabel } from "../services/rank-insights";
 import { siteUrl } from "../services/site-url";
 import { useState } from "react";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
@@ -13,7 +14,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
     return [{ title: "AI Visibility Scorecard Not Found | RankPulse" }];
   }
   const { report } = data;
-  const posText = report.rank ? `Position #${report.rank}` : "Not Mentioned";
+  const posText = report.position;
   const title = `${report.storeDomain} AI Visibility Scorecard (${posText}) | RankPulse`;
   const desc = `${report.engineLabel} observation for "${report.keyword}": ${report.storeDomain} — ${posText}. Check your Shopify store free.`;
   const origin = new URL(data.shareUrl).origin;
@@ -77,6 +78,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       storeDomain: row.storeDomain,
       keyword: row.keyword,
       rank: row.rank,
+      position: rankLabel(row.rank, row.listedCount, row.rawAnswer, row.storeDomain),
       engineLabel: row.engineLabel,
       summary: row.summary,
       top3,
@@ -114,7 +116,7 @@ export default function PublicShareableReport() {
   const { report, shareUrl } = data;
   const tweetText = encodeURIComponent(
     `AI visibility check via ${report.engineLabel} for ${report.storeDomain} on "${report.keyword}" — ${
-      report.rank ? `Position #${report.rank}` : "not mentioned in Top AI results"
+      report.position
     }. Check your Shopify store free:`
   );
 
@@ -209,7 +211,7 @@ export default function PublicShareableReport() {
                 border: report.rank ? "1px solid #A7F3D0" : "1px solid #FECACA",
               }}
             >
-              {report.rank ? `✓ Position #${report.rank} in Live Answer` : "✕ Not Mentioned in Top Results"}
+              {report.position}
             </div>
           </div>
 

@@ -159,6 +159,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     botGoogle,
   };
 
+  let alertsUnavailable = false;
   let openPriceAlertsCount = 0;
   let openPriceAlerts: Array<{
     id: string;
@@ -186,10 +187,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     openPriceAlertsCount = cnt;
     openPriceAlerts = rows;
   } catch {
-    // ignore if table not ready
+    alertsUnavailable = true;
   }
 
   return json({
+    alertsUnavailable,
     shop,
     optimizer: url.pathname.endsWith("/optimizer"),
     startGuide: !settings.firstManualAt && !settings.firstSubscriptionAt,
@@ -197,6 +199,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     aiTraffic,
     watched: await prisma.watchTarget.count({ where: { shop, enabled: true } }),
     digestNextAt: settings.digestNextAt,
+    closedWeek: await prisma.hallucinationAlert.count({ where: { shop, fixed: true, resolvedAt: { gte: new Date(Date.now() - 7 * 86400000) } } }),
     openPriceAlertsCount,
     openPriceAlerts,
     hasLlmsTxt: Boolean(settings.llmsTxtContent),
@@ -1027,6 +1030,17 @@ export default function GeoDashboard() {
       </nav>
 
       {!data.optimizer && <>
+      <section className="rp-priority">
+        <div><small>{zh ? "今日重点 · AI 报价" : "TODAY · AI PRICE CHECKS"}</small>
+          <h2>{data.alertsUnavailable ? (zh ? "无法读取报价提醒" : "Price alerts unavailable") : data.openPriceAlertsCount ? (zh ? "待复查报价 " : "Prices to review · ") + data.openPriceAlertsCount :
+            data.watched ? (zh ? "暂无待处理报价异常" : "No open price alerts") : (zh ? "先核对一件商品的 AI 报价" : "Check what AI quotes for one product")}</h2>
+          <p>{data.openPriceAlerts[0]?.productTitle || (zh ? "监控中的报价 " : "Monitored offers · ") + data.watched}</p>
+        </div>
+        <div><Link className="rp-btn-primary" to={data.openPriceAlertsCount ? "/app/price-guard#open-offers" : "/app/price-guard"}>
+          {data.openPriceAlertsCount ? (zh ? "查看差异 →" : "Review differences →") : (zh ? "核对报价 →" : "Check prices →")}</Link>
+          <Link to="/app/reports">{zh ? "近 7 天复查关闭 " : "Verified closed in 7 days · "}{data.closedWeek} →</Link>
+        </div>
+      </section>
       {data.startGuide && !dismissed && selected && <section className="rp-guide">
         <div className="rp-row">
           <h2 className="rp-heading">{zh ? "第一次核价" : "Check your first product"}</h2>

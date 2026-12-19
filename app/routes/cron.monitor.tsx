@@ -43,14 +43,18 @@ async function runMonitor(request: Request): Promise<Response> {
 
   const priceResults: Array<{ shop: string; product: string; status: string; emailed: boolean }> = [];
   for (const s of targetShops) {
-    const watched = await prisma.watchTarget.findFirst({
+    const due = await prisma.hallucinationAlert.findFirst({
+      where: { shop: s.shop, fixed: false, recheckAt: { lte: new Date(now) }, productId: { not: "" } },
+      orderBy: { recheckAt: "asc" },
+    });
+    const watched = due ? null : await prisma.watchTarget.findFirst({
       where: { shop: s.shop, enabled: true },
       orderBy: [{ lastCheckAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }],
     });
-    const paused = !watched && await prisma.watchTarget.count({ where: { shop: s.shop } }) > 0;
+    const paused = !due && !watched && await prisma.watchTarget.count({ where: { shop: s.shop } }) > 0;
     const selection = { shop: s.shop, isOptimized: true };
     const orderBy = { productId: "asc" } as const;
-    const record = watched ?? (paused ? null : (
+    const record = due ? { productId: due.productId, title: due.productTitle } : watched ?? (paused ? null : (
       await prisma.productGeoRecord.findFirst({
         where: { ...selection, productId: { gt: s.monitorCursor } }, orderBy,
       }) ?? await prisma.productGeoRecord.findFirst({ where: selection, orderBy })
@@ -58,10 +62,19 @@ async function runMonitor(request: Request): Promise<Response> {
     const checkedAt = new Date(now);
     const claim = await prisma.shopSettings.updateMany({
       where: { shop: s.shop, plan: s.plan, lastPriceCheckAt: s.lastPriceCheckAt },
-      data: { lastPriceCheckAt: checkedAt, ...(!watched && !paused ? { monitorCursor: record?.productId ?? "" } : {}) },
+      data: { lastPriceCheckAt: checkedAt, ...(!due && !watched && !paused ? { monitorCursor: record?.productId ?? "" } : {}) },
     });
     if (!claim.count || !record) continue;
-    const engine = (watched?.engine ?? "perplexity") as CitationEngine;
+    if (due) {
+      // Move the job out of the due window. A failed run becomes eligible again after 24h.
+      const lease = await prisma.hallucinationAlert.updateMany({
+        where: { id: due.id, shop: s.shop, fixed: false, recheckAt: due.recheckAt },
+        data: { recheckAt: new Date(now + 86400000) },
+      });
+      if (!lease.count) continue;
+    }
+    const target = due ?? watched;
+    const engine = (target?.engine ?? "perplexity") as CitationEngine;
     if (watched) {
       const started = await prisma.watchTarget.updateMany({
         where: { id: watched.id, shop: s.shop, enabled: true, lastCheckAt: watched.lastCheckAt },
@@ -85,14 +98,20 @@ async function runMonitor(request: Request): Promise<Response> {
         await finish("PRODUCT_UNAVAILABLE");
         continue;
       }
-      const offer = watched?.variantId
-        ? await readOffer(admin, record.productId, watched.variantId, watched.country) : null;
+      const offer = target?.variantId
+        ? await readOffer(admin, record.productId, target.variantId, target.country) : null;
       const audit = await auditAiHallucination({
         usageShop: s.shop,
         shopDomain: s.primaryDomain || s.shop, engine, product: offer ? { ...product, ...offer } : product,
       });
       if (!await finish(audit.status)) continue;
       const event = await recordPriceAudit(s.shop, record.productId, engine, audit);
+      if (due && event === "unverified") {
+        await prisma.hallucinationAlert.updateMany({
+          where: { shop: s.shop, id: due.id, fixed: false },
+          data: { recheckAt: null, checkedAt: checkedAt },
+        });
+      }
       const label = [product.title, offer?.variantLabel, offer?.country].filter(Boolean).join(" · ");
       let emailed = false;
       if (event === "opened") {

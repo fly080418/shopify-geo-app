@@ -1,3 +1,4 @@
+import { rankLabel } from "../services/rank-insights";
 import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { countPublic } from "../services/acquisition.server";
@@ -475,6 +476,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               keyword: effectiveKeyword,
               createdAt: new Date(checkedAt),
               rank: result.yourRank,
+              listedCount: result.topResults.length,
+              priceJson: priceAudit ? JSON.stringify({
+                product: priceAudit.productTitle, engine: priceAudit.engineLabel,
+                input: priceAudit.actualPrice, quote: priceAudit.aiClaimedPrice, status: priceAudit.status,
+                answer: priceAudit.rawAiAnswer.slice(0, 4000), sources: priceAudit.citations.slice(0, 8),
+              }) : null,
               engineLabel: result.engineLabel,
               summary: result.summary,
               rawAnswer: result.rawAnswer,
@@ -558,6 +565,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function PublicAiVisibilityCheck() {
+  return <LiveChecker />;
+}
+
+export function LiveChecker({ tool }: { tool?: { title: string; detail: string; mode: string; slug: string } }) {
   const { origin } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -571,13 +582,13 @@ export default function PublicAiVisibilityCheck() {
   const [contentCopied, setContentCopied] = useState(false);
   const [scanElapsed, setScanElapsed] = useState(0);
   const [params, setParams] = useSearchParams();
-  const priceMode = params.get("mode") === "price";
+  const priceMode = (params.get("mode") || tool?.mode) === "price";
   function switchMode(mode: string) {
     const next = new URLSearchParams(params);
     next.set("mode", mode);
     setParams(next, { preventScrollReset: true });
   }
-  const [engineInput, setEngineInput] = useState<"perplexity" | "chatgpt">("perplexity");
+  const [engineInput, setEngineInput] = useState<"perplexity" | "chatgpt">(tool?.mode === "chatgpt" ? "chatgpt" : "perplexity");
   const [sampleProductInput, setSampleProductInput] = useState("");
 
   const isScanning = isSubmitting && submittingIntent === "check_rank";
@@ -664,7 +675,7 @@ export default function PublicAiVisibilityCheck() {
     <div
       className="audit-page"
     >
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(checkJsonLd(origin)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ ...checkJsonLd(origin), ...(tool ? { name: tool.title, description: tool.detail, url: origin + "/tools/" + tool.slug } : {}) }) }} />
       <PublicView event="checker" />
       <div className="audit-wrap">
         <header className="audit-nav">
@@ -673,9 +684,10 @@ export default function PublicAiVisibilityCheck() {
         </header>
         <div className="audit-intro">
           <div className="signal-kicker">Free Shopify check · No login</div>
+          {tool && !params.has("mode") ? <><h1>{tool.title}</h1><p>{tool.detail}</p></> : <>
           <h1>{priceMode ? "Is AI quoting the right price?" : "Does AI recommend your store?"}</h1>
           <p>{priceMode ? "Compare a product’s USD price with the price AI gives shoppers." :
-            "See which brands appear in a shopping answer and which sources it cites."}</p>
+            "See which brands appear in a shopping answer and which sources it cites."}</p></>}
         </div>
         <div className="audit-panel">
           <div className="audit-modes" role="group" aria-label="Choose a check">
@@ -712,7 +724,7 @@ export default function PublicAiVisibilityCheck() {
             <button type="submit" className="audit-go" disabled={isSubmitting}>
               {isScanning ? "Checking…" : priceMode ? "Check price and ranking →" : "Check my AI ranking →"}
             </button>
-            <p>Results may be reused for 30 minutes. Each report shows its original check time.</p>
+            <p>Results may be reused for 30 minutes. Reports are accessible by link. Only enter public product details.</p>
           </Form>
           {isScanning && (
             <div
@@ -818,9 +830,7 @@ export default function PublicAiVisibilityCheck() {
                   border: lastChecked.report.rank ? "1px solid #A7F3D0" : "1px solid #FECACA",
                 }}
               >
-                {lastChecked.report.rank
-                  ? `✓ Position #${lastChecked.report.rank} in this answer`
-                  : "✕ Not Mentioned in this answer"}
+                {rankLabel(lastChecked.report.rank, lastChecked.report.totalListed, lastChecked.report.rawAnswer, lastChecked.storeDomain)}
               </div>
             </div>
 
@@ -828,6 +838,7 @@ export default function PublicAiVisibilityCheck() {
               <p role="status" className="audit-unavailable">No price result was returned. The ranking alone does not verify the product price.</p>}
             {lastChecked.priceAudit && (
               <section className="audit-price" data-status={lastChecked.priceAudit.status}>
+                {lastChecked.reportId && <Link to={"/price-report/" + lastChecked.reportId} target="_blank" rel="noreferrer">Open shareable price report ↗</Link>}
                 <strong>{lastChecked.priceAudit.productTitle}</strong>
                 <p>{lastChecked.priceAudit.engineLabel}</p>
                 <div>

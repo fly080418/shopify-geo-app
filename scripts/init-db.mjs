@@ -126,6 +126,10 @@ async function main() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE INDEX IF NOT EXISTS "AiTrafficEvent_shop_createdAt_idx" ON ${s}."AiTrafficEvent"("shop", "createdAt")`,
+      `CREATE TABLE IF NOT EXISTS ${s}."PriceObservation" (
+        "id" TEXT PRIMARY KEY, "shop" TEXT NOT NULL, "engine" TEXT NOT NULL,
+        "status" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+      `CREATE INDEX IF NOT EXISTS "PriceObservation_shop_createdAt_idx" ON ${s}."PriceObservation"("shop","createdAt")`,
       `CREATE TABLE IF NOT EXISTS ${s}."HallucinationAlert" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "shop" TEXT NOT NULL,
@@ -186,6 +190,12 @@ async function main() {
         "gapPreview" TEXT NOT NULL DEFAULT '',
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
+      `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "resolvedAt" TIMESTAMP(3)`,
+      `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "checkedAt" TIMESTAMP(3)`,
+      `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "recheckAt" TIMESTAMP(3)`,
+      `ALTER TABLE ${s}."PublicReport" ADD COLUMN IF NOT EXISTS "listedCount" INTEGER`,
+      `ALTER TABLE ${s}."PublicReport" ADD COLUMN IF NOT EXISTS "priceJson" TEXT`,
+      `ALTER TABLE ${s}."RankHistory" ADD COLUMN IF NOT EXISTS "sourcesJson" TEXT`,
       `CREATE INDEX IF NOT EXISTS "PublicReport_createdAt_idx" ON ${s}."PublicReport"("createdAt")`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "productId" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "variantId" TEXT NOT NULL DEFAULT ''`,
@@ -225,6 +235,7 @@ async function main() {
       "ApiUsage",
       "WatchTarget",
       "Session",
+      "PriceObservation",
       "ShopSettings",
       "ProductGeoRecord",
       "RankHistory",

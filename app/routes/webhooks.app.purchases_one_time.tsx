@@ -28,18 +28,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!pack) return new Response(null, { status: 200 });
     const credits = pack.credits;
 
-    await prisma.$transaction(async (tx) => {
-      const existing = await tx.processedCharge.findUnique({ where: { chargeId } });
-      if (existing) return;
-      await tx.processedCharge.create({ data: { chargeId, shop, credits } });
+    const credited = await prisma.$transaction(async (tx) => {
+      const inserted = await tx.processedCharge.createMany({
+        data: [{ chargeId, shop, credits }], skipDuplicates: true,
+      });
+      if (!inserted.count) return false;
       await tx.shopSettings.upsert({
         where: { shop },
         update: { extraImageCredits: { increment: credits } },
         create: { shop, extraImageCredits: credits },
       });
+      return true;
     });
 
-    console.log(`[webhook] app_purchases_one_time/update credited ${credits} to ${shop} (charge=${chargeId})`);
+    if (credited) console.log(`[webhook] app_purchases_one_time/update credited ${credits} to ${shop} (charge=${chargeId})`);
   } catch (err) {
     console.error("app_purchases_one_time/update webhook error:", err);
     return new Response("Retryable one-time purchase sync error", { status: 500 });

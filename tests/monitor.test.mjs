@@ -649,3 +649,61 @@ test("public counters accept bounded sources and reject untrusted listing links"
   assert.equal(first.completed, 3);
   assert.equal(first.leads, 0);
 })
+
+import { rankLabel } from "../app/services/rank-insights.ts";
+import { priceImpact } from "../app/services/visibility.ts";
+import { citationGaps } from "../app/services/recommendation-share.ts";
+
+test("position labels distinguish limited lists, passing domain mentions and missing data", () => {
+  assert.equal(rankLabel(null, null, "", "oak.store"), "Position unconfirmed");
+  assert.match(rankLabel(null, 3, "https://www.oak.store/items", "oak.store"), /mentioned/);
+  assert.match(rankLabel(null, 3, "notoak.store", "oak.store"), /top 3/);
+});
+
+test("price impact excludes unknown quotes and keeps window boundaries disjoint", () => {
+  const now = new Date("2026-12-18T12:00:00Z");
+  const [before, after] = priceImpact([
+    { status: "PASS", engine: "one", createdAt: new Date(+now - 14 * 86400000) },
+    { status: "INCONCLUSIVE", engine: "two", createdAt: now },
+  ], now);
+  assert.equal(before.percent, 100);
+  assert.equal(after.percent, null);
+  assert.equal(after.unknown, 1);
+});
+
+test("citation gaps deduplicate a source per answer and skip unknown coverage", () => {
+  const row = { storeCited: false, sourcesJson: JSON.stringify(["https://example.com/x","https://www.example.com/y","javascript:alert(1)"]),
+    recommendationsJson: JSON.stringify([{ name: "Elm", tracked: false }]), keyword: "chair", engine: "chatgpt" };
+  const gaps = citationGaps([row, { ...row, storeCited: null }, { ...row, storeCited: true }]);
+  assert.equal(gaps.length, 1);
+  assert.equal(gaps[0].count, 1);
+});
+
+import { compareWindows, mentionCount } from "../app/services/free-tools.ts";
+test("local checks handle ambiguous windows and avoid substring brand hits", () => {
+  assert.match(compareWindows("30-day returns", "14 days"), /Different/);
+  assert.match(compareWindows("7 days or 30 days", "30 days"), /Inconclusive/);
+  assert.equal(mentionCount("Oak", "Oak. OAK! Oakland."), 2);
+});
+
+import { readFactPages } from "../app/services/fact-pages.ts";
+test("knowledge base traverses every page and rejects incomplete or looping pagination", async () => {
+  const page = (nodes, hasNextPage, endCursor) => Response.json({ data: {
+    metaobjects: { nodes, pageInfo: { hasNextPage, endCursor } },
+  } });
+  const keys = [];
+  await readFactPages({ graphql: async (_, { variables }) => variables.after === null ?
+    page(Array.from({ length: 250 }, (_, i) => i), true, "next") : page([250], false, null) },
+    "query", key => keys.push(key));
+  assert.equal(keys.length, 251);
+  assert.equal(keys.at(-1), 250);
+  await assert.rejects(readFactPages({ graphql: async () => page([], true, "same") }, "query", () => {}), /cursor/);
+  await assert.rejects(readFactPages({ graphql: async () => Response.json({ errors: [{ message: "access denied" }] }) },
+    "query", () => {}), /read_metaobjects/);
+});
+
+test("deployment and Shopify configuration all request knowledge base access", () => {
+  for (const file of ["Dockerfile", "scripts/deploy.ps1", "shopify.app.toml", "shopify.app.staging.toml", "app/shopify.server.ts"]) {
+    assert.match(readFileSync(new URL("../" + file, import.meta.url), "utf8"), /\bread_metaobjects\b/, file);
+  }
+});

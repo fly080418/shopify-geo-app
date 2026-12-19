@@ -124,3 +124,10 @@ body { margin: 0; }
 .lp .lp-wrap { font-size: 14px; line-height: 1.5; }
 .lp .lp-section h2 { margin: 8px 0 20px; }
 .lp .lp-card p, .lp .lp-faq p { margin-top: 10px; }
+
+#free-tools .lp-card{display:block;text-decoration:none;color:#182345;transition:border-color .15s,box-shadow .15s}
+#free-tools .lp-card:is(:hover,:focus-visible){border-color:#7567df;box-shadow:0 6px 22px #362b821c}
+#free-tools small{display:block;color:#5746c6;font-weight:750;letter-spacing:.09em;font-size:11px;margin-bottom:14px}
+#free-tools .lp-example{background:linear-gradient(130deg,#1a2044,#463798);color:white}
+#free-tools .lp-example p{color:#eceafa}
+#free-tools .lp-example small{color:#8ef6d4}

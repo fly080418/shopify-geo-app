@@ -40,3 +40,16 @@ export function priceDifference(verified: string, quoted: string) {
   if (!a || !b || a.code !== b.code || b.cents === a.cents) return null;
   return (b.cents > a.cents ? "+" : "−") + (Math.abs(b.cents - a.cents) / 100).toFixed(2) + " " + a.code;
 }
+
+export function priceImpact(rows: { status: string; createdAt: Date; engine: string }[], now: Date) {
+  const period = (offset: number) => {
+    const end = +now - offset * 14 * 86400000;
+    const sample = rows.filter(row => +row.createdAt > end - 14 * 86400000 && +row.createdAt <= end);
+    const measured = sample.filter(row => ["PASS", "PRICE_MISMATCH", "CURRENCY_MISMATCH"].includes(row.status));
+    const matches = measured.filter(row => row.status === "PASS").length;
+    return { matches, total: measured.length, unknown: sample.length - measured.length,
+      engines: [...new Set(sample.map(row => row.engine))].sort(),
+      percent: measured.length ? Math.round(matches * 100 / measured.length) : null };
+  };
+  return [period(1), period(0)];
+}
