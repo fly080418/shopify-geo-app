@@ -1,0 +1,26 @@
+app/routes/app.knowledge.tsx
+  s_a72616805f5a9d::t_414356c9e11cc4 79-80,85-96,98-103
+app/services/knowledge-base.server.ts
+  s_a72616805f5a9d::t_414356c9e11cc4 200,290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "1abe33c75ffa39bdda6bce8e0270e1f65dd9c4b4",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":22,"deletions":10}},
+        "stats_total_additions": 22,
+        "stats_total_deletions": 10
+      }
+    }
+  }
+}
