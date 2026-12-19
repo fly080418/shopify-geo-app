@@ -1,0 +1,38 @@
+app/shopify.server.ts
+  s_a72616805f5a9d::t_2ff100791c8230 70
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_2ff100791c8230 78-84,216-238
+package.json
+  s_a72616805f5a9d::t_9e51740551f3a0 13
+shopify.app.staging.toml
+  s_a72616805f5a9d::t_2ff100791c8230 11
+shopify.app.toml
+  s_a72616805f5a9d::t_2ff100791c8230 13
+docs/LAUNCH_READINESS.md
+  s_a72616805f5a9d::t_9e51740551f3a0 24-27
+app/routes/_index.tsx
+  s_a72616805f5a9d::t_2ff100791c8230 40-42
+package-lock.json
+  s_a72616805f5a9d::t_00f190cd00dc4e 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "c353ef5b8b3163a1699ad7ee16ea4fbe888f82f7",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":41,"deletions":16}},
+        "stats_total_additions": 41,
+        "stats_total_deletions": 16
+      }
+    }
+  }
+}
