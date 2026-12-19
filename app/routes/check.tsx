@@ -419,7 +419,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         result = cachedLive.result;
         priceAudit = cachedLive.priceAudit;
       } else {
-        [result, priceAudit] = await Promise.all([
+        const [ranking, audit] = await Promise.all([
           checkLiveAiRank({
             query: effectiveKeyword,
             brandOrDomain: storeDomain,
@@ -433,10 +433,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
                 query: effectiveKeyword,
                 brandOrDomain: storeDomain,
                 engine: "perplexity",
-              });
+              }).then(r => ({ ...r, engineLabel: r.engineLabel + " (fallback from ChatGPT)" }));
             }
             throw primaryErr;
-          }),
+          }).catch(() => null),
           parsedSampleTitle && parsedSamplePrice
             ? auditAiHallucination({
                 shopDomain: storeDomain,
@@ -453,7 +453,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               }).catch(() => null)
             : Promise.resolve(null),
         ]);
-
+        if (!ranking) {
+          if (audit) return json({ ok: true as const, step: "priceOnly" as const, audit, storeDomain });
+          throw new Error("Ranking unavailable. Please retry.");
+        }
+        result = ranking;
+        priceAudit = audit;
       }
 
       const top3 = result.topResults.slice(0, 5).map((b) => ({
@@ -642,7 +647,10 @@ export function LiveChecker({ tool }: { tool?: { title: string; detail: string; 
 
   useEffect(() => {
     if (!actionData) return;
-    if (actionData.ok && actionData.step === "checked") {
+    if (actionData.ok && actionData.step === "priceOnly") {
+      setLastChecked(null);
+      setUnlockedChecklist(null);
+    } else if (actionData.ok && actionData.step === "checked") {
       setLastChecked({
         storeDomain: actionData.storeDomain,
         keyword: actionData.keyword,
@@ -776,6 +784,13 @@ export function LiveChecker({ tool }: { tool?: { title: string; detail: string; 
         </div>}
 
         {/* Live Result Preview */}
+        {actionData?.ok && actionData.step === "priceOnly" && <section className="audit-price" data-status={actionData.audit.status}>
+          <h2>{actionData.audit.productTitle} · {actionData.storeDomain}</h2>
+          <p>Price check · {actionData.audit.engineLabel} · {actionData.audit.status}</p>
+          <p>Your price {actionData.audit.actualPrice} · AI quote {actionData.audit.aiClaimedPrice || "Unavailable"}</p>
+          <details><summary>View answer</summary>{actionData.audit.rawAiAnswer}</details>
+          <p>The shortlist was unavailable. No ranking was recorded.</p>
+        </section>}
         {lastChecked && (
           <div id="audit-result" tabIndex={-1} aria-label="Your check results" role="region"
             className="rp-fade-up"
@@ -791,7 +806,7 @@ export function LiveChecker({ tool }: { tool?: { title: string; detail: string; 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid #F1F5F9" }}>
               <div>
                 <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>
-                  {lastChecked.cached ? "Cached observation (up to 30 min)" : "Live observation"} · {lastChecked.report.engineLabel} · {lastChecked.checkedAt.slice(0, 16).replace("T", " ")} UTC
+                  Shortlist · {lastChecked.cached ? "Cached observation (up to 30 min)" : "Live observation"} · {lastChecked.report.engineLabel} · {lastChecked.checkedAt.slice(0, 16).replace("T", " ")} UTC
                 </div>
                 <h2 style={{ margin: "4px 0 0", fontSize: 22, fontWeight: 900, color: "#0F172A", letterSpacing: "-0.02em" }}>
                   {lastChecked.storeDomain} <span style={{ color: "#64748B", fontWeight: 500, fontSize: 16 }}>for &ldquo;{lastChecked.keyword}&rdquo;</span>

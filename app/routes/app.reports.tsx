@@ -11,17 +11,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const settings = await getMonthlyShopSettings(shop);
   const now = new Date();
   const createdAt = { gt: new Date(+now - 28 * 86400000), lte: now };
-  const [checks, incidents, open, samples, prices, closed] = await Promise.all([
+  const [checks, incidents, open, samples, prices, closed, totalChecks] = await Promise.all([
     prisma.rankHistory.findMany({ where: { shop, createdAt }, take: RANK_HISTORY_LIMITS[settings.plan] ?? 3,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { keyword: true, brandOrDomain: true, engine: true, rank: true, createdAt: true, storeCited: true } }),
     prisma.hallucinationAlert.findMany({ where: { shop, createdAt }, select: { createdAt: true } }),
     prisma.hallucinationAlert.count({ where: { shop, fixed: false } }),
-    prisma.rankHistory.findMany({ where: { shop, createdAt }, select: { storeCited: true, createdAt: true } }),
+    prisma.rankHistory.findMany({ where: { shop, createdAt, evidence: { not: null } }, select: { storeCited: true, createdAt: true } }),
     prisma.priceObservation.findMany({ where: { shop, createdAt }, select: { engine: true, status: true, createdAt: true } }),
     prisma.hallucinationAlert.count({ where: { shop, fixed: true, resolvedAt: createdAt } }),
+    prisma.rankHistory.count({ where: { shop, createdAt } }),
   ]);
-  return json({ weekly: weeklyActivity(samples, incidents, now), open, checks: samples.length, closed, impact: priceImpact(prices, now),
+  return json({ totalChecks, unknown: samples.filter(r => r.storeCited === null).length, weekly: weeklyActivity(samples, incidents, now), open, checks: samples.length, closed, impact: priceImpact(prices, now),
     incidents: incidents.length, series: rankSeries(checks), digest: settings.digestNextAt });
 }
 
@@ -40,7 +41,7 @@ export default function Reports() {
       <p>{zh ? "过去 28 天 · 按 UTC 每 7 天分组 · 仅排名明细受套餐条数限制" :
         "Last 28 days · Rolling 7-day windows in UTC · Plan history limits apply to position details only"}</p>
       <div className="rp-statline">
-        <span>{zh ? "排名检测" : "Rank checks"} <b>{data.checks}</b></span>
+        <span>{zh ? "排名检测" : "Rank checks"} <b>{data.totalChecks}</b></span>
         <span>{zh ? "新增错价提醒" : "New price alerts"} <b>{data.incidents}</b></span>
         <span>{zh ? "全部待处理" : "All open alerts"} <b>{data.open}</b></span>
       </div>
@@ -64,9 +65,10 @@ export default function Reports() {
       {(["rate", "alerts"] as const).map(metric => <section key={metric} className="rp-panel">
         <h2 className="rp-heading">{metric === "rate" ? (zh ? "店铺域名引用率" : "Store citation rate") :
           (zh ? "新增价格与币种异常" : "New price and currency alerts")}</h2>
-        <p className="rp-hint">{metric === "rate" ? (zh ? "引用店铺域名的回答 / 有记录的回答。旧数据未知时不计入。" :
-          "Answers citing your store domain / measured answers. Older unknowns excluded.") :
+        <p className="rp-hint">{metric === "rate" ? (zh ? "引用店铺域名的回答 / 有记录的回答。仅统计新版检测，排除证据不足的记录。" :
+          "Answers citing your store domain / measured answers. Only checks with the new evidence format and usable sources count.") :
           (zh ? "按首次发现时间统计，重复告警不累加。" : "Grouped by first detection. Repeat checks of an open alert count once.")}</p>
+        {metric === "rate" && <p className="rp-hint">{zh ? "证据不足" : "Unverified"} · {data.unknown} / {data.checks}</p>}
         {data.weekly.map(w => <div key={w.start} className="rp-chart-row">
           <span>{w.start}</span>
           <div><i style={{ width: (metric === "rate" ? w.rate ?? 0 : 100 * w.alerts / max) + "%",

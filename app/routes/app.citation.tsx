@@ -1,4 +1,5 @@
 import { citationGaps } from "../services/recommendation-share";
+import { answerSignals, sourceKind } from "../services/answer-evidence";
 import { priceDifference, storeCitation } from "../services/visibility";
 import { rankOutcomes } from "../services/rank-insights";
 import type { loader as gapLoader } from "./app.catalog-gaps";
@@ -108,6 +109,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       where: { shop },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: historyLimit,
+      select: { id: true, keyword: true, brandOrDomain: true, engine: true, rank: true, topCompetitor: true,
+        sourcesJson: true, storeCited: true, recommendationsJson: true, createdAt: true },
     });
   } catch (histErr) {
     console.error("rankHistory query skipped:", histErr);
@@ -215,6 +218,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     shop,
     view,
+    official: settings.primaryDomain || shop,
+    samples: await prisma.answerSample.findMany({ where: { shop }, orderBy: { createdAt: "desc" }, take: Math.min(historyLimit, 10) }),
     selectedProduct: storeProducts.find(p => p.productId === requestedProduct)?.productId,
     plan: settings.plan,
     watchlist,
@@ -400,12 +405,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
     }
   }
-  if (intent === "live_rank" && (!query || !String(formData.get("brandOrDomain") || "").trim() || engine !== engineRaw))
+  const natural = intent === "live_rank" && formData.get("mode") === "natural";
+  const runs = natural && formData.get("runs") === "3" ? 3 : 1;
+  if (intent === "live_rank" && (query.length > 400 || String(formData.get("brandOrDomain") || "").length > 150 ||
+    (natural && engine === "google_aio") || !query || !String(formData.get("brandOrDomain") || "").trim() || engine !== engineRaw))
     return json({ error: "Choose an engine and enter a query and tracking target. No query used." }, { status: 400 });
   const queryIntents = ["live_rank", "hallucination_audit", "batch_hallucination_audit", "simulate"];
   if (queryIntents.includes(intent)) {
     const maxQueries = AI_QUERY_LIMITS[actionSettings.plan] ?? 5;
-    const costUnits = intent === "batch_hallucination_audit" ? targets.length : 1;
+    const costUnits = intent === "batch_hallucination_audit" ? targets.length : runs;
     const claimed = await prisma.shopSettings.updateMany({
       where: { shop, plan: actionSettings.plan, quotaResetAt: actionSettings.quotaResetAt, aiQueryCount: { lte: maxQueries - costUnits } },
       data: { aiQueryCount: { increment: costUnits } },
@@ -498,13 +506,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return json({ error: "Please enter a buyer search keyword." }, { status: 400 });
     }
     const brandOrDomain = String(formData.get("brandOrDomain") || shop).trim();
+    if (natural) {
+      const results = await Promise.allSettled(Array.from({ length: runs }, async () => {
+        const result = await checkLiveAiRank({ natural, usageShop: shop, query, brandOrDomain, engine });
+        if (!result.evidence) throw new Error("Missing answer evidence");
+        const { answer, ...meta } = result.evidence;
+        return prisma.answerSample.create({ data: { shop, question: query, target: brandOrDomain,
+          engine, model: meta.model, answer, evidence: JSON.stringify({ ...meta, official: primaryDomain }) } });
+      }));
+      const saved = results.flatMap(r => r.status === "fulfilled" ? [r.value] : []);
+      if (saved.length < runs) {
+        await prisma.shopSettings.updateMany({ where: { shop, quotaResetAt: actionSettings.quotaResetAt,
+          aiQueryCount: { gte: runs - saved.length } }, data: { aiQueryCount: { decrement: runs - saved.length } } });
+      }
+      if (!saved.length) return json({ error: "No natural answers available. Please retry." }, { status: 502 });
+      await prisma.answerSample.deleteMany({ where: { shop, createdAt: { lt: new Date(Date.now() - 180 * 86400000) } } }).catch(() => {});
+      return json({ sampleId: saved[0].id, completed: saved.length, requested: runs,
+        mentions: saved.filter(r => answerSignals(r.answer, r.target).mentioned).length });
+    }
     try {
-      const liveRank = await checkLiveAiRank({
-        usageShop: shop,
-        query,
-        brandOrDomain,
-        engine,
-      });
+      const liveRank = await checkLiveAiRank({ usageShop: shop, query, brandOrDomain, engine });
       const savedCheck = await prisma.rankHistory.create({
         data: {
           shop,
@@ -514,7 +535,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           rank: liveRank.yourRank,
           topCompetitor: liveRank.topResults[0]?.brand || "",
           sourcesJson: JSON.stringify(liveRank.citations),
-          storeCited: storeCitation(liveRank.citations, actionSettings.primaryDomain || shop),
+          evidence: JSON.stringify(liveRank.evidence),
+          storeCited: storeCitation(liveRank.evidence?.links ?? liveRank.citations, actionSettings.primaryDomain || shop),
           recommendationsJson: captureBrands(engine, brandOrDomain, liveRank.topResults),
         },
       });
@@ -839,6 +861,7 @@ export default function CitationLabPage() {
   const [query, setQuery] = useState(data.initialQuery);
   const initialCheck = [...data.opportunities, ...data.rankHistory].find(row => row.keyword === data.initialQuery);
   const [brandOrDomain, setBrandOrDomain] = useState(initialCheck?.brandOrDomain || data.shop.replace(".myshopify.com", ""));
+  const [reviewName, setReviewName] = useState("");
   const [engine, setEngine] = useState<CitationEngine>((initialCheck?.engine as CitationEngine) || "perplexity");
   const namedQuestion = namesTarget(query, brandOrDomain);
   function reviewQuestion(keyword: string, target: string, provider: string) {
@@ -871,9 +894,11 @@ export default function CitationLabPage() {
     submit(fd, { method: "post" });
   };
 
-  const handleCheckLiveRank = () => {
+  const handleCheckLiveRank = (natural = false, runs = 1) => {
     const fd = new FormData();
     fd.append("intent", "live_rank");
+    fd.append("runs", String(runs));
+    if (natural) fd.append("mode", "natural");
     fd.append("query", query);
     fd.append("brandOrDomain", brandOrDomain);
     fd.append("engine", engine);
@@ -1531,10 +1556,20 @@ export default function CitationLabPage() {
                 variant="primary"
                 loading={isSubmitting && activeIntent === "live_rank"}
                 disabled={isSubmitting || !query.trim() || !brandOrDomain.trim()}
-                onClick={handleCheckLiveRank}
+                onClick={() => handleCheckLiveRank()}
               >
-                {isZh ? "查看回答中的位置（1 次查询）" : "Check answer position (1 query)"}
+                {engine === "google_aio" ? (isZh ? "概览来源（1 次）" : "Overview sources (1 query)") :
+                  (isZh ? "前十候选榜（1 次）" : "Top 10 shortlist (1 query)")}
               </Button>
+              {engine !== "google_aio" && <Button disabled={isSubmitting || !query.trim() || !brandOrDomain.trim()}
+                onClick={() => handleCheckLiveRank(true)}>
+                {isZh ? "自然回答（1 次）" : "Natural answer (1 query)"}
+              </Button>}
+              {engine !== "google_aio" && <Button disabled={isSubmitting || !query.trim() || !brandOrDomain.trim() || data.remainingQueries < 3}
+                onClick={() => handleCheckLiveRank(true, 3)}>{isZh ? "自然回答 × 3（3 次）" : "Repeat natural × 3 (3 queries)"}</Button>}
+              <span style={{flexBasis:"100%",color:"#526078"}}>{isZh ? "自然回答只发送买家原题。请用品牌名跟踪正文提及，官网引用单独统计。" :
+                "Natural answers use the original question. Track a brand name for text mentions. Website citations are separate."}</span>
+
               <Button
                 loading={isSubmitting && activeIntent === "simulate"}
                 disabled={isSubmitting || !query.trim()}
@@ -1546,6 +1581,30 @@ export default function CitationLabPage() {
           </BlockStack>
         </div>
 
+        {data.samples.length > 0 && <Card>
+          <h3>{isZh ? "自然回答 · 原文证据" : "Natural answers · evidence"}</h3>
+          {actionData && "sampleId" in actionData && <p role="status">{isZh ? "完成" : "Completed"} {actionData.completed}/{actionData.requested} · {isZh ? "提及" : "Mentions"} {actionData.mentions}/{actionData.completed}</p>}
+          <TextField label={isZh ? "用其他品牌名重新分析历史回答（免费）" : "Recheck saved answers for another brand (free)"}
+            value={reviewName} maxLength={100} onChange={setReviewName} autoComplete="off" clearButton onClearButtonClick={() => setReviewName("")} />
+          {data.samples.map((s, i) => {
+            const meta = JSON.parse(s.evidence) as { links: string[]; official: string; search: string; version: number };
+            const signals = answerSignals(s.answer, reviewName.trim() || s.target);
+            const cited = storeCitation(meta.links, meta.official);
+            const comparable = data.samples.slice(i + 1).find(p => p.question === s.question && p.target === s.target &&
+              p.engine === s.engine && p.model === s.model && JSON.parse(p.evidence).version === meta.version &&
+              JSON.parse(p.evidence).search === meta.search);
+            return <details key={s.id} open={!!actionData && "sampleId" in actionData && actionData.sampleId === s.id}
+              style={{padding:"12px 0",borderBottom:"1px solid #dde4ef",overflowWrap:"anywhere"}}>
+              <summary style={{cursor:"pointer"}}>{s.question} · {reviewName.trim() || s.target} · {signals.mentioned ? (isZh ? "有提及" : "Mentioned") : (isZh ? "未提及" : "No mention")} · {s.model}</summary>
+              <p>{s.createdAt.slice(0,16)} UTC · {isZh ? "搜索" : "Search"} {meta.search} · {isZh ? "官网引用" : "Store citation"} {cited === null ? "—" : cited ? "✓" : "×"}</p>
+              {signals.recommendationCue && <p>{isZh ? "检测到推荐措辞，请核对原文" : "Recommendation wording detected. Verify in context."}</p>}
+              <p style={{whiteSpace:"pre-wrap",margin:"12px 0"}}>{s.answer}</p>
+              {meta.links.slice(0,8).map(link => <p key={link}>{sourceKind(link,meta.official,[])} · <a href={link} target="_blank" rel="noreferrer">{link}</a></p>)}
+              {comparable && <details><summary>{isZh ? "上次同条件回答" : "Previous matching answer"} · {comparable.createdAt.slice(0,16)} UTC</summary>{comparable.answer}</details>}
+              <Button onClick={() => {setReviewName(""); setQuery(s.question); setBrandOrDomain(s.target); setEngine(s.engine as CitationEngine);}}>{isZh ? "载入原题" : "Load question"}</Button>
+            </details>;
+          })}
+        </Card>}
         {liveRank && (
           <Card>
             <BlockStack gap="400">
@@ -1574,6 +1633,8 @@ export default function CitationLabPage() {
                 </Badge>
               </InlineStack>
 
+              {liveRank.evidence && <p>{liveRank.evidence.model} · {isZh ? "搜索状态" : "Search"} {liveRank.evidence.search}</p>}
+              {liveRank.citations.map(link => <p key={link} style={{overflowWrap:"anywhere"}}>{sourceKind(link,data.official,liveRank.topResults.map(r => r.domain))} · <a href={link} target="_blank" rel="noreferrer">{link}</a></p>)}
               {liveRank.summary && (
                 <Text as="p" variant="bodyMd">
                   {liveRank.summary}

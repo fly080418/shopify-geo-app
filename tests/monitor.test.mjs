@@ -618,7 +618,7 @@ test("image cost scales with the selected quality and batch size", () => {
 
 test("citation rates require store URLs and preserve missing historical samples", () => {
   assert.equal(storeCitation(["https://blog.example.com/p"], "www.example.com"), true);
-  assert.equal(storeCitation(["https://notexample.com/?q=example.com", "not a URL"], "example.com"), false);
+  assert.equal(storeCitation(["https://notexample.com/?q=example.com", "not a URL"], "example.com"), null);
   assert.equal(storeCitation([], ""), null);
   const now = new Date("2026-12-15T00:00:00Z");
   const prior = new Date("2026-12-08T00:00:00Z");
@@ -737,4 +737,45 @@ test("named prompts never inflate unprompted inclusion or paired changes", () =>
   assert.equal(namesTarget("小米怎么样", "小米"), true);
   assert.equal(namesTarget("推荐Oak吗", "Oak"), true);
   assert.equal(namesTarget("Which chair?", ""), false);
+});
+
+import { answerSignals, sourceKind, pricePairs } from "../app/services/answer-evidence.ts";
+
+test("citation evidence is independent of the displayed eight links", () => {
+  const links = Array.from({length: 8}, (_,i) => "https://other.example/" + i);
+  assert.equal(storeCitation([], "shop.example"), null);
+  assert.equal(storeCitation(["broken"], "shop.example"), null);
+  assert.equal(storeCitation(["https://notexample.com/?q=example.com"], "example.com"), false);
+  assert.equal(storeCitation(links, "shop.example"), false);
+  assert.equal(storeCitation([...links, "https://shop.example/a"], "shop.example"), true);
+});
+
+test("natural text signals exclude URLs, partial words and negative recommendations", () => {
+  assert.equal(answerSignals("See https://acme.com", "Acme").mentioned, false);
+  assert.equal(answerSignals("AcmePro", "Acme").mentioned, false);
+  assert.equal(answerSignals("I do not recommend Acme.", "Acme").recommendationCue, false);
+  assert.equal(answerSignals("I recommend Acme.", "Acme").recommendationCue, true);
+  assert.equal(answerSignals("我推荐小米。", "小米").recommendationCue, true);
+  assert.equal(answerSignals("Avoid Acme.", "Acme").mentioned, true);
+});
+
+test("source roles use hostname boundaries", () => {
+  assert.equal(sourceKind("https://m.reddit.com/a","shop.com",[]),"Community");
+  assert.equal(sourceKind("https://notshop.com","shop.com",[]),"Other");
+  assert.equal(sourceKind("https://www.shop.com","shop.com",[]),"Official");
+  assert.equal(sourceKind("https://acme.com","shop.com",["acme.com"]),"Candidate site");
+});
+
+test("price evidence requires matching offer, provider, market and currency", () => {
+  const row = (status, extra = {}) => ({status, createdAt:new Date(), evidence:JSON.stringify({
+    shop:"s", productId:"p", variantId:"v", country:"US", engine:"g", provider:"model1", actual:"79 USD",
+    quote:status === "PASS" ? "79 USD":"99 USD", links:[], ...extra })});
+  const old = row("PRICE_MISMATCH");
+  for (const diff of [{shop:"x"},{productId:"x"},{variantId:"x"},{country:"CA"},{provider:"model2"},{actual:"79 CAD"}])
+    assert.equal(pricePairs([row("PASS",diff),old]).length,0);
+  assert.equal(pricePairs([row("UNKNOWN"),old]).length,0);
+  const pairs = pricePairs([row("PASS"), row("PASS"),old]);
+  assert.equal(pairs.length,1);
+  assert.equal(pairs[0].before.quote,"99 USD");
+  assert.equal(pairs[0].current.quote,"79 USD");
 });

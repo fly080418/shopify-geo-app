@@ -1,3 +1,4 @@
+import { answerSignals, pricePairs } from "../services/answer-evidence";
 import { priceDifference, priceWeek } from "../services/visibility";
 import { markOnce, dashboardVisit } from "../services/merchant-metrics";
 import { auditPriorities, auditSummary } from "../services/dashboard";
@@ -200,7 +201,22 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     alertsUnavailable = true;
   }
 
+  const [ranks, answers, observations] = url.pathname.endsWith("/optimizer") ? [[], [], []] as const : await Promise.all([
+    prisma.rankHistory.findMany({ where: { shop, createdAt: range, engine: { not: "google_aio" }, evidence: { not: null } },
+      select: { rank: true, storeCited: true } }),
+    prisma.answerSample.findMany({ where: { shop, createdAt: range }, select: { answer: true, target: true } }),
+    prisma.priceObservation.findMany({ where: { shop, evidence: { not: null } }, orderBy: { createdAt: "desc" },
+      take: 100, select: { evidence: true, createdAt: true, status: true } }),
+  ]);
+  const signals = answers.map(s => answerSignals(s.answer,s.target));
   return json({
+    pairs: pricePairs([...observations]),
+    metrics: [
+      [ranks.filter(r => r.rank !== null).length,ranks.length],
+      [signals.filter(s => s.mentioned).length,signals.length],
+      [signals.filter(s => s.recommendationCue).length,signals.length],
+      [ranks.filter(r => r.storeCited).length,ranks.filter(r => r.storeCited !== null).length],
+    ],
     alertsUnavailable,
     shop,
     optimizer: url.pathname.endsWith("/optimizer"),
@@ -1077,6 +1093,28 @@ export default function GeoDashboard() {
           <p>{zh ? "近 7 天复查关闭" : "Verified closed · 7 days"} <b>{data.closedWeek}</b></p>
         </div>}
       </section>
+      <section className="rp-proof">
+        <header><strong>{zh ? "买家问题表现 · 近 7 天" : "Buyer questions · Last 7 days"}</strong>
+          <Link to="/app/citation">{zh ? "检测问题" : "Test a question"} →</Link></header>
+        <div>{data.metrics.map(([hits,total],i) => <Link key={i} to={i === 3 ? "/app/reports" : "/app/citation"}>
+          <span>{(zh ? ["前十入选","自然回答提及","自然回答推荐措辞","榜单引用官网"] :
+            ["Top 10 inclusion","Natural mentions","Recommendation wording","Shortlist citations"])[i]}</span>
+          <strong>{total ? Math.round(100*hits/total)+"%" : "—"}</strong>
+          <small>{total ? hits+" / "+total : zh ? "暂无有效样本" : "No samples"}</small>
+          <i><b style={{width:(total ? 100*hits/total : 0)+"%"}}/></i>
+        </Link>)}</div>
+        <small>{zh ? "按检测次数统计。推荐措辞只识别部分中英文句式，引用率排除证据不足的榜单。" :
+          "Per check. Wording uses English and Chinese phrase matching. Citation rates exclude missing evidence."}</small>
+      </section>
+      {data.pairs.length > 0 && <section className="rp-proof">
+        <header><strong>{zh ? "复测时价格一致" : "Price matched on recheck"}</strong><Link to="/app/price-guard">Price Guard →</Link></header>
+        {data.pairs.map((p,i) => <details key={i}><summary>{p.title} · {p.variant} · {p.country} · {p.provider} · {p.before.quote} → {p.current.quote}</summary>
+          {[p.before,p.current].map((x,j) => <article key={j}>
+            <strong>{x.date.slice(0,16)} UTC · Shopify {x.actual} · AI {x.quote}</strong>
+            <p>{x.answer}</p>
+            {x.links.filter(url => /^https?:\/\//i.test(url)).map(link => <a key={link} href={link} target="_blank" rel="noreferrer">{link} </a>)}
+          </article>)}</details>)}
+      </section>}
       {data.startGuide && !dismissed && selected && <section className="rp-guide">
         <div className="rp-row">
           <h2 className="rp-heading">{zh ? "第一次核价" : "Check your first product"}</h2>

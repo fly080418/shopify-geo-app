@@ -7,7 +7,10 @@ export async function recordPriceAudit(shop: string, productId: string, engine: 
   return prisma.$transaction(async tx => {
     // Serialize manual and scheduled checks for the same store, including the first insert.
     await tx.$queryRaw`SELECT "id" FROM "ShopSettings" WHERE "shop" = ${shop} FOR UPDATE`;
-    await tx.priceObservation.create({ data: { shop, engine, status: audit.status } });
+    await tx.priceObservation.create({ data: { shop, engine, status: audit.status,
+      evidence: JSON.stringify({ ...alertScope(shop, productId, engine, audit), title: audit.productTitle,
+        variant: audit.variantLabel, actual: audit.actualPrice, quote: audit.aiClaimedPrice,
+        provider: audit.engineLabel, answer: audit.rawAiAnswer.slice(0, 4000), links: audit.citations, version: 1 }) } });
     if (audit.status !== "PASS" && audit.status !== "PRICE_MISMATCH" && audit.status !== "CURRENCY_MISMATCH")
       return "unverified";
     const scope = alertScope(shop, productId, engine, audit);

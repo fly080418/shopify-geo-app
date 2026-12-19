@@ -105,6 +105,11 @@ async function main() {
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEmail" TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE IF EXISTS ${s}."ShopSettings" ADD COLUMN IF NOT EXISTS "weeklyReportEnabled" BOOLEAN NOT NULL DEFAULT false`,
       `ALTER TABLE IF EXISTS ${s}."ProductGeoRecord" ADD COLUMN IF NOT EXISTS "imageAltText" TEXT NOT NULL DEFAULT ''`,
+      `CREATE TABLE IF NOT EXISTS ${s}."AnswerSample" (
+        "id" TEXT PRIMARY KEY, "shop" TEXT NOT NULL, "question" TEXT NOT NULL,
+        "target" TEXT NOT NULL, "engine" TEXT NOT NULL, "model" TEXT NOT NULL,
+        "answer" TEXT NOT NULL, "evidence" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+      `CREATE INDEX IF NOT EXISTS "AnswerSample_shop_createdAt_idx" ON ${s}."AnswerSample"("shop","createdAt")`,
       `CREATE TABLE IF NOT EXISTS ${s}."RankHistory" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "shop" TEXT NOT NULL,
@@ -195,6 +200,8 @@ async function main() {
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "recheckAt" TIMESTAMP(3)`,
       `ALTER TABLE ${s}."PublicReport" ADD COLUMN IF NOT EXISTS "listedCount" INTEGER`,
       `ALTER TABLE ${s}."PublicReport" ADD COLUMN IF NOT EXISTS "priceJson" TEXT`,
+      `ALTER TABLE ${s}."RankHistory" ADD COLUMN IF NOT EXISTS "evidence" TEXT`,
+      `ALTER TABLE ${s}."PriceObservation" ADD COLUMN IF NOT EXISTS "evidence" TEXT`,
       `ALTER TABLE ${s}."RankHistory" ADD COLUMN IF NOT EXISTS "sourcesJson" TEXT`,
       `CREATE INDEX IF NOT EXISTS "PublicReport_createdAt_idx" ON ${s}."PublicReport"("createdAt")`,
       `ALTER TABLE ${s}."HallucinationAlert" ADD COLUMN IF NOT EXISTS "productId" TEXT NOT NULL DEFAULT ''`,
@@ -235,6 +242,7 @@ async function main() {
       "ApiUsage",
       "WatchTarget",
       "Session",
+      "AnswerSample",
       "PriceObservation",
       "ShopSettings",
       "ProductGeoRecord",

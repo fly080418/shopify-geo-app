@@ -88,7 +88,22 @@ model ProductGeoRecord {
   @@index([shop, isOptimized, updatedAt])
 }
 
+model AnswerSample {
+  id String @id @default(cuid())
+  shop String
+  question String
+  target String
+  engine String
+  model String
+  answer String
+  evidence String
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
 model RankHistory {
+  evidence String?
   id            String   @id @default(cuid())
   shop          String
   keyword       String
@@ -265,6 +280,7 @@ model RankWatch {
 }
 
 model PriceObservation {
+  evidence String?
   id        String   @id @default(cuid())
   shop      String
   engine    String

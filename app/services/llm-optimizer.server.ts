@@ -414,6 +414,7 @@ export interface LiveAiRankResult {
   brandOrDomain: string;
   yourRank: number | null;
   engineLabel: string;
+  evidence?: { model: string; links: string[]; search: string; version: number; answer: string };
   isLiveWebSearch: boolean;
   summary: string;
   rawAnswer: string;
@@ -458,6 +459,7 @@ async function checkGoogleAiOverviewRank(params: {
     brandOrDomain: params.brandOrDomain,
     yourRank,
     engineLabel: aio.engineLabel,
+    evidence: { model: aio.engineLabel, links: aio.hasOverview ? refs.map(r => r.link) : [], search: "overview", version: 1, answer: aio.text },
     isLiveWebSearch: true,
     summary: aio.hasOverview ? aio.text.slice(0, 300) : "Google returned no AI Overview for this query.",
     rawAnswer: aio.text.slice(0, 1500),
@@ -487,6 +489,7 @@ async function checkGoogleAiOverviewRank(params: {
  * 并结合商家当前店铺目录拆解与 Top 3 竞品的差距及可执行优化方案
  */
 export async function checkLiveAiRank(params: {
+  natural?: boolean;
   usageShop?: string;
   query: string;
   brandOrDomain: string;
@@ -559,7 +562,7 @@ export async function checkLiveAiRank(params: {
   }
 
 
-  const prompt = `A real shopper is searching for: "${params.query}".
+  const prompt = params.natural ? params.query : `A real shopper is searching for: "${params.query}".
 Search the live web and list, in descending order of recommendation, the top 10 brands/products you would recommend right now (completely unbiased by the merchant's store).
 Return ONLY valid JSON (no markdown fences) with this exact structure:
 {
@@ -594,7 +597,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
         {
           role: "system",
           content:
-            "You are a live shopping search engine. Always return strict JSON only without markdown fences.",
+            params.natural ? "Answer the shopper’s question directly in their language. Cite sources when available." : "You are a live shopping search engine. Always return strict JSON only without markdown fences.",
         },
         { role: "user", content: prompt },
       ],
@@ -623,7 +626,7 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     }
   };
   if (Array.isArray(data.citations)) data.citations.forEach(addCite);
-  if (Array.isArray(data.search_results)) data.search_results.forEach((r) => addCite(r?.url));
+  // Search candidates alone are not citations.
   const msgAnnotations = data.choices?.[0]?.message?.annotations;
   if (Array.isArray(msgAnnotations)) {
     msgAnnotations.forEach((a) => {
@@ -631,7 +634,20 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
       addCite(a?.url);
     });
   }
-  const rawContent = (data.choices?.[0]?.message?.content || "{}")
+  const answer = data.choices?.[0]?.message?.content?.trim();
+  if (!answer) throw new Error("No answer returned. Please retry.");
+  const reported = (data as { model?: string }).model;
+  const evidence = { model: typeof reported === "string" && reported || model, answer: answer.slice(0, 32000),
+    links: Array.from(citationSet), version: 1,
+    search: Array.isArray(data.search_results) && data.search_results.length ? "results returned" : "unconfirmed" };
+  engineLabel = engineLabel.replace(/^Live /, "").replace(" Web Search", "").replace(/\(.*\)$/, "(" + evidence.model + ")");
+  if (params.natural) {
+    if (answer.length > 32000) throw new Error("Answer too long to verify. Try a narrower question.");
+    return { query: params.query, brandOrDomain: params.brandOrDomain, engineLabel, evidence,
+      yourRank: null, isLiveWebSearch: evidence.search !== "unconfirmed", summary: "", rawAnswer: answer,
+      citations: evidence.links.slice(0,8), topResults: [], competitorGaps: [], optimizationSteps: [] };
+  }
+  const rawContent = answer
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
     .replace(/\s*```$/, "")
@@ -650,7 +666,10 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     optimizationSteps?: string[];
   };
 
-  const topResults: LiveRankItem[] = (parsed.topResults || [])
+  if (!Array.isArray(parsed.topResults) || !parsed.topResults.length ||
+    parsed.topResults.some(item => !item || typeof item.brand !== "string" || !item.brand.trim()))
+    throw new Error("No usable shortlist returned. Please retry.");
+  const topResults: LiveRankItem[] = parsed.topResults
     .slice(0, 10)
     .map((item, idx) => ({
       rank: idx + 1,
@@ -668,7 +687,8 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     brandOrDomain: params.brandOrDomain,
     yourRank,
     engineLabel,
-    isLiveWebSearch,
+    evidence,
+    isLiveWebSearch: isLiveWebSearch && evidence.search !== "unconfirmed",
     summary: String(parsed.summary || ""),
     rawAnswer: raw.slice(0, 1500),
     citations,
@@ -835,6 +855,9 @@ export async function auditAiHallucination(params: {
       choices?: Array<{ message?: { content?: string; annotations?: Array<{ url_citation?: { url?: string } }> } }>;
       citations?: string[];
     };
+    const reportedModel = (data as { model?: string }).model;
+    engineLabel = engineLabel.replace(/^Live /, "").replace(" Web Search", "")
+      .replace(/\(.*\)$/, "(" + (typeof reportedModel === "string" && reportedModel || model) + ")");
     rawAiAnswer = String(data.choices?.[0]?.message?.content || "").trim();
     citations = Array.isArray(data.citations)
       ? data.citations

@@ -7,11 +7,12 @@ export function storeCitation(sources: string[], domain: string) {
     } catch { return ""; }
   };
   const target = host(domain.includes("://") ? domain : "https://" + domain);
-  if (!target) return null;
-  return sources.some(source => {
+  if (!target || !sources.some(host)) return null;
+  const found = sources.some(source => {
     const name = host(source);
     return name === target || name.endsWith("." + target);
   });
+  return found || (sources.every(host) ? false : null);
 }
 
 export function weeklyActivity(rows: { createdAt: Date; storeCited: boolean | null }[],
