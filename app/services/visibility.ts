@@ -53,3 +53,20 @@ export function priceImpact(rows: { status: string; createdAt: Date; engine: str
   };
   return [period(1), period(0)];
 }
+
+export function priceWeek(rows: { createdAt: Date; status: string }[], now: Date) {
+  const day = 86400000;
+  const today = Math.floor(now.getTime() / day) * day;
+  const days = Array.from({ length: 7 }, (_, i) => ({
+    date: new Date(today - (6 - i) * day).toISOString().slice(5, 10), match: 0, mismatch: 0, unknown: 0,
+  }));
+  for (const row of rows) {
+    const bucket = days[6 + Math.floor((+row.createdAt - today) / day)];
+    if (!bucket || row.createdAt > now) continue;
+    if (row.status === "PASS") bucket.match++;
+    else if (row.status === "PRICE_MISMATCH" || row.status === "CURRENCY_MISMATCH") bucket.mismatch++;
+    else bucket.unknown++;
+  }
+  const count = (d: typeof days[number]) => d.match + d.mismatch + d.unknown;
+  return { days, peak: Math.max(1, ...days.map(count)), total: days.reduce((sum, d) => sum + count(d), 0) };
+}

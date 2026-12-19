@@ -131,3 +131,16 @@ body { margin: 0; }
 #free-tools .lp-example{background:linear-gradient(130deg,#1a2044,#463798);color:white}
 #free-tools .lp-example p{color:#eceafa}
 #free-tools .lp-example small{color:#8ef6d4}
+
+.signal-hero{background:radial-gradient(ellipse at 82% 108%,#624bdf,transparent 57%),radial-gradient(ellipse at 85% -16%,#27696c,transparent 48%),#10152e}
+.signal-field{stroke:#c5baff50}
+.proof-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#eff0f8;padding:4px;border-radius:12px;margin-top:16px}
+.proof-switch button{background:none;border:0;color:#535b77;font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:9px 3px;border-radius:9px}
+.proof-switch button[aria-pressed=true]{color:#4633b5;background:white;box-shadow:0 2px 6px #171c4517}
+.proof-warning[data-match=true]{background:#dcf8ed;color:#08614f}
+.proof-values[data-match=true] div+div strong{color:#08745d}
+@media(prefers-reduced-motion:no-preference){
+  .signal-field{animation:rp-drift 12s ease-in-out infinite alternate}
+  .proof-warning,.proof-values strong{transition:background .3s,color .3s}
+  @keyframes rp-drift{to{transform:translateX(-2%) scale(1.07)}}
+}

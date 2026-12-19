@@ -707,3 +707,15 @@ test("deployment and Shopify configuration all request knowledge base access", (
     assert.match(readFileSync(new URL("../" + file, import.meta.url), "utf8"), /\bread_metaobjects\b/, file);
   }
 });
+
+import { priceWeek } from "../app/services/visibility.ts";
+test("dashboard buckets checks by UTC day without treating unknowns as mismatches", () => {
+  const now = new Date("2026-12-19T01:00Z");
+  const week = priceWeek(["12T23:59", "13T00:00", "19T00:00", "19T00:01", "19T02:00"].map((stamp,i) => ({
+    createdAt: new Date("2026-12-" + stamp + "Z"), status: ["PASS","PASS","CURRENCY_MISMATCH","INCONCLUSIVE","PASS"][i],
+  })), now);
+  assert.equal(week.total, 3);
+  assert.equal(week.days[0].match, 1);
+  assert.deepEqual(week.days[6], { date: "12-19", match: 0, mismatch: 1, unknown: 1 });
+  assert.equal(priceWeek([], now).total, 0);
+});

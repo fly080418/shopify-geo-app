@@ -1,3 +1,4 @@
+import { priceDifference, priceWeek } from "../services/visibility";
 import { markOnce, dashboardVisit } from "../services/merchant-metrics";
 import { auditPriorities, auditSummary } from "../services/dashboard";
 import { OrderAttribution } from "../components/OrderAttribution";
@@ -159,6 +160,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     botGoogle,
   };
 
+  const overviewTime = new Date();
+  const weekStart = new Date(overviewTime);
+  weekStart.setUTCHours(0, 0, 0, 0);
+  weekStart.setUTCDate(weekStart.getUTCDate() - 6);
+  const range = { gte: weekStart, lte: overviewTime };
+  const [activity, closedWeek] = url.pathname.endsWith("/optimizer") ? [[], 0] as const : await Promise.all([
+    prisma.priceObservation.findMany({ where: { shop, createdAt: range }, select: { createdAt: true, status: true } }),
+    prisma.hallucinationAlert.count({ where: { shop, fixed: true, resolvedAt: range } }),
+  ]);
   let alertsUnavailable = false;
   let openPriceAlertsCount = 0;
   let openPriceAlerts: Array<{
@@ -174,7 +184,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       prisma.hallucinationAlert.findMany({
         where: { shop, fixed: false },
         orderBy: { createdAt: "desc" },
-        take: 3,
+        take: 1,
         select: {
           id: true,
           productTitle: true,
@@ -199,7 +209,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     aiTraffic,
     watched: await prisma.watchTarget.count({ where: { shop, enabled: true } }),
     digestNextAt: settings.digestNextAt,
-    closedWeek: await prisma.hallucinationAlert.count({ where: { shop, fixed: true, resolvedAt: { gte: new Date(Date.now() - 7 * 86400000) } } }),
+    closedWeek, week: priceWeek([...activity], overviewTime),
     openPriceAlertsCount,
     openPriceAlerts,
     hasLlmsTxt: Boolean(settings.llmsTxtContent),
@@ -1020,26 +1030,52 @@ export default function GeoDashboard() {
       </div>
 
       <nav className="rp-shortcuts" aria-label={zh ? "常用功能" : "Quick access"}>
-        {data.optimizer && <Link to="/app">{zh ? "返回总览" : "Overview"}</Link>}
-        <Link to="/app/price-guard">{zh ? "核对 AI 报价" : "Price Guard"}</Link>
-        <Link to="/app/citation">{zh ? "查推荐排名" : "AI Visibility"}</Link>
-        <Link to="/app/competitors">{zh ? "竞品分析" : "Competitors"}</Link>
-        {!data.optimizer && <Link to="/app/optimizer">{zh ? "商品优化" : "Product Optimizer"}</Link>}
-        <Link to="/app/reports">{zh ? "报告中心" : "Reports"}</Link>
-        <Link to="/app/billing">{zh ? "设置与订阅" : "Settings & billing"}</Link>
+        {[
+          ["/app/price-guard", zh ? "报价监控" : "Price Guard", "M12 3 4 6v6q0 5 8 9 8-4 8-9V6z M9 12l2 2 4-5"],
+          ["/app/citation", zh ? "AI 可见度" : "AI Visibility", "M2 12Q12-3 22 12 12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"],
+          ["/app/competitors", zh ? "竞品分析" : "Competitors", "M4 19V9h4v10zM10 19V4h4v15zM16 19v-7h4v7z"],
+          data.optimizer ? ["/app", zh ? "返回总览" : "Overview", "M4 12h16M11 5l-7 7 7 7"] :
+            ["/app/optimizer", zh ? "商品优化" : "Optimizer", "M12 3l9 5v9l-9 5-9-5V8zM3 8l9 5 9-5M12 13v9M7 6l9 5"],
+          ["/app/reports", zh ? "报告中心" : "Reports", "M4 4v16h16M7 15l4-5 3 2 6-7M16 5h4v4"],
+          ["/app/billing", zh ? "设置与订阅" : "Settings & billing", "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"],
+        ].map(([to,label,path]) => <Link key={to} to={to}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={path}/></svg>{label}
+        </Link>)}
       </nav>
 
       {!data.optimizer && <>
-      <section className="rp-priority">
-        <div><small>{zh ? "今日重点 · AI 报价" : "TODAY · AI PRICE CHECKS"}</small>
-          <h2>{data.alertsUnavailable ? (zh ? "无法读取报价提醒" : "Price alerts unavailable") : data.openPriceAlertsCount ? (zh ? "待复查报价 " : "Prices to review · ") + data.openPriceAlertsCount :
-            data.watched ? (zh ? "暂无待处理报价异常" : "No open price alerts") : (zh ? "先核对一件商品的 AI 报价" : "Check what AI quotes for one product")}</h2>
-          <p>{data.openPriceAlerts[0]?.productTitle || (zh ? "监控中的报价 " : "Monitored offers · ") + data.watched}</p>
+      <section className="rp-radar">
+        <svg className="rp-radar-art" viewBox="0 0 780 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          {Array.from({length: 24}, (_,i) => <ellipse key={i} cx="500" cy="142" rx={124+i*11} ry={60+i*6} transform={"rotate(" + (-38+i*1.45) + " 500 142)"}/>)}
+        </svg>
+        <div className="rp-radar-copy">
+          <span className="rp-eyebrow">{zh ? "AI 报价监控" : "Price Guard"}</span>
+          <h2>{data.alertsUnavailable ? (zh ? "无法读取报价提醒" : "Price alerts unavailable") :
+            data.openPriceAlertsCount ? (zh ? data.openPriceAlertsCount + " 条报价待复查" :
+            data.openPriceAlertsCount + (data.openPriceAlertsCount === 1 ? " price needs review" : " prices need review")) :
+            data.watched ? (zh ? "暂无待处理的错价" : "No open price alerts") : (zh ? "AI 报对了你的商品价格吗？" : "Is AI quoting the right price?")}</h2>
+          <p>{data.openPriceAlertsCount ? (zh ? "核对原始回答和引用来源，修正后安排复测。" : "Inspect the original quote and its sources, then schedule a recheck.") :
+            (zh ? "核对相同商品规格和市场下的店铺售价与 AI 报价。" : "Compare your Shopify offer with an AI quote for the same variant and market.")}</p>
+          <div className="rp-radar-actions">
+            <Link to={data.openPriceAlertsCount ? "/app/price-guard#open-offers" : "/app/price-guard"}>
+              {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review prices") : (zh ? "核对报价" : "Check a price")} →</Link>
+            <Link to="/app/reports">{zh ? "查看效果报告" : "View impact"} ↗</Link>
+          </div>
         </div>
-        <div><Link className="rp-btn-primary" to={data.openPriceAlertsCount ? "/app/price-guard#open-offers" : "/app/price-guard"}>
-          {data.openPriceAlertsCount ? (zh ? "查看差异 →" : "Review differences →") : (zh ? "核对报价 →" : "Check prices →")}</Link>
-          <Link to="/app/reports">{zh ? "近 7 天复查关闭 " : "Verified closed in 7 days · "}{data.closedWeek} →</Link>
-        </div>
+        {data.openPriceAlerts.map(alert => <div key={alert.id} className="rp-quote">
+          <div><b>{zh ? "最近的未解决提醒" : "Latest open alert"}</b><span>{alert.engine}</span></div>
+          <h3>{alert.productTitle}</h3>
+          <div className="rp-compare">
+            <div>Shopify<strong>{alert.verifiedValue}</strong></div>
+            <div>{zh ? "AI 报价" : "AI quote"}<strong>{alert.aiClaimedValue}</strong></div>
+          </div>
+          <p>{zh ? "报价差异" : "Difference"} <b>{priceDifference(alert.verifiedValue, alert.aiClaimedValue) ?? (zh ? "需核对" : "Review required")}</b></p>
+        </div>)}
+        {!data.openPriceAlerts.length && <div className="rp-quote">
+          <div><b>{zh ? "监控范围" : "Monitoring coverage"}</b><span>Shopify</span></div>
+          <h3>{data.watched} {zh ? "个监控中的报价" : data.watched === 1 ? "monitored offer" : "monitored offers"}</h3>
+          <p>{zh ? "近 7 天复查关闭" : "Verified closed · 7 days"} <b>{data.closedWeek}</b></p>
+        </div>}
       </section>
       {data.startGuide && !dismissed && selected && <section className="rp-guide">
         <div className="rp-row">
@@ -1096,33 +1132,22 @@ export default function GeoDashboard() {
         )}
 
       <div className="rp-overview">
-        <section className="rp-health">
-          <svg className="rp-waves" viewBox="0 0 800 260" preserveAspectRatio="none" aria-hidden="true">
-            {Array.from({ length: 28 }, (_, i) =>
-              <path key={i} d={"M0 " + (260 + i * 4) + " C320 " + (260 - i * 7) + " 370 " + (-120 + i * 15) + " 800 " + (87 + i * 5)} />)}
-          </svg>
-          <div>
-            <span className="rp-kicker">{zh ? "本页商品诊断" : "Catalog health · current page"}</span>
-            {data.catalogFailed ? <h2 role="alert">{zh ? "商品加载失败，请刷新重试" : "Could not load products. Refresh to retry."}</h2> :
-              summary.average === null ? <h2>{zh ? "本页暂无商品" : "No products on this page"}</h2> :
-              <h2>{zh ? priorities.length + " 件商品需要复查" :
-                priorities.length === 1 ? "1 product needs review" : priorities.length + " products need review"}</h2>}
-            <p>{zh ? "共 " + data.products.length + " 件商品 · 评分衡量资料完整度，不代表 AI 排名。" :
-              data.products.length + " products on this page. The score measures data completeness, not AI rankings."}</p>
-            {!data.catalogFailed && summary.average !== null && <a href="#product-audit" onClick={() => {
-              setSelectedTab("all"); setSearchQuery("");
-            }}>{zh ? "查看所有商品" : "View all products"} <span aria-hidden="true">→</span></a>}
-          </div>
-          {summary.average !== null && !data.catalogFailed && <div className="rp-gauge">
-            <svg viewBox="0 0 160 160" aria-hidden="true">
-              <circle cx="80" cy="80" r="74" stroke="#ffffff55" strokeWidth="5" strokeDasharray="1 4.81"/>
-              <circle cx="80" cy="80" r="63" stroke="#ffffff24" strokeWidth="9"/>
-              <circle cx="80" cy="80" r="63" stroke="#a3f3db" strokeWidth="9" pathLength="100"
-                strokeDasharray={summary.average + " 100"} strokeLinecap={summary.average ? "round" : "butt"} transform="rotate(-90 80 80)"/>
-            </svg>
-            <strong>{summary.average}</strong><span>/ 100</span>
-          </div>}
-        </section>
+        <div className="rp-pulse-stats">
+          <a href="#product-audit" onClick={() => { setSelectedTab("all"); setSearchQuery(""); }}>
+            <span>{zh ? "本页资料完整度" : "Page completeness"}</span>
+            <strong>{data.catalogFailed ? "—" : summary.average ?? "—"}<small> / 100</small></strong>
+            {summary.average !== null && !data.catalogFailed && <svg viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="24" r="19" stroke="#e8e9f5"/><circle cx="24" cy="24" r="19" stroke="#6652e8"
+                pathLength="100" strokeDasharray={summary.average + " 100"} transform="rotate(-90 24 24)"/>
+            </svg>}
+          </a>
+          <a href="#product-audit" onClick={() => { setSelectedTab("all"); setSearchQuery(""); }}>
+            <span>{zh ? "本页需复查商品" : "Review on this page"}</span>
+            <strong>{data.catalogFailed ? "—" : priorities.length}<small> / {data.products.length}</small></strong>
+          </a>
+          <Link to="/app/price-guard"><span>{zh ? "监控中的报价" : "Monitored offers"}</span><strong>{data.watched}</strong></Link>
+          <Link to="/app/reports"><span>{zh ? "近 7 天复查关闭" : "Verified closed · 7d"}</span><strong>{data.closedWeek}</strong></Link>
+        </div>
         <div className="rp-worklist">
           <section>
             <h2>{zh ? "优先处理" : "Review first"}</h2>
@@ -1142,26 +1167,25 @@ export default function GeoDashboard() {
               <ul>{summary.issues.map(([issue, count]) => <li key={issue}>{count} × {issue}</li>)}</ul>
             </details>}
           </section>
-          <section className="rp-quotes">
-            <svg width="38" height="38" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" aria-hidden="true">
-              <path d="M12 3 4 6v6q0 5 8 9 8-4 8-9V6Z"/><path d="m8 12 3 3 5-6"/>
-            </svg>
-            <h2>{data.openPriceAlertsCount
-              ? (zh ? "待复查报价 · " : "Open price alerts · ") + data.openPriceAlertsCount
-              : data.watched ? (zh ? "暂无待处理错价" : "No open price alerts")
-                : (zh ? "核对首件商品报价" : "Check your first product price")}</h2>
-            {data.openPriceAlerts.length ? (
-              <ul className="rp-price-list">
-                {data.openPriceAlerts.map(alert => <li key={alert.id}>
-                  <strong>{alert.productTitle}</strong>
-                  <div>Shopify <b>{alert.verifiedValue}</b> · {alert.engine} <b>{alert.aiClaimedValue}</b></div>
-                </li>)}
-              </ul>
-            ) : <p>{zh ? "对比 Shopify 售价与 AI 报价，查看引用来源。仅覆盖已检查的商品。" :
-              "Compare AI quotes with Shopify prices and inspect sources. Alerts cover checked products only."}</p>}
-            <Link className="rp-btn-secondary" to="/app/price-guard">
-              {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review alerts") : (zh ? "检查报价" : "Check prices")} →
-            </Link>
+          <section className="rp-week">
+            <div className="rp-row"><h2>{zh ? "报价检测" : "Price checks"} · {data.week.total}</h2>
+              <Link to="/app/reports">{zh ? "报告" : "Reports"} ↗</Link></div>
+            <p>{zh ? "近 7 天 · UTC" : "Last 7 days · UTC"}</p>
+            {data.week.total > 0 ? <>
+              <div className="rp-week-bars">
+                {data.week.days.map(d => <div key={d.date} tabIndex={0} role="img"
+                  aria-label={d.date + " · " + (zh ? "一致 " : "Matched ") + d.match + (zh ? " · 异常 " : " · Mismatch ") + d.mismatch + (zh ? " · 未确认 " : " · Unknown ") + d.unknown}>
+                  <span className="rp-week-tip" aria-hidden="true">{d.date} · {zh ? "一致" : "Matched"} {d.match} · {zh ? "异常" : "Mismatch"} {d.mismatch} · {zh ? "未确认" : "Unknown"} {d.unknown}</span>
+                  <b>{d.match + d.mismatch + d.unknown}</b>
+                  <div>{[d.match,d.mismatch,d.unknown].map((value,i) => <i key={i} style={{ height: (100 * value / data.week.peak) + "%" }}/>)}</div>
+                  <small>{d.date}</small>
+                </div>)}
+              </div>
+              <div className="rp-week-key"><span>{zh ? "一致" : "Matched"}</span><span>{zh ? "异常" : "Mismatch"}</span><span>{zh ? "未确认" : "Unknown"}</span></div>
+            </> : <div className="rp-week-empty">
+              <p>{zh ? "近 7 天还没有报价检测。完成检测后，这里将按天显示结果。" : "No checks in the last seven days. Run a price check to start tracking matches and discrepancies."}</p>
+              <Link to="/app/price-guard">{zh ? "核对报价" : "Check a price"} →</Link>
+            </div>}
           </section>
         </div>
         {!remaining && <div role="status" className="rp-row">

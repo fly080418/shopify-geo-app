@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { freeTools } from "../services/free-tools";
 import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -95,6 +96,7 @@ const jsonLd = (SITE_URL: string) => ({
 });
 
 export default function LandingPage() {
+  const [rechecked, setRechecked] = useState(false);
   const { listing, origin } = useLoaderData<typeof loader>();
   const steps = [
     {
@@ -148,7 +150,7 @@ export default function LandingPage() {
         <header className="lp-nav">
           <Link to="/" className="lp-brand"><span className="lp-mark" aria-hidden="true">R</span>RankPulse</Link>
           <nav className="lp-links" aria-label="Main">
-            <a href="#tools">Tools</a>
+            <a href="#free-tools">Free tools</a>
             <Link to="/sample-report">Sample report</Link>
             <Link to="/ai-price-error-index">Price index</Link>
             <Link to="/check?utm_source=landing" className="launch-link">Free check →</Link>
@@ -171,7 +173,11 @@ export default function LandingPage() {
           </div>
           <div className="proof-shell">
             <div className="proof-card">
-              <div className="proof-line"><b>Price check</b><span>Example report</span></div>
+              <div className="proof-line"><b>Price Guard</b><span>Interactive example</span></div>
+              <div className="proof-switch" role="group" aria-label="Example observation">
+                <button type="button" aria-pressed={!rechecked} onClick={() => setRechecked(false)}>Initial check</button>
+                <button type="button" aria-pressed={rechecked} onClick={() => setRechecked(true)}>After recheck</button>
+              </div>
               <div className="proof-product">
                 <svg viewBox="0 0 80 80" width="66" height="66" fill="none" aria-hidden="true">
                   <defs>
@@ -188,11 +194,13 @@ export default function LandingPage() {
                 </svg>
                 <div><strong>Studio headphones</strong><small>Midnight · US market</small></div>
               </div>
-              <div className="proof-values">
+              <div className="proof-values" data-match={rechecked}>
                 <div>Shopify price<strong>$129</strong></div>
-                <div>AI quote<strong>$159</strong></div>
+                <div>AI quote<strong>{rechecked ? "$129" : "$159"}</strong></div>
               </div>
-              <div className="proof-warning"><b>↑ $30 above store price</b><span>Mismatch</span></div>
+              <div className="proof-warning" data-match={rechecked} aria-live="polite">
+                <b>{rechecked ? "✓ Matches store price" : "↑ $30 above store price"}</b><span>{rechecked ? "Verified" : "Mismatch"}</span>
+              </div>
               <Link to="/sample-report?utm_source=landing&utm_medium=hero">Explore a sample report <span>↗</span></Link>
             </div>
           </div>
