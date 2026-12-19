@@ -1,0 +1,53 @@
+app/routes/sitemap[.]xml.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1-3
+shopify.app.staging.toml
+  s_a72616805f5a9d::t_fc145ca1324ed1 32-35
+app/services/site-url.ts
+  s_a72616805f5a9d::t_fc145ca1324ed1 1-12
+app/services/check.server.ts
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,69
+app/routes/_index.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,16-17,47,50,98,101,147
+app/services/mailer.server.ts
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,82,130,139,176,180
+app/routes/sample-report.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,7-10
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_441df1590e342f 143-151,548
+app/routes/report.$id.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,19,73
+  s_a72616805f5a9d::t_441df1590e342f 36
+app/routes/app.studio.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,245
+app/routes/robots[.]txt.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1-3
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_441df1590e342f 211-227
+app/routes/ai-price-error-index.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,11-12,47,83
+app/routes/check.tsx
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,9,37-40,44,48,52,61,67,71,561,667
+app/shopify.server.ts
+  s_a72616805f5a9d::t_fc145ca1324ed1 1,32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "70f10668e18b650ffa51a3780cc560d3f553ab90",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fly080418 <fly070418@gmail.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":97,"deletions":72}},
+        "stats_total_additions": 97,
+        "stats_total_deletions": 72
+      }
+    }
+  }
+}
