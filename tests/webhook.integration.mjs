@@ -75,6 +75,13 @@ globalThis.fetch = async (input, init) => {
     });
   }
   assert.equal(host, shop);
+  if (new URL(request.url).pathname === "/admin/oauth/access_token") {
+    const grant = await request.json();
+    assert.equal(grant.grant_type, "urn:ietf:params:oauth:grant-type:token-exchange");
+    assert.equal(grant.expiring, "1");
+    return Response.json({ access_token: "local-token", scope: "read_products,write_products,write_app_proxy,read_metaobjects",
+      expires_in: 3600, refresh_token: "local-refresh", refresh_token_expires_in: 86400 });
+  }
   const { query, variables } = await request.json();
   if (query.includes("VerifyPack")) {
     assert.match(variables.id, /^gid:\/\/shopify\/AppPurchaseOneTime\/\d+$/);
@@ -206,15 +213,29 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
         headers: { "x-cron-secret": secret },
       }),
     });
-  await db.session.create({
-    data: {
-      id: "offline_" + shop,
-      shop,
-      state: "",
-      isOnline: false,
-      accessToken: "local-token",
-      scope: "read_products,write_products",
-    },
+  await t.test("embedded entry uses App Bridge and exchanges a test session without cookies", async () => {
+    const params = new URLSearchParams({ shop, embedded: "1", host: Buffer.from(shop + "/admin").toString("base64") });
+    const launch = await routes["routes/_index"].module.loader({
+      request: new Request("https://test.invalid/?" + params),
+    }).catch(error => error);
+    assert.equal(launch.headers.get("location"), "/app?" + params);
+    assert.match(launch.headers.get("cache-control"), /no-store/);
+    const load = () => routes["routes/app"].module.loader({
+      request: new Request("https://test.invalid/app?" + params),
+    });
+    const bounce = await load().catch(error => error);
+    assert.match(bounce.headers.get("location"), /^\/auth\/session-token\?/);
+    const { SignJWT } = await import("jose");
+    const token = await new SignJWT({ dest: "https://" + shop, sid: randomUUID() })
+      .setProtectedHeader({ alg: "HS256" }).setIssuer("https://" + shop + "/admin")
+      .setAudience("local-app").setSubject("123").setIssuedAt().setExpirationTime("1m")
+      .sign(new TextEncoder().encode(process.env.SHOPIFY_API_SECRET));
+    params.set("id_token", token);
+    assert.equal((await load()).status, 200);
+    const session = await db.session.findUniqueOrThrow({ where: { id: "offline_" + shop } });
+    assert.equal(session.refreshToken, "local-refresh");
+    assert.match(session.scope, /read_metaobjects/);
+    assert.equal((await load()).status, 200);
   });
   await db.shopSettings.create({ data: { shop, plan: "PRO", autoOptimize: true } });
   const chargeId = String(Date.now());

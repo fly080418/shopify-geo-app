@@ -10,6 +10,7 @@
     "config:link": "shopify app config link",
     "generate": "shopify app generate",
     "deploy": "shopify app deploy",
+    "jose": "^5.10.0",
     "prisma": "prisma",
     "setup": "prisma generate && prisma migrate deploy",
     "start": "remix-serve ./build/server/index.js",

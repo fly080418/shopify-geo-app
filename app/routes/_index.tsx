@@ -6,7 +6,6 @@ import { Link, useLoaderData, useRouteError } from "@remix-run/react";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { listingUrl } from "../services/acquisition";
 import { boundary } from "@shopify/shopify-app-remix/server";
-import { authenticate } from "../shopify.server";
 import { publicPageHeaders } from "../services/security-headers.server";
 
 import discoveryStyles from "../styles/discovery.css?url";
@@ -38,12 +37,9 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
-  if (url.searchParams.get("shop")) {
-    await authenticate.admin(request);
-    throw redirect(`/app?${url.searchParams.toString()}`);
-  }
-  if (url.searchParams.get("host")) {
-    throw redirect(`/app?${url.searchParams.toString()}`);
+  // Let the embedded route own authentication and App Bridge response headers.
+  if (url.searchParams.has("shop") || url.searchParams.has("host")) {
+    throw redirect("/app" + url.search, { headers: { "Cache-Control": "private, no-store" } });
   }
   return { origin: siteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
 };
