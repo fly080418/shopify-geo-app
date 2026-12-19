@@ -861,6 +861,8 @@ export default function CitationLabPage() {
   const [query, setQuery] = useState(data.initialQuery);
   const initialCheck = [...data.opportunities, ...data.rankHistory].find(row => row.keyword === data.initialQuery);
   const [brandOrDomain, setBrandOrDomain] = useState(initialCheck?.brandOrDomain || data.shop.replace(".myshopify.com", ""));
+  const [answerMode, setAnswerMode] = useState<"quick" | "natural">("quick");
+  const [sampleCount, setSampleCount] = useState(1);
   const [reviewName, setReviewName] = useState("");
   const [engine, setEngine] = useState<CitationEngine>((initialCheck?.engine as CitationEngine) || "perplexity");
   const namedQuestion = namesTarget(query, brandOrDomain);
@@ -894,7 +896,12 @@ export default function CitationLabPage() {
     submit(fd, { method: "post" });
   };
 
-  const handleCheckLiveRank = (natural = false, runs = 1) => {
+  const naturalSelected = engine !== "google_aio" && answerMode === "natural";
+  const queryCost = naturalSelected ? sampleCount : 1;
+  const handleCheckLiveRank = () => {
+    const natural = naturalSelected;
+    const runs = queryCost;
+    if (natural) setReviewName("");
     const fd = new FormData();
     fd.append("intent", "live_rank");
     fd.append("runs", String(runs));
@@ -1494,25 +1501,10 @@ export default function CitationLabPage() {
         </>}
         <div className="rp-panel" id="rank-check">
           <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
-              {isZh
-                ? "AI 回答位置与商品诊断"
-                : "AI answer position & catalog readiness"}
-            </Text>
-            <Text as="p" variant="bodySm" tone="subdued">
-              {isZh ? (
-                <>
-                  已就绪商品：<strong>{data.optimizedCount}</strong> / {data.count} · 点击{" "}
-                  <strong>检查本次回答</strong> 查看最多 10 条推荐或引用；点击{" "}
-                  <strong>店铺 GEO 体检与一键修复</strong> 评估你店铺的 JSON-LD 完整度。
-                </>
-              ) : (
-                <>
-                  Catalog indexed: <strong>{data.optimizedCount}</strong> AI-ready /{" "}
-                  {data.count} total products · Choose <strong>Check answer position</strong> to review up to 10 recommendations or sources, or <strong>Run Catalog Readiness</strong> to audit your store&apos;s JSON-LD.
-                </>
-              )}
-            </Text>
+            <div className="rp-test-heading">
+              <h2>{isZh ? "AI 会推荐你的品牌吗？" : "Does AI recommend your brand?"}</h2>
+              <span>{isZh ? "剩余查询" : "Queries left"} · {data.remainingQueries}</span>
+            </div>
             <Select label={isZh ? "当前引擎" : "Selected engine"} value={engine}
               options={engineChoices.map(([value, name, live, provider]) => ({
                 value, label: live ? name : name + " · " + (provider ? (isZh ? "需配置 " : "Needs ") + provider :
@@ -1545,7 +1537,35 @@ export default function CitationLabPage() {
                 (isZh ? "未识别到目标名。检查是否包含品牌别名或独有型号，以免提示答案。" :
                 "No target name detected. Check for aliases or model names that could hint at the answer.")}</span>
             </div>}
+            {engine === "google_aio" ? <p>{isZh ? "查看 Google AI 概览中引用的网站。" : "Review websites cited in Google AI Overviews."}</p> :
+              <div className="rp-test-modes" role="group" aria-label={isZh ? "检测方式" : "Test mode"}>
+                <button type="button" aria-pressed={!naturalSelected} onClick={() => setAnswerMode("quick")}>
+                  <strong>{isZh ? "前十候选榜" : "Top 10 shortlist"}</strong>
+                  <span>{isZh ? "要求模型列出最多十个候选，查看品牌位置。" : "Ask for up to ten options and see where your brand ranks."}</span>
+                </button>
+                <button type="button" aria-pressed={naturalSelected} onClick={() => setAnswerMode("natural")}>
+                  <strong>{isZh ? "自然回答" : "Natural answer"}</strong>
+                  <span>{isZh ? "直接问买家原题，核对品牌提及和官网引用。" : "Ask the original question and check mentions and citations."}</span>
+                </button>
+              </div>}
+            {naturalSelected && <div className="rp-sampling">
+              <Select label={isZh ? "回答次数" : "Answers"} value={String(sampleCount)}
+                options={[{label:isZh ? "1 次" : "Once",value:"1"},{label:isZh ? "3 次" : "Three times",value:"3"}]}
+                onChange={value => setSampleCount(Number(value))} />
+              <span>{isZh ? "用品牌名跟踪正文。每条成功回答扣 1 次查询，重复检测可查看结果是否稳定。" :
+                "Use a brand name for text mentions. Each successful answer costs one query. Repeat to check consistency."}</span>
+            </div>}
+            {queryCost > data.remainingQueries && <p role="status">{isZh ? "剩余次数不足，请减少回答次数或查看套餐。" :
+              "Not enough queries. Reduce the sample count or review your plan."} <Link to="/app/billing">{isZh ? "查看套餐" : "View plans"}</Link></p>}
             <InlineStack gap="300">
+              <Button variant="primary" loading={isSubmitting && activeIntent === "live_rank"}
+                disabled={isSubmitting || !query.trim() || !brandOrDomain.trim() || queryCost > data.remainingQueries}
+                onClick={handleCheckLiveRank}>
+                {(engine === "google_aio" ? (isZh ? "查看概览来源" : "Check overview sources") :
+                  naturalSelected ? (isZh ? "获取自然回答" : "Get natural answers") : (isZh ? "检测前十候选" : "Check shortlist")) +
+                  (isZh ? " · " + queryCost + " 次查询" : " · " + queryCost + (queryCost === 1 ? " query" : " queries"))}
+              </Button>
+
               <Button disabled={isSubmitting || !query.trim() || !brandOrDomain.trim() ||
                 data.searches.some(s => s.keyword === query.trim() && s.brandOrDomain === brandOrDomain.trim() && s.engine === engine)}
                 onClick={() => submit({ intent: "search_save", query, brandOrDomain, engine }, { method: "post" })}>
@@ -1553,29 +1573,11 @@ export default function CitationLabPage() {
               </Button>
               {actionData && "searchSaved" in actionData && <span role="status">{isZh ? "已收藏。付费套餐可开启监控。" : "Search saved. Paid plans can enable checks."}</span>}
               <Button
-                variant="primary"
-                loading={isSubmitting && activeIntent === "live_rank"}
-                disabled={isSubmitting || !query.trim() || !brandOrDomain.trim()}
-                onClick={() => handleCheckLiveRank()}
-              >
-                {engine === "google_aio" ? (isZh ? "概览来源（1 次）" : "Overview sources (1 query)") :
-                  (isZh ? "前十候选榜（1 次）" : "Top 10 shortlist (1 query)")}
-              </Button>
-              {engine !== "google_aio" && <Button disabled={isSubmitting || !query.trim() || !brandOrDomain.trim()}
-                onClick={() => handleCheckLiveRank(true)}>
-                {isZh ? "自然回答（1 次）" : "Natural answer (1 query)"}
-              </Button>}
-              {engine !== "google_aio" && <Button disabled={isSubmitting || !query.trim() || !brandOrDomain.trim() || data.remainingQueries < 3}
-                onClick={() => handleCheckLiveRank(true, 3)}>{isZh ? "自然回答 × 3（3 次）" : "Repeat natural × 3 (3 queries)"}</Button>}
-              <span style={{flexBasis:"100%",color:"#526078"}}>{isZh ? "自然回答只发送买家原题。请用品牌名跟踪正文提及，官网引用单独统计。" :
-                "Natural answers use the original question. Track a brand name for text mentions. Website citations are separate."}</span>
-
-              <Button
                 loading={isSubmitting && activeIntent === "simulate"}
                 disabled={isSubmitting || !query.trim()}
                 onClick={handleRun}
               >
-                {isZh ? "✦ 店铺 GEO 体检与一键修复" : "✦ Run Store GEO Readiness & Auto-Fix"}
+                {isZh ? "店铺体检（1 次查询）" : "Catalog audit (1 query)"}
               </Button>
             </InlineStack>
           </BlockStack>
