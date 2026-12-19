@@ -76,19 +76,31 @@ export default function KnowledgeBasePage() {
       title={isZh ? "Knowledge Base 事实核对" : "Knowledge Base Audit"}
       subtitle={
         isZh
-          ? "核对 Shopify Knowledge Base 里 AI 智能体实际能读到的店铺事实：发布状态、与政策页的一致性、过期与冲突"
-          : "Check the store facts AI agents actually read from Shopify's Knowledge Base: publish status, policy-page conflicts, stale dates and gaps"
+          ? "核对知识库事实的发布状态、政策差异和过期内容"
+          : "Review published facts, policy differences and outdated information."
       }
       backAction={{ content: isZh ? "返回仪表盘" : "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
-        <Banner tone="info">
-          <p>
-            {isZh
-              ? "Shopify 已于 2026-10 把 Knowledge Base 内置到后台（Sales channels → Agentic → Knowledge base），独立 App 将于 2027-01-15 下线。AI 智能体通过 Storefront MCP 读取这些事实；只改政策页不会自动同步到已发布的事实。"
-              : "Shopify moved Knowledge Base into the admin (Sales channels → Agentic → Knowledge base) in Oct 2026; the standalone app ends Jan 15, 2027. AI agents read these facts via Storefront MCP — editing a policy page does not automatically update published facts."}
-          </p>
+        <Banner tone="info" title="Sales channels → Agentic → Knowledge base">
+          <BlockStack gap="200">
+            <p>{isZh
+              ? "AI 智能体可通过 Ask MCP 查询已发布的事实。旧版 Storefront MCP 的政策与 FAQ 工具仍使用旧知识库。"
+              : "AI agents can query published facts through Ask MCP. The legacy Storefront MCP policy and FAQ tool still uses the older knowledge base."}</p>
+            <p>{isZh
+              ? "修改政策页后，请核对已发布的事实。Shopify 扫描后可能提出更新建议，但不会自动改写事实。请审核建议，或手动编辑并确认发布状态。"
+              : "After editing a policy page, check the published facts. Shopify may suggest changes after a scan, but it won’t apply them automatically. Review suggestions or edit the facts and confirm publication."}</p>
+            <a href="https://help.shopify.com/en/manual/online-sales-channels/agentic-storefronts/knowledge-base" target="_blank" rel="noopener noreferrer">
+              {isZh ? "查看 Shopify 官方说明 ↗" : "Read Shopify’s guide ↗"}
+            </a>
+          </BlockStack>
         </Banner>
+        <details>
+          <summary>{isZh ? "旧版应用迁移说明（2027 年 1 月 15 日停用）" : "Legacy app migration (retirement on January 15, 2027)"}</summary>
+          <p>{isZh
+            ? "请以旧应用中的事实总数为准。若不超过 1,000 条，Shopify 会自动迁移并发布自定义事实和被商家改写的店铺事实，请抽样核对。超过 1,000 条时，需在停用前手动添加这两类事实。"
+            : "Check the total in the old app. With 1,000 facts or fewer, Shopify transfers and publishes additional facts and store fact overrides automatically. Spot-check the results. Above 1,000, add both types manually before retirement."}</p>
+        </details>
 
         {!audit.ok && audit.error && (
           <Banner tone="critical" title={isZh ? "无法读取 Knowledge Base" : "Could not read Knowledge Base"}>

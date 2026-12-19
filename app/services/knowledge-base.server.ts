@@ -197,7 +197,7 @@ export function auditKnowledgeBaseFacts(
       severity: "fail",
       label: "No Knowledge Base facts found",
       detail:
-        "AI agents querying Shopify's Storefront MCP get no store facts. Review and publish facts under Sales channels > Agentic > Knowledge base.",
+        "This audit found no facts available through Ask MCP. Review and publish facts under Sales channels > Agentic > Knowledge base.",
     });
   }
 
@@ -287,7 +287,7 @@ export function auditKnowledgeBaseFacts(
       severity: "warn",
       label: `${opts?.legacyQaCount} legacy QA-pair metadata entries still exist`,
       detail:
-        "Old Knowledge Base app entries (shopify--qa-pair) can duplicate manual facts. Verify both stay consistent before the Jan 15, 2027 app sunset.",
+        "Compare additional facts and overrides in the old app with Agentic → Knowledge base. Legacy entries alone do not indicate a failed transfer.",
     });
   }
 
