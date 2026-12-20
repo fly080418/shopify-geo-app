@@ -1,0 +1,58 @@
+name = "RankPulse Staging"
+handle = "rankpulse-staging"
+application_url = "https://rankpulse-geo-staging-585472031705.europe-west1.run.app"
+embedded = true
+client_id = "2fad4a2b584c3799e0e18d61a9608a2d"
+
+[build]
+automatically_update_urls_on_dev = true
+
+[access_scopes]
+use_legacy_install_flow = false
+optional_scopes = ["read_orders"]
+scopes = "read_products,write_products,write_app_proxy,read_metaobjects"
+
+[auth]
+redirect_urls = [
+  "https://rankpulse-geo-staging-585472031705.europe-west1.run.app/auth/callback",
+  "https://rankpulse-geo-staging-585472031705.europe-west1.run.app/auth/shopify/callback",
+  "https://rankpulse-geo-staging-585472031705.europe-west1.run.app/api/auth/callback"
+]
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = [ "app/uninstalled" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/subscriptions"
+  topics = [ "app_subscriptions/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/purchases_one_time"
+  topics = [ "app_purchases_one_time/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/products/update"
+  topics = [ "products/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/products/create"
+  topics = [ "products/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/compliance"
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+
+[app_proxy]
+url = "https://rankpulse-geo-staging-585472031705.europe-west1.run.app/proxy/llms"
+subpath = "geo-staging"
+prefix = "apps"
+
+[pos]
+embedded = false
+
+[network_access]
+allowed_sources = []

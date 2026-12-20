@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>RankPulse 一键录屏工具</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #0f172a; color: #fff; gap: 16px; }
+    button { padding: 14px 28px; font-size: 16px; font-weight: 700; border-radius: 10px; border: none; cursor: pointer; }
+    #start { background: #10b981; color: #fff; }
+    #stop { background: #ef4444; color: #fff; display: none; }
+    p { color: #94a3b8; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>RankPulse 极简录屏（停止即自动下载）</h2>
+  <button id="start">开始录制浏览器标签页</button>
+  <button id="stop">停止录制并自动下载视频</button>
+  <p id="status">点击绿色按钮 → 选你的 Shopify 插件标签页 → 录 40 秒后点红色按钮停止</p>
+  <script>
+    let recorder, chunks = [];
+    const startBtn = document.getElementById('start');
+    const stopBtn = document.getElementById('stop');
+    const status = document.getElementById('status');
+
+    startBtn.onclick = async () => {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      chunks = [];
+      recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'rankpulse-demo.webm';
+        a.click();
+        status.textContent = '已自动下载 rankpulse-demo.webm！直接上传到 YouTube 即可！';
+        startBtn.style.display = 'inline-block';
+        stopBtn.style.display = 'none';
+      };
+      stream.getVideoTracks()[0].onended = () => { if (recorder.state !== 'inactive') recorder.stop(); };
+      recorder.start();
+      status.textContent = '正在录制中... 切到 Shopify 插件操作 40 秒，完成后回来点红色停止按钮';
+      startBtn.style.display = 'none';
+      stopBtn.style.display = 'inline-block';
+    };
+
+    stopBtn.onclick = () => {
+      recorder.stop();
+      recorder.stream.getTracks().forEach(t => t.stop());
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+name: RankPulse CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [verify, deploy, rollback]
+        default: verify
+        required: true
+        description: Production operation (main only)
+      confirmation:
+        description: Type rankpulse-geo for production changes
+        type: string
+      revision:
+        description: Existing production revision for rollback
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rankpulse-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rp
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: rankpulse_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rp -d rankpulse_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://rp:local_ci_only@127.0.0.1:5432/rankpulse_ci?schema=rp_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate schema and generate client
+        run: |
+          npx --no-install prisma validate
+          npx --no-install prisma generate
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Check deployment configuration with fixtures
+        shell: pwsh
+        run: ./tests/deploy.test.ps1
+      - name: Test release guards and traffic recovery
+        run: node --test tests/cloud-run.test.mjs
+      - name: Build production server
+        run: npm run build
+      - name: Initialize isolated database and verify repeatable startup
+        run: |
+          npx --no-install prisma db push --skip-generate
+          node scripts/init-db.mjs
+          node scripts/init-db.mjs
+      - name: Queue, quota and schema integration tests
+        run: npm run test:queue
+      - name: Built server and signed webhook integration tests
+        run: npm run test:webhook
+
+  release:
+    needs: verify
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.STAGING_CD_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+       inputs.operation != 'verify' && inputs.confirmation == 'rankpulse-geo' && vars.PRODUCTION_CD_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: ${{ github.event_name == 'push' && 'staging' || 'production' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TARGET: ${{ github.event_name == 'push' && 'staging' || 'production' }}
+      OPERATION: ${{ inputs.operation || 'deploy' }}
+      CONFIRM: ${{ inputs.confirmation }}
+      REVISION: ${{ inputs.revision }}
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'europe-west1' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Reject outdated branch runs
+        if: env.OPERATION == 'deploy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          test "$head" = "$GITHUB_SHA" || { echo "Branch advanced. Deploy its current run."; exit 1; }
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Verify candidate and switch traffic
+        run: node scripts/cloud-run.mjs

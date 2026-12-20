@@ -7,6 +7,7 @@ import { NavMenu } from "@shopify/app-bridge-react";
 import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 import rankpulseStyles from "../styles/rankpulse.css?url";
 import { authenticate } from "../shopify.server";
+import { hardenHeaders } from "../services/security-headers.server";
 
 export const links = () => [
   { rel: "stylesheet", href: polarisStyles },
@@ -25,10 +26,15 @@ export default function AppLayout() {
     <AppProvider isEmbeddedApp apiKey={apiKey}>
       <NavMenu>
         <Link to="/app" rel="home">
-          GEO Dashboard
+          Overview
         </Link>
-        <Link to="/app/llms">llms.txt Setup</Link>
-        <Link to="/app/billing">Plans &amp; Billing</Link>
+        <Link to="/app/price-guard">Price Guard</Link>
+        <Link to="/app/citation">AI Visibility</Link>
+        <Link to="/app/competitors">Competitors</Link>
+        <Link to="/app/optimizer">Product Optimizer</Link>
+        <Link to="/app/studio">Image Studio</Link>
+        <Link to="/app/reports">Reports</Link>
+        <Link to="/app/billing">Settings &amp; Billing</Link>
       </NavMenu>
       <Outlet />
     </AppProvider>
@@ -51,5 +57,5 @@ export function ErrorBoundary() {
 }
 
 export const headers: HeadersFunction = (headersArgs) => {
-  return boundary.headers(headersArgs);
+  return hardenHeaders(boundary.headers(headersArgs));
 };

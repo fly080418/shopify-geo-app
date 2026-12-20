@@ -1,0 +1,315 @@
+import { rankLabel } from "../services/rank-insights";
+import { siteUrl } from "../services/site-url";
+import { useState } from "react";
+import { PublicView, StoreLink } from "../components/PublicMetrics";
+import { listingUrl } from "../services/acquisition";
+import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import { json } from "@remix-run/node";
+import { Link, useLoaderData } from "@remix-run/react";
+import prisma from "../db.server";
+import { publicPageHeaders } from "../services/security-headers.server";
+
+export const meta: MetaFunction<typeof loader> = ({ data }) => {
+  if (!data || !data.found) {
+    return [{ title: "AI Visibility Scorecard Not Found | RankPulse" }];
+  }
+  const { report } = data;
+  const posText = report.position;
+  const title = `${report.storeDomain} AI Visibility Scorecard (${posText}) | RankPulse`;
+  const desc = `${report.engineLabel} observation for "${report.keyword}": ${report.storeDomain} — ${posText}. Check your Shopify store free.`;
+  const origin = new URL(data.shareUrl).origin;
+  const ogImage = `${origin}/og-image`;
+  return [
+    { title },
+    { name: "robots", content: "noindex, nofollow" },
+    { name: "description", content: desc },
+    { property: "og:title", content: title },
+    { property: "og:description", content: desc },
+    { property: "og:type", content: "website" },
+    { property: "og:image", content: ogImage },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: desc },
+    { name: "twitter:image", content: ogImage },
+  ];
+};
+
+export const loader = async ({ params }: LoaderFunctionArgs) => {
+  const id = String(params.id || "").trim();
+  if (!id || id.length > 64) {
+    return json({ found: false as const }, { status: 404 });
+  }
+
+  const row = await prisma.publicReport.findUnique({ where: { id } }).catch(() => null);
+  if (!row) {
+    return json({ found: false as const }, { status: 404 });
+  }
+
+  let top3: Array<{ rank: number; brand: string; reason: string }> = [];
+  try {
+    const parsed = JSON.parse(row.top3Json || "[]");
+    if (Array.isArray(parsed)) {
+      top3 = parsed.slice(0, 5).map((b: Record<string, unknown>, idx: number) => ({
+        rank: Number(b?.rank || idx + 1),
+        brand: String(b?.brand || "Unknown"),
+        reason: String(b?.reason || ""),
+      }));
+    }
+  } catch {
+    top3 = [];
+  }
+
+  let citations: string[] = [];
+  try {
+    const parsed = JSON.parse(row.citationsJson || "[]");
+    if (Array.isArray(parsed)) {
+      citations = parsed.filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u)).slice(0, 8);
+    }
+  } catch {
+    citations = [];
+  }
+
+  return json({
+    found: true as const,
+    shareUrl: new URL("/report/" + row.id, siteUrl()).href,
+    listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL),
+    report: {
+      id: row.id,
+      storeDomain: row.storeDomain,
+      keyword: row.keyword,
+      rank: row.rank,
+      position: rankLabel(row.rank, row.listedCount, row.rawAnswer, row.storeDomain),
+      engineLabel: row.engineLabel,
+      summary: row.summary,
+      top3,
+      citations,
+      gapPreview: row.gapPreview,
+      createdAt: row.createdAt.toISOString(),
+    },
+  });
+};
+
+export default function PublicShareableReport() {
+  const data = useLoaderData<typeof loader>();
+  const [copied, setCopied] = useState(false);
+  const [manualCopy, setManualCopy] = useState(false);
+
+  if (!data.found) {
+    return (
+      <div style={{ fontFamily: "Inter, system-ui, sans-serif", minHeight: "100vh", background: "#FAFAFA", color: "#0F172A", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div style={{ textAlign: "center", maxWidth: 460, background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 32 }}>
+          <h1 style={{ fontSize: 24, fontWeight: 900, marginBottom: 10 }}>Scorecard Not Found</h1>
+          <p style={{ color: "#64748B", fontSize: 14, marginBottom: 20 }}>
+            This AI visibility report link may have expired or does not exist.
+          </p>
+          <Link
+            to="/check?utm_source=scorecard&utm_medium=report"
+            style={{ display: "inline-block", padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", textDecoration: "none", fontWeight: 700, fontSize: 14 }}
+          >
+            Run a Free Live Audit →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const { report, shareUrl } = data;
+  const tweetText = encodeURIComponent(
+    `AI visibility check via ${report.engineLabel} for ${report.storeDomain} on "${report.keyword}" — ${
+      report.position
+    }. Check your Shopify store free:`
+  );
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setManualCopy(false);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { setManualCopy(true); }
+  };
+
+  return (
+    <div
+      style={{
+        fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif",
+        background: "#FAFAFA",
+        minHeight: "100vh",
+        color: "#0F172A",
+        padding: "32px 20px 72px",
+      }}
+    >
+      <div style={{ maxWidth: 840, margin: "0 auto" }}>
+        <PublicView event="report" />
+        {manualCopy && <input aria-label="Copy report URL" readOnly value={shareUrl} onFocus={e => e.target.select()}
+          style={{ display: "block", width: "100%", maxWidth: 840, margin: "0 auto", padding: 10 }} />}
+        {/* Header */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28, paddingBottom: 16, borderBottom: "1px solid #E2E8F0" }}>
+          <Link to="/check" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#0F172A" }}>
+            <span style={{ display: "inline-flex", width: 32, height: 32, borderRadius: 9, background: "#0F172A", color: "#FFFFFF", alignItems: "center", justifyContent: "center", fontWeight: 900 }}>
+              R
+            </span>
+            <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: "-0.02em" }}>
+              RankPulse <span style={{ color: "#10B981", fontSize: 12, fontWeight: 700 }}>AI Visibility Scorecard</span>
+            </span>
+          </Link>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={handleCopy}
+              style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+            >
+              {copied ? "✓ Copied!" : "🔗 Copy Link"}
+            </button>
+            <a
+              href={`https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(shareUrl)}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#0F172A", color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+            >
+              𝕏 X
+            </a>
+            <a
+              href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#0A66C2", color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+            >
+              in LinkedIn
+            </a>
+            <a
+              href={`https://www.reddit.com/submit?url=${encodeURIComponent(shareUrl)}&title=${tweetText}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ padding: "7px 12px", borderRadius: 8, background: "#FF4500", color: "#FFFFFF", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+            >
+              r/ Reddit
+            </a>
+          </div>
+        </div>
+
+        {/* Main Scorecard */}
+        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 28, boxShadow: "0 12px 32px rgba(15,23,42,0.06)", marginBottom: 24 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14, marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid #F1F5F9" }}>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>
+                Live Observation · {report.engineLabel} · {report.createdAt.slice(0, 16).replace("T", " ")} UTC
+              </div>
+              <h1 style={{ margin: "6px 0 4px", fontSize: 28, fontWeight: 900, letterSpacing: "-0.03em", color: "#0F172A" }}>{report.storeDomain}</h1>
+              <div style={{ fontSize: 14, color: "#475569" }}>
+                Buyer Query: <strong style={{ color: "#0F172A" }}>&ldquo;{report.keyword}&rdquo;</strong>
+              </div>
+            </div>
+            <div
+              style={{
+                padding: "9px 18px",
+                borderRadius: 999,
+                fontWeight: 800,
+                fontSize: 14,
+                background: report.rank ? "#ECFDF5" : "#FEF2F2",
+                color: report.rank ? "#047857" : "#B91C1C",
+                border: report.rank ? "1px solid #A7F3D0" : "1px solid #FECACA",
+              }}
+            >
+              {report.position}
+            </div>
+          </div>
+
+          {/* Top 5 Competitors */}
+          <div style={{ marginBottom: 22 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 10 }}>
+              Top 5 Brands Currently Recommended
+            </div>
+            <div style={{ display: "grid", gap: 8 }}>
+              {report.top3.map((b) => (
+                <div key={b.rank} style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: "10px 14px", display: "flex", gap: 12 }}>
+                  <span style={{ background: "#0F172A", color: "#FFFFFF", fontWeight: 800, fontSize: 12, padding: "3px 8px", borderRadius: 6, height: "fit-content" }}>
+                    #{b.rank}
+                  </span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: "#0F172A" }}>{b.brand}</div>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{b.reason}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Evidence & Citations */}
+          <section style={{ padding: 18, marginBottom: 22, background: "#f2f0ff", borderRadius: 14 }}>
+            <strong>What to check next</strong>
+            <p>{report.rank ? "Review the wording and product facts in this answer before making changes." :
+              "Review the recommended brands and compare their documented features with your catalog."}</p>
+            <p>{report.citations.length} cited sources · This snapshot covers one question and engine. It does not verify an individual product’s price.</p>
+            <Link to="/check?mode=price&utm_source=scorecard">Compare a product price →</Link>
+          </section>
+          {(report.summary || report.citations.length > 0) && (
+            <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
+                Verifiable Live Observation &amp; Cited Sources
+              </div>
+              {report.summary && (
+                <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: report.citations.length > 0 ? 10 : 0 }}>
+                  {report.summary}
+                </div>
+              )}
+              {report.citations.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {report.citations.map((url, idx) => {
+                    let host = `Source #${idx + 1}`;
+                    try {
+                      host = new URL(url).hostname.replace(/^www\./, "");
+                    } catch {
+                      // ignore
+                    }
+                    return (
+                      <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 11, fontWeight: 600, color: "#0F172A", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 6, padding: "4px 9px", textDecoration: "none" }}>
+                        {host} ↗
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {report.gapPreview && (
+            <div style={{ padding: "12px 14px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#B45309", marginBottom: 4 }}>
+                Key Signal Gap to Fix
+              </div>
+              <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
+            </div>
+          )}
+        </div>
+
+        {/* Conversion CTA */}
+        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 26, textAlign: "center", boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
+            Does AI recommend your Shopify store—or your competitors?
+          </h2>
+          <p style={{ margin: "0 0 18px", fontSize: 14, color: "#475569" }}>
+            Check your own domain for free or connect Shopify to monitor changes.
+          </p>
+          <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
+            <Link
+              to="/check?utm_source=scorecard&utm_medium=report"
+              style={{ padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", fontWeight: 700, fontSize: 14, textDecoration: "none" }}
+            >
+              Check my store →
+            </Link>
+            <StoreLink url={data.listing} />
+            <Link
+              to="/privacy"
+              style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", fontWeight: 600, fontSize: 13, textDecoration: "none" }}
+            >
+              Privacy Policy
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const headers = () => publicPageHeaders({ "Cache-Control": "no-store, max-age=0" });

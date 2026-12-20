@@ -1,18 +1,18 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
+import { Link } from "@remix-run/react";
+import { markOnce, monthlyUSD } from "../services/merchant-metrics";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { useLoaderData, useRouteError } from "@remix-run/react";
+import { useLoaderData, useNavigation, useRouteError, useSubmit } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import {
   Badge,
   Banner,
   BlockStack,
   Button,
-  InlineGrid,
   InlineStack,
   Page,
-  Text,
 } from "@shopify/polaris";
-import { authenticate, PRO_PLAN, STARTER_PLAN } from "../shopify.server";
+import { PLAN_LIMITS, AI_QUERY_LIMITS, IMAGE_GEN_LIMITS, RANK_HISTORY_LIMITS, authenticate, getMonthlyShopSettings, isWhitelistedStagingShop, resolveHighestPlanFromSubs } from "../shopify.server";
 import prisma from "../db.server";
 
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
@@ -28,187 +28,180 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
   }
 `;
 
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  if (!isWhitelistedStagingShop(session.shop)) {
+    return json({ ok: false }, { status: 403 });
+  }
+  const formData = await request.formData();
+  const targetPlan = String(formData.get("plan") || "PRO").toUpperCase();
+  if (!["FREE", "STARTER", "PRO", "SCALE"].includes(targetPlan)) {
+    return json({ ok: false }, { status: 400 });
+  }
+  await prisma.shopSettings.upsert({
+    where: { shop: session.shop },
+    update: { plan: targetPlan },
+    create: { shop: session.shop, plan: targetPlan },
+  });
+  return json({ ok: true, plan: targetPlan });
+};
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const shopHandle = shop.replace(".myshopify.com", "");
-  // Shopify Managed Pricing 官方托管定价页地址
+  const isStaging = isWhitelistedStagingShop(shop);
   const managedPricingUrl = `https://admin.shopify.com/store/${shopHandle}/charges/ai-search-optimizer-geo/pricing_plans`;
 
-  let activePlan = "FREE";
+  const existingSettings = await getMonthlyShopSettings(shop);
+
+  let activePlan = existingSettings.plan || "FREE";
   let billingError = "";
 
-  try {
-    const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
-    const data = (await res.json()) as {
-      data?: {
-        currentAppInstallation?: {
-          activeSubscriptions?: Array<{ name: string; status: string }>;
+  if (!isStaging) {
+    try {
+      const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
+      const data = (await res.json()) as {
+        data?: {
+          currentAppInstallation?: {
+            activeSubscriptions?: Array<{ name: string; status: string; test: boolean }>;
+          } | null;
         };
+        errors?: Array<{ message: string }>;
       };
-    };
-    const subs = data.data?.currentAppInstallation?.activeSubscriptions || [];
-    const active = subs.find((s) => s.status === "ACTIVE");
-    if (active) {
-      const lower = active.name.toLowerCase();
-      if (lower.includes("pro") || active.name === PRO_PLAN) {
-        activePlan = "PRO";
-      } else if (lower.includes("starter") || active.name === STARTER_PLAN) {
-        activePlan = "STARTER";
-      } else {
-        activePlan = "FREE";
+      if (
+        (data.errors && data.errors.length > 0) ||
+        !data.data?.currentAppInstallation?.activeSubscriptions
+      ) {
+        throw new Error(
+          data.errors?.map((e) => e.message).join("; ") ||
+            "Unable to verify active subscriptions from Shopify"
+        );
       }
+      activePlan = resolveHighestPlanFromSubs(
+        data.data.currentAppInstallation.activeSubscriptions,
+        existingSettings.plan
+      );
+      await prisma.shopSettings.upsert({
+        where: { shop },
+        update: { plan: activePlan },
+        create: { shop, plan: activePlan },
+      });
+      const live = data.data.currentAppInstallation.activeSubscriptions.filter(sub => sub.test === false);
+      if (resolveHighestPlanFromSubs(live) !== "FREE") await markOnce(prisma, shop, "firstSubscriptionAt");
+    } catch (err) {
+      if (err instanceof Response) throw err;
+      console.error("GetActiveSubscriptions error (preserving existing plan):", err);
+      billingError = err instanceof Error ? err.message : String(err);
     }
-  } catch (err) {
-    if (err instanceof Response) throw err;
-    console.error("GetActiveSubscriptions error:", err);
-    billingError = err instanceof Error ? err.message : String(err);
   }
 
-  await prisma.shopSettings.upsert({
-    where: { shop },
-    update: { plan: activePlan },
-    create: { shop, plan: activePlan },
-  });
-
-  return json({ activePlan, billingError, managedPricingUrl });
+  const plans = (["FREE", "STARTER", "PRO", "SCALE"] as const).map(id => ({
+    id, price: monthlyUSD[id], optimizations: PLAN_LIMITS[id],
+    queries: AI_QUERY_LIMITS[id], images: IMAGE_GEN_LIMITS[id], history: RANK_HISTORY_LIMITS[id],
+  }));
+  return json({ plans, activePlan, billingError, managedPricingUrl, isStaging });
 };
 
 export default function BillingPage() {
-  const { activePlan, billingError, managedPricingUrl } =
+  const { plans, activePlan, billingError, managedPricingUrl, isStaging } =
     useLoaderData<typeof loader>();
+  const submit = useSubmit();
+  const navigation = useNavigation();
+  const isBusy = navigation.state !== "idle";
+
+  const handleStagingSwitch = (plan: "FREE" | "STARTER" | "PRO" | "SCALE") => {
+    const fd = new FormData();
+    fd.append("plan", plan);
+    submit(fd, { method: "post" });
+  };
 
   return (
     <Page
-      title="Plans & Billing"
-      subtitle="Scale your store's AI search visibility across ChatGPT, Perplexity & Google AI"
+      title="Settings & Billing"
+      subtitle="Choose the right plan to scale your store's visibility across ChatGPT, Perplexity & Google AI"
       backAction={{ content: "Dashboard", url: "/app" }}
     >
       <BlockStack gap="500">
+        <nav className="rp-shortcuts" aria-label="Settings">
+          <Link to="/app/optimizer#preferences">AI preferences</Link>
+          <Link to="/app/price-guard#price-alerts">Price alerts</Link>
+          <Link to="/app/citation#saved-checks">Scheduled searches</Link>
+          <Link to="/app/knowledge">Knowledge base</Link>
+          <Link to="/app/llms">llms.txt</Link>
+          <Link to="/app/reports">Weekly email</Link>
+        </nav>
+        {isStaging && (
+          <Banner tone="info" title="Staging 测试环境快捷切换（仅 Staging 可见）">
+            <InlineStack gap="200" blockAlign="center">
+              <Button
+                size="slim"
+                disabled={isBusy || activePlan === "FREE"}
+                onClick={() => handleStagingSwitch("FREE")}
+              >
+                切到 Free
+              </Button>
+              <Button
+                size="slim"
+                disabled={isBusy || activePlan === "STARTER"}
+                onClick={() => handleStagingSwitch("STARTER")}
+              >
+                切到 Starter
+              </Button>
+              <Button
+                size="slim"
+                disabled={isBusy || activePlan === "PRO"}
+                onClick={() => handleStagingSwitch("PRO")}
+              >
+                切到 Pro
+              </Button>
+              <Button
+                size="slim"
+                variant="primary"
+                disabled={isBusy || activePlan === "SCALE"}
+                onClick={() => handleStagingSwitch("SCALE")}
+              >
+                💎 切到 Scale ($99)
+              </Button>
+            </InlineStack>
+          </Banner>
+        )}
+
         {billingError && (
           <Banner tone="warning" title="Billing status note">
             <p>{billingError}</p>
           </Banner>
         )}
 
-        <InlineGrid columns={{ xs: 1, md: 3 }} gap="500">
-          <div className="rp-plan-card">
-            <div>
-              <InlineStack align="space-between" blockAlign="center">
-                <Text as="h2" variant="headingLg">
-                  Free
-                </Text>
-                {activePlan === "FREE" && <Badge tone="success">Current</Badge>}
-              </InlineStack>
-              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800 }}>
-                $0
-                <span style={{ fontSize: "14px", fontWeight: 400, color: "#64748b" }}>
-                  {" "}
-                  / month
-                </span>
+        <section className="rp-billing-intro">
+          <div><small>YOUR PLAN</small><h2>{activePlan}</h2></div>
+          <p>Monthly allowances in USD. Shopify confirms the price and billing terms before you switch.</p>
+        </section>
+        <div className="rp-pricing">
+          {plans.map(plan => (
+            <section key={plan.id} className="rp-plan" data-current={plan.id === activePlan}>
+              <div className="rp-row">
+                <strong>{plan.id}</strong>
+                {plan.id === activePlan && <Badge tone="success">Current</Badge>}
               </div>
-              <ul className="rp-check-list" style={{ color: "#334155" }}>
-                <li>✓ Full store GEO Score audit</li>
-                <li>✓ Up to 5 AI product optimizations</li>
-                <li>✓ Hosted llms.txt endpoint</li>
-                <li>✓ Theme App Extension JSON-LD</li>
-              </ul>
-            </div>
-            <Button
-              fullWidth
-              disabled={activePlan === "FREE"}
-              url={managedPricingUrl}
-              target="_top"
-            >
-              {activePlan === "FREE" ? "Active Plan" : "Downgrade to Free"}
-            </Button>
-          </div>
-
-          <div className="rp-plan-card rp-plan-featured">
-            <div>
-              <InlineStack align="space-between" blockAlign="center">
-                <span style={{ fontSize: "20px", fontWeight: 700, color: "#fff" }}>
-                  Starter
-                </span>
-                <span
-                  style={{
-                    background: "rgba(16, 185, 129, 0.2)",
-                    color: "#6ee7b7",
-                    border: "1px solid rgba(52, 211, 153, 0.5)",
-                    padding: "3px 10px",
-                    borderRadius: "999px",
-                    fontSize: "11px",
-                    fontWeight: 700,
-                  }}
-                >
-                  {activePlan === "STARTER" ? "CURRENT PLAN" : "MOST POPULAR"}
-                </span>
-              </InlineStack>
-              <div
-                style={{
-                  marginTop: "14px",
-                  fontSize: "34px",
-                  fontWeight: 800,
-                  color: "#ffffff",
-                }}
-              >
-                $19
-                <span style={{ fontSize: "14px", fontWeight: 400, color: "#94a3b8" }}>
-                  {" "}
-                  / month
-                </span>
-              </div>
-              <ul className="rp-check-list" style={{ color: "#e2e8f0" }}>
-                <li>✦ Up to 200 AI product optimizations</li>
-                <li>✦ 1-Click Batch Optimize mode</li>
-                <li>✦ Product + FAQPage JSON-LD Schema</li>
-                <li>✦ Auto-synced llms.txt directory</li>
-              </ul>
-            </div>
-            <Button
-              variant="primary"
-              fullWidth
-              disabled={activePlan === "STARTER"}
-              url={managedPricingUrl}
-              target="_top"
-            >
-              {activePlan === "STARTER" ? "Active Plan" : "Upgrade to Starter"}
-            </Button>
-          </div>
-
-          <div className="rp-plan-card">
-            <div>
-              <InlineStack align="space-between" blockAlign="center">
-                <Text as="h2" variant="headingLg">
-                  Pro
-                </Text>
-                {activePlan === "PRO" && <Badge tone="success">Current</Badge>}
-              </InlineStack>
-              <div style={{ marginTop: "14px", fontSize: "34px", fontWeight: 800 }}>
-                $49
-                <span style={{ fontSize: "14px", fontWeight: 400, color: "#64748b" }}>
-                  {" "}
-                  / month
-                </span>
-              </div>
-              <ul className="rp-check-list" style={{ color: "#334155" }}>
-                <li>✓ Unlimited AI product optimizations</li>
-                <li>✓ Priority LLM generation quality</li>
-                <li>✓ Full catalog batch automation</li>
-                <li>✓ Priority email support</li>
-              </ul>
-            </div>
-            <Button
-              variant="primary"
-              fullWidth
-              disabled={activePlan === "PRO"}
-              url={managedPricingUrl}
-              target="_top"
-            >
-              {activePlan === "PRO" ? "Active Plan" : "Upgrade to Pro"}
-            </Button>
-          </div>
-        </InlineGrid>
+              <h2><span>${plan.price}</span> / month</h2>
+              <dl>
+                {[
+                  ["Product optimizations", plan.optimizations.toLocaleString("en-US")],
+                  ["AI queries", plan.queries],
+                  ["Image credits", plan.images],
+                  ["Rank history shown", plan.history],
+                  ["Auto-Pilot", ["PRO", "SCALE"].includes(plan.id) ? "Yes" : "No"],
+                ].map(([label, value]) => (
+                  <div key={label} className="rp-row"><dt>{label}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+              <Button fullWidth disabled={plan.id === activePlan} url={managedPricingUrl} target="_top">
+                {plan.id === activePlan ? "Current plan" : "Compare on Shopify"}
+              </Button>
+            </section>
+          ))}
+        </div>
       </BlockStack>
     </Page>
   );

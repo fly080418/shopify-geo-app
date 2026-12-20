@@ -10,8 +10,10 @@ client_id = "07721456ab6ad906a0f4c86db40a398a"
 automatically_update_urls_on_dev = true
 
 [access_scopes]
+use_legacy_install_flow = false
+optional_scopes = ["read_orders"]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_products,write_products,write_app_proxy"
+scopes = "read_products,write_products,write_app_proxy,read_metaobjects"
 
 [auth]
 redirect_urls = [
@@ -21,15 +23,27 @@ redirect_urls = [
 ]
 
 [webhooks]
-api_version = "2027-01"
+api_version = "2026-10"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/app/uninstalled"
   topics = [ "app/uninstalled" ]
 
   [[webhooks.subscriptions]]
+  uri = "/webhooks/app/subscriptions"
+  topics = [ "app_subscriptions/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/purchases_one_time"
+  topics = [ "app_purchases_one_time/update" ]
+
+  [[webhooks.subscriptions]]
   uri = "/webhooks/products/update"
   topics = [ "products/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/products/create"
+  topics = [ "products/create" ]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/compliance"
@@ -45,3 +59,11 @@ embedded = false
 
 [network_access]
 allowed_sources = []
+
+[product.metafields.geo.schema_json_ld]
+name = "GEO JSON-LD"
+type = "json"
+
+[product.metafields.geo.faqs_json]
+name = "GEO FAQs"
+type = "json"

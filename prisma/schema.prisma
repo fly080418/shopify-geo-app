@@ -30,17 +30,37 @@ model Session {
 model ShopSettings {
   id                 String   @id @default(cuid())
   shop               String   @unique
-  plan               String   @default("FREE") // FREE | STARTER | PRO
-  optimizedCount     Int      @default(0)
-  targetLanguage     String   @default("English")
+  primaryDomain      String   @default("")
+  plan                String   @default("FREE") // FREE | STARTER | PRO
+  optimizedCount      Int      @default(0)
+  imageGenCount       Int      @default(0)
+  aiQueryCount        Int      @default(0)
+  extraImageCredits   Int      @default(0)
+  quotaResetAt        DateTime @default(now())
+  firstDashboardAt DateTime?
+  firstAuditAt DateTime?
+  firstManualAt DateTime?
+  firstSubscriptionAt DateTime?
+  returnedD7At DateTime?
+  returnedD30At DateTime?
+  digestEmail String @default("")
+  digestNextAt DateTime?
+  digestRetryAt DateTime?
+  weeklyReportEmail   String   @default("")
+  weeklyReportEnabled Boolean  @default(false)
+  lastPriceCheckAt    DateTime?
+  monitorCursor       String   @default("")
+  targetLanguage      String   @default("English")
   brandVoice         String   @default("Professional")
   autoOptimize       Boolean  @default(false)
   brandSummary       String   @default("")
   shippingPolicyText String   @default("")
   returnPolicyText   String   @default("")
-  llmsTxtContent     String   @default("")
-  updatedAt          DateTime @updatedAt
+  llmsTxtContent      String   @default("")
+  collectionsJson     String   @default("[]")
+  updatedAt           DateTime @updatedAt
   createdAt          DateTime @default(now())
+  @@index([lastPriceCheckAt, shop])
 }
 
 model ProductGeoRecord {
@@ -52,12 +72,220 @@ model ProductGeoRecord {
   geoScore          Int      @default(0)
   issuesJson        String   @default("[]")
   aiSummary         String   @default("")
+  imageAltText      String   @default("")
   faqJson           String   @default("[]")
   schemaJsonLd      String   @default("")
   isOptimized       Boolean  @default(false)
+  priceStale        Boolean  @default(false)
+  schemaScoreBefore Int?
+  schemaScoreAfter  Int?
+  rankBaselineId    String?
   lastOptimizedAt   DateTime?
   updatedAt         DateTime @updatedAt
 
   @@unique([shop, productId])
   @@index([shop])
+  @@index([shop, isOptimized, updatedAt])
+}
+
+model AnswerSample {
+  id String @id @default(cuid())
+  shop String
+  question String
+  target String
+  engine String
+  model String
+  answer String
+  evidence String
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+model RankHistory {
+  evidence String?
+  id            String   @id @default(cuid())
+  shop          String
+  keyword       String
+  brandOrDomain String
+  engine        String
+  rank          Int?
+  recommendationsJson String?
+  storeCited    Boolean?
+  sourcesJson   String?
+  topCompetitor String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+model AiTrafficEvent {
+  id        String   @id @default(cuid())
+  shop      String
+  source    String   // chatgpt | perplexity | claude | gemini
+  path      String   @default("/")
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+model HallucinationAlert {
+  variantId         String   @default("")
+  country           String   @default("")
+  variantLabel      String   @default("")
+  id             String   @id @default(cuid())
+  shop           String
+  productId      String   @default("")
+  productTitle   String
+  engine         String
+  errorType      String   @default("price_discrepancy")
+  aiClaimedValue String   @default("")
+  verifiedValue  String   @default("")
+  rawAnswer      String   @default("")
+  citationsJson  String   @default("[]")
+  recheckAt      DateTime?
+  resolvedAt     DateTime?
+  checkedAt      DateTime?
+  fixed          Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+model ProcessedCharge {
+  chargeId  String   @id
+  shop      String
+  credits   Int
+  createdAt DateTime @default(now())
+
+  @@index([shop])
+}
+
+model WaitlistLead {
+  id          String   @id @default(cuid())
+  email       String
+  storeDomain String
+  keyword     String   @default("")
+  lastRank    Int?
+  createdAt   DateTime @default(now())
+
+  @@unique([email, storeDomain])
+  @@index([createdAt])
+}
+
+model PublicCheckDay {
+  day   String @id
+  count Int    @default(0)
+}
+
+model AgencyAccount {
+  id           String   @id @default(cuid())
+  name         String   @default("RankPulse Partner Agency")
+  brandLogoUrl String   @default("")
+  apiKey       String   @unique
+  tier         String   @default("STARTER") // STARTER (5) | GROWTH (15) | UNLIMITED (999)
+  maxStores    Int      @default(5)
+  shopsJson    String   @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model PublicReport {
+  priceJson     String?
+  listedCount   Int?
+  id            String   @id @default(cuid())
+  storeDomain   String
+  keyword       String
+  rank          Int?
+  engineLabel   String   @default("Perplexity Sonar")
+  summary       String   @default("")
+  rawAnswer     String   @default("")
+  top3Json      String   @default("[]")
+  citationsJson String   @default("[]")
+  gapPreview    String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ProductJob {
+  id           BigInt    @id @default(autoincrement())
+  eventKey     String    @unique
+  shop         String
+  productId    String
+  kind         String
+  state        String    @default("pending")
+  attempts     Int       @default(0)
+  runAt        DateTime  @default(now())
+  lease        String    @default("")
+  reservedAt   DateTime?
+  output       String    @default("")
+  lastError    String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([state, runAt])
+  @@index([shop, productId, id])
+}
+
+model ApiUsage {
+  id           String   @id @default(cuid())
+  shop         String
+  day          String
+  operation    String
+  model        String
+  calls        Int      @default(0)
+  failures     Int      @default(0)
+  costMicros   BigInt   @default(0)
+  unpriced     Int      @default(0)
+
+  @@unique([shop, day, operation, model])
+  @@index([day])
+}
+
+model WatchTarget {
+  id            String    @id @default(cuid())
+  shop          String
+  productId     String
+  title         String
+  variantId     String    @default("")
+  variantLabel  String    @default("")
+  country       String    @default("")
+  engine        String
+  enabled       Boolean   @default(true)
+  lastCheckAt   DateTime?
+  lastStatus    String    @default("")
+  createdAt     DateTime  @default(now())
+
+  @@unique([shop, productId, variantId, country, engine])
+  @@index([shop, enabled, lastCheckAt])
+}
+
+model RankWatch {
+  id            String    @id @default(cuid())
+  shop          String
+  keyword       String
+  brandOrDomain String
+  engine        String
+  nextCheckAt   DateTime?
+  checkedAt     DateTime?
+  rank          Int?
+  previousRank  Int?
+  status        String    @default("SAVED")
+  notifyEmail   String    @default("")
+  createdAt     DateTime  @default(now())
+
+  @@unique([shop, keyword, brandOrDomain, engine])
+  @@index([nextCheckAt])
+}
+
+model PriceObservation {
+  evidence String?
+  id        String   @id @default(cuid())
+  shop      String
+  engine    String
+  status    String
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
 }

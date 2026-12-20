@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { release } from "../scripts/cloud-run.mjs";
+
+const staging = { TARGET: "staging", GITHUB_REF: "refs/heads/dev", GITHUB_EVENT_NAME: "push",
+  OPERATION: "deploy", GCP_PROJECT_ID: "fixture", GCP_REGION: "europe-west1", GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "1" };
+const prod = { ...staging, TARGET: "production", GITHUB_REF: "refs/heads/main",
+  GITHUB_EVENT_NAME: "workflow_dispatch", CONFIRM: "rankpulse-geo", OPERATION: "rollback", REVISION: "rankpulse-geo-old" };
+
+function fixture(env, failAt = 0) {
+  const service = env.TARGET === "production" ? "rankpulse-geo" : "rankpulse-geo-staging";
+  const before = service + "-live";
+  let current = before, candidate, probes = 0;
+  const routes = [];
+  const run = args => {
+    if (args[0] === "revisions") return JSON.stringify({ metadata: { labels: { "serving.knative.dev/service": service } },
+      status: { conditions: [{ type: "Ready", status: "True" }] } });
+    if (args[1] === "describe") return JSON.stringify({ status: { url: "https://live.run.app", traffic: [
+      { revisionName: current, percent: 100 },
+      ...(candidate ? [{ tag: "ci-123-1", revisionName: candidate, url: "https://candidate.run.app" }] : []),
+    ] } });
+    if (args[0] === "deploy") {
+      assert.ok(args.includes("--no-traffic"));
+      candidate = service + "-ci-123-1";
+    } else if (args[3].startsWith("--update-tags=")) candidate = env.REVISION;
+    else if (args[3].startsWith("--remove-tags=")) candidate = null;
+    else {
+      assert.ok(args[3].startsWith("--to-revisions="));
+      current = args[3].split("=")[1];
+      routes.push(current);
+    }
+  };
+  const probe = async url => {
+    probes++;
+    assert.equal(url, probes === 1 ? "https://candidate.run.app" : "https://live.run.app");
+    if (probes === failAt) throw Error("unhealthy");
+  };
+  return { routes, before, execute: () => release(env, run, probe, () => {}), tagged: () => !!candidate };
+}
+
+test("dev push verifies a zero-traffic revision before promotion", async () => {
+  const f = fixture(staging);
+  await f.execute();
+  assert.deepEqual(f.routes, ["rankpulse-geo-staging-ci-123-1"]);
+  assert.equal(f.tagged(), false);
+});
+
+test("unhealthy candidate receives no traffic", async () => {
+  const f = fixture(staging, 1);
+  await assert.rejects(f.execute(), /unhealthy/);
+  assert.deepEqual(f.routes, []);
+  assert.equal(f.tagged(), false);
+});
+
+test("unhealthy live revision restores previous traffic", async () => {
+  const f = fixture(staging, 2);
+  await assert.rejects(f.execute(), /unhealthy/);
+  assert.deepEqual(f.routes, ["rankpulse-geo-staging-ci-123-1", f.before]);
+});
+
+test("confirmed rollback probes the requested revision", async () => {
+  const f = fixture(prod);
+  await f.execute();
+  assert.deepEqual(f.routes, [prod.REVISION]);
+});
+
+test("production refuses pushes, non-main refs and missing confirmation before cloud access", async () => {
+  for (const override of [{ CONFIRM: "" }, { GITHUB_REF: staging.GITHUB_REF }, { GITHUB_EVENT_NAME: "push" }])
+    await assert.rejects(release({ ...prod, ...override }, () => assert.fail()), /confirmed manual/);
+});

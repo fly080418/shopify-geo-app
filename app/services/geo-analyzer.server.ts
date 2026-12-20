@@ -7,8 +7,18 @@ export interface ShopifyProductInput {
   productType: string;
   tags: string[];
   price: string;
+  maxPrice?: string;
   currencyCode: string;
+  sku?: string;
+  /** Structured product spec facts (from Shopify product options / metafields). */
+  material?: string;
+  size?: string;
+  color?: string;
+  inStock?: boolean;
+  variantCount?: number;
   imageUrl?: string;
+  imageId?: string;
+  imageAltText?: string;
   hasGeoMetafield: boolean;
 }
 
@@ -24,11 +34,11 @@ export function auditProductGeo(product: ShopifyProductInput): GeoAuditResult {
   let score = 0;
   const issues: string[] = [];
 
-  // 1. 标题与基础信息清晰度 (20分)
+  // 1. 标题与基础信息清晰度 (15分)
   if (product.title.trim().length >= 15) {
-    score += 20;
+    score += 15;
   } else {
-    score += 8;
+    score += 6;
     issues.push("Product title is too short for AI shopping context");
   }
 
@@ -55,9 +65,28 @@ export function auditProductGeo(product: ShopifyProductInput): GeoAuditResult {
   else issues.push("Add at least 2 semantic tags for AI categorization");
   score += metaScore;
 
-  // 4. 是否已生成并注入 GEO 结构化 Schema + FAQ (30分)
+  // 4. 图片与视觉检索 Alt-Text (15分)
+  if (product.imageUrl) {
+    score += 7;
+    if (product.imageAltText && product.imageAltText.trim().length >= 10) {
+      score += 8;
+    } else {
+      issues.push("Missing AI-searchable product image alt text");
+    }
+  } else {
+    issues.push("Missing product featured image");
+  }
+
+  // 5. 有效定价信号 (10分)
+  if (parseFloat(product.price || "0") > 0) {
+    score += 10;
+  } else {
+    issues.push("Missing valid product price");
+  }
+
+  // 6. 已注入 GEO JSON-LD Schema (10分，不再占 30 分避免自我循环)
   if (product.hasGeoMetafield) {
-    score += 30;
+    score += 10;
   } else {
     issues.push("Missing AI-optimized JSON-LD Schema & FAQ block");
   }
@@ -75,10 +104,14 @@ export function buildProductJsonLd(params: {
   shopDomain: string;
   product: ShopifyProductInput;
   aiSummary: string;
+  imageAltText?: string;
   faqs: Array<{ question: string; answer: string }>;
 }): string {
-  const { shopDomain, product, aiSummary, faqs } = params;
+  const { shopDomain, product, aiSummary, imageAltText, faqs } = params;
   const productUrl = `https://${shopDomain}/products/${product.handle}`;
+  const altCaption =
+    (imageAltText || product.imageAltText || "").trim() ||
+    `${product.title} — ${product.productType || "product"} by ${product.vendor || shopDomain}`;
 
   const graph: Record<string, unknown>[] = [
     {
@@ -86,20 +119,55 @@ export function buildProductJsonLd(params: {
       name: product.title,
       description: aiSummary || product.description,
       url: productUrl,
-      ...(product.imageUrl ? { image: [product.imageUrl] } : {}),
+      ...(product.sku ? { sku: product.sku } : {}),
+      ...(product.material ? { material: product.material } : {}),
+      ...(product.size ? { size: product.size } : {}),
+      ...(product.color ? { color: product.color } : {}),
+      ...(product.imageUrl
+        ? {
+            image: [
+              {
+                "@type": "ImageObject",
+                url: product.imageUrl,
+                contentUrl: product.imageUrl,
+                name: product.title,
+                caption: altCaption,
+                description: altCaption,
+              },
+            ],
+          }
+        : {}),
       brand: {
         "@type": "Brand",
         name: product.vendor || shopDomain,
       },
       category: product.productType || "General",
-      offers: {
-        "@type": "Offer",
-        url: productUrl,
-        priceCurrency: product.currencyCode || "USD",
-        price: product.price || "0.00",
-        itemCondition: "https://schema.org/NewCondition",
-        availability: "https://schema.org/InStock",
-      },
+      offers: (() => {
+        const availability =
+          product.inStock === false
+            ? "https://schema.org/OutOfStock"
+            : "https://schema.org/InStock";
+        const minP = parseFloat(product.price || "0");
+        const maxP = parseFloat(product.maxPrice || product.price || "0");
+        if (!Number.isNaN(maxP) && maxP > minP + 0.001) {
+          return {
+            "@type": "AggregateOffer",
+            url: productUrl,
+            priceCurrency: product.currencyCode || "USD",
+            lowPrice: product.price || "0.00",
+            highPrice: product.maxPrice,
+            offerCount: product.variantCount || 2,
+          };
+        }
+        return {
+          "@type": "Offer",
+          url: productUrl,
+          priceCurrency: product.currencyCode || "USD",
+          price: product.price || "0.00",
+          itemCondition: "https://schema.org/NewCondition",
+          availability,
+        };
+      })(),
     },
   ];
 
@@ -139,18 +207,27 @@ export function buildLlmsTxt(params: {
   brandSummary: string;
   shippingPolicyText: string;
   returnPolicyText: string;
-  products: Array<{ title: string; handle: string; aiSummary: string }>;
+  collections?: Array<{ title: string; handle: string }>;
+  products: Array<{
+    title: string;
+    handle: string;
+    aiSummary: string;
+    faqs?: Array<{ question: string; answer: string }>;
+  }>;
+  full?: boolean;
 }): string {
   const {
     shopDomain,
     brandSummary,
     shippingPolicyText,
     returnPolicyText,
+    collections = [],
     products,
+    full = false,
   } = params;
 
   const lines: string[] = [
-    `# ${shopDomain}`,
+    `# ${shopDomain}${full ? " (Full AI Knowledge Base)" : ""}`,
     "",
     `> ${brandSummary || `Official online store for ${shopDomain}.`}`,
     "",
@@ -158,16 +235,33 @@ export function buildLlmsTxt(params: {
     `- Shipping: ${shippingPolicyText || "Standard & express shipping available at checkout."}`,
     `- Returns: ${returnPolicyText || "Please refer to our refund policy page for return eligibility."}`,
     "",
-    "## Featured Products",
   ];
+
+  if (collections.length > 0) {
+    lines.push("## Collections");
+    for (const c of collections.slice(0, 30)) {
+      lines.push(
+        `- [${c.title}](https://${shopDomain}/collections/${c.handle})`
+      );
+    }
+    lines.push("");
+  }
+
+  lines.push("## Featured Products");
 
   for (const p of products.slice(0, 100)) {
     const summary = (p.aiSummary || "High quality product available online.")
       .replace(/\s+/g, " ")
-      .slice(0, 180);
+      .slice(0, full ? 500 : 180);
     lines.push(
       `- [${p.title}](https://${shopDomain}/products/${p.handle}): ${summary}`
     );
+    if (full && p.faqs && p.faqs.length > 0) {
+      for (const faq of p.faqs) {
+        lines.push(`  - Q: ${faq.question}`);
+        lines.push(`    A: ${faq.answer}`);
+      }
+    }
   }
 
   return lines.join("\n");

@@ -7,6 +7,7 @@ import {
 } from "@remix-run/node";
 import { isbot } from "isbot";
 import { addDocumentResponseHeaders } from "./shopify.server";
+import { logError } from "./services/logger.server";
 
 const ABORT_DELAY = 5000;
 
@@ -46,7 +47,7 @@ export default async function handleRequest(
         },
         onError(error) {
           responseStatusCode = 500;
-          console.error(error);
+          logError("entry.server", error, { url: request.url });
         },
       }
     );

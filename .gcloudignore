@@ -1,0 +1,14 @@
+**/.env
+**/.env.*
+.env
+.env.*
+.git
+.shopify
+node_modules
+**/node_modules
+build
+**/*.pem
+**/*.key
+**/*.sqlite*
+*.log
+gha-creds-*.json
