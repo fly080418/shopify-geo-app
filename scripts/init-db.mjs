@@ -140,7 +140,7 @@ async function main() {
         "shop" TEXT NOT NULL,
         "productTitle" TEXT NOT NULL,
         "engine" TEXT NOT NULL,
-        "errorType" TEXT NOT NULL DEFAULT 'price_or_spec_discrepancy',
+        "errorType" TEXT NOT NULL DEFAULT 'price_discrepancy',
         "aiClaimedValue" TEXT NOT NULL DEFAULT '',
         "verifiedValue" TEXT NOT NULL DEFAULT '',
         "fixed" BOOLEAN NOT NULL DEFAULT false,
@@ -177,7 +177,7 @@ async function main() {
         "maxStores" INTEGER NOT NULL DEFAULT 5,
         "shopsJson" TEXT NOT NULL DEFAULT '[]',
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+        "updatedAt" TIMESTAMP(3) NOT NULL
       )`,
       `ALTER TABLE ${s}."AgencyAccount" ADD COLUMN IF NOT EXISTS "tier" TEXT NOT NULL DEFAULT 'STARTER'`,
       `ALTER TABLE ${s}."AgencyAccount" ADD COLUMN IF NOT EXISTS "maxStores" INTEGER NOT NULL DEFAULT 5`,
