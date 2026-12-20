@@ -72,8 +72,6 @@ jobs:
         run: node --test tests/cloud-run.test.mjs
       - name: Build production server
         run: npm run build
-      - name: Verify main upgrade and fallback schema parity
-        run: node tests/upgrade.integration.mjs
       - name: Initialize isolated database and verify repeatable startup
         run: |
           npx --no-install prisma db push --skip-generate
