@@ -68,3 +68,36 @@ test("production refuses pushes, non-main refs and missing confirmation before c
   for (const override of [{ CONFIRM: "" }, { GITHUB_REF: staging.GITHUB_REF }, { GITHUB_EVENT_NAME: "push" }])
     await assert.rejects(release({ ...prod, ...override }, () => assert.fail()), /confirmed manual/);
 });
+
+import { waitForDatabase } from "../scripts/wait-db.mjs";
+test("retry cold network errors, dispose every client and reject bad credentials", async () => {
+  let opens=0, closed=0;
+  const factory = code => () => ({
+    $queryRawUnsafe: async sql => {
+      assert.equal(sql, "SELECT 1");
+      if (++opens === 1 || code === "P1000") throw {errorCode:code};
+    },
+    $disconnect: async () => {closed++;}
+  });
+  await waitForDatabase(factory("P1001"), async () => {});
+  assert.equal(opens,2);
+  assert.equal(closed,2);
+  await assert.rejects(waitForDatabase(factory("P1000")), /P1000/);
+  assert.equal(closed,3);
+});
+
+import { verifyProductionNetwork } from "../scripts/cloud-run.mjs";
+test("production candidates require the fixed egress network, session pooler and built-in startup", () => {
+  const r = {metadata:{annotations:{"run.googleapis.com/vpc-access-egress":"all-traffic",
+    "run.googleapis.com/network-interfaces":JSON.stringify([{network:"rankpulse-vpc",subnetwork:"rankpulse-subnet"}])}},
+    spec:{containers:[{env:[{name:"DATABASE_URL",value:"postgresql://example.pooler.supabase.com:5432/postgres"}]}]}};
+  verifyProductionNetwork(r);
+  const c = r.spec.containers[0];
+  c.command = ["sh"];
+  assert.throws(()=>verifyProductionNetwork(r), /override/);
+  c.command = [];
+  c.env[0].value = "postgresql://db.example.supabase.co/postgres";
+  assert.throws(()=>verifyProductionNetwork(r), /pooler/);
+  r.metadata.annotations["run.googleapis.com/vpc-access-egress"]="private-ranges-only";
+  assert.throws(()=>verifyProductionNetwork(r), /approved VPC/);
+});

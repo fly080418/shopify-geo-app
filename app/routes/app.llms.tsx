@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SettingsBar } from "../components/SettingsBar";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import {
@@ -256,15 +257,13 @@ export default function LlmsTxtPage() {
                     : "e.g., 30-day hassle-free returns and instant store credit."
                 }
               />
-              <InlineStack align="end">
-                <Button
-                  variant="primary"
-                  loading={navigation.state === "submitting"}
-                  onClick={handleSave}
-                >
-                  {isZh ? "保存并发布 llms.txt" : "Save & Publish llms.txt"}
-                </Button>
-              </InlineStack>
+              <SettingsBar id="rp-llms" zh={isZh} busy={navigation.state !== "idle"} save={handleSave}
+                dirty={brandSummary !== data.brandSummary || shippingPolicyText !== data.shippingPolicyText || returnPolicyText !== data.returnPolicyText}
+                discard={() => { setBrandSummary(data.brandSummary); setShippingPolicyText(data.shippingPolicyText); setReturnPolicyText(data.returnPolicyText); }} />
+              <Text as="p" tone="subdued">{isZh ? "保存更改会同时发布 llms.txt。" : "Saving changes also publishes llms.txt."}</Text>
+              <Button disabled={navigation.state !== "idle" || brandSummary !== data.brandSummary ||
+                shippingPolicyText !== data.shippingPolicyText || returnPolicyText !== data.returnPolicyText}
+                onClick={handleSave}>{isZh ? "用已保存设置重新生成并发布" : "Publish from saved settings"}</Button>
             </BlockStack>
           </Card>
 

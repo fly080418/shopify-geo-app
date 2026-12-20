@@ -1,5 +1,8 @@
+import { SettingsBar } from "../components/SettingsBar";
+import { ThemeStatus } from "../components/ThemeStatus";
 import { answerSignals, pricePairs } from "../services/answer-evidence";
-import { priceDifference, priceWeek } from "../services/visibility";
+import { BuyerOverview } from "../components/BuyerOverview";
+import { priceWeek } from "../services/visibility";
 import { markOnce, dashboardVisit } from "../services/merchant-metrics";
 import { auditPriorities, auditSummary } from "../services/dashboard";
 import { OrderAttribution } from "../components/OrderAttribution";
@@ -176,6 +179,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     id: string;
     productTitle: string;
     engine: string;
+    productId: string; variantLabel: string; country: string; recheckAt: Date | null;
     aiClaimedValue: string;
     verifiedValue: string;
   }> = [];
@@ -190,6 +194,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           id: true,
           productTitle: true,
           engine: true,
+          productId: true, variantLabel: true, country: true, recheckAt: true,
           aiClaimedValue: true,
           verifiedValue: true,
         },
@@ -204,12 +209,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const [ranks, answers, observations] = url.pathname.endsWith("/optimizer") ? [[], [], []] as const : await Promise.all([
     prisma.rankHistory.findMany({ where: { shop, createdAt: range, engine: { not: "google_aio" }, evidence: { not: null } },
       select: { rank: true, storeCited: true } }),
-    prisma.answerSample.findMany({ where: { shop, createdAt: range }, select: { answer: true, target: true } }),
+    prisma.answerSample.findMany({ where: { shop, createdAt: range }, orderBy: { createdAt: "desc" }, select: { answer: true, target: true, question: true, engine: true } }),
     prisma.priceObservation.findMany({ where: { shop, evidence: { not: null } }, orderBy: { createdAt: "desc" },
       take: 100, select: { evidence: true, createdAt: true, status: true } }),
   ]);
   const signals = answers.map(s => answerSignals(s.answer,s.target));
   return json({
+    question: answers[0] ? { ...answers[0], mentioned: signals[0].mentioned } : null,
     pairs: pricePairs([...observations]),
     metrics: [
       [ranks.filter(r => r.rank !== null).length,ranks.length],
@@ -221,7 +227,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     shop,
     optimizer: url.pathname.endsWith("/optimizer"),
     startGuide: !settings.firstManualAt && !settings.firstSubscriptionAt,
-    reviewUrl: (process.env.SHOPIFY_APP_REVIEW_URL || "").trim(),
+    apiKey: process.env.SHOPIFY_API_KEY || "",
     aiTraffic,
     watched: await prisma.watchTarget.count({ where: { shop, enabled: true } }),
     digestNextAt: settings.digestNextAt,
@@ -813,6 +819,7 @@ export default function GeoDashboard() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
+  const recheck = useFetcher<{ error?: string }>();
   const digest = useFetcher<{ ok: boolean }>();
   const submit = useSubmit();
 
@@ -838,7 +845,7 @@ export default function GeoDashboard() {
     "best affordable snowboard for beginners"
   );
   const [uiLocale, setUiLocale] = useState<UiLocale>("en");
-  const [reviewPromptDismissed, setReviewPromptDismissed] = useState(true);
+
   const [pendingAction, setPendingAction] = useState<{
     intent: string;
     productId?: string;
@@ -860,25 +867,6 @@ export default function GeoDashboard() {
   useEffect(() => {
     document.documentElement.lang = uiLocale === "zh" ? "zh-CN" : "en";
   }, [uiLocale]);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("rp_review_prompt_dismissed");
-      const dismissedRecently = Boolean(raw) && Date.now() - Number(raw) < 60 * 24 * 3600 * 1000;
-      setReviewPromptDismissed(dismissedRecently);
-    } catch {
-      setReviewPromptDismissed(false);
-    }
-  }, []);
-
-  const dismissReviewPrompt = () => {
-    setReviewPromptDismissed(true);
-    try {
-      window.localStorage.setItem("rp_review_prompt_dismissed", String(Date.now()));
-    } catch {
-      // ignore storage failures
-    }
-  };
 
   const handleLocaleChange = (loc: UiLocale) => {
     setUiLocale(loc);
@@ -913,7 +901,7 @@ export default function GeoDashboard() {
   const bands = [
     { label: zh ? "资料完善" : "High", range: "80–100", count: highCount, color: "#059669" },
     { label: zh ? "有待补充" : "Moderate", range: "50–79", count: midCount, color: "#d97706" },
-    { label: zh ? "优先复查" : "Low", range: "0–49", count: lowCount, color: "#dc2626" },
+    { label: zh ? "优先复查" : "Low", range: "0–49", count: lowCount, color: "#89500b" },
   ];
 
   const filteredProducts = useMemo(() => {
@@ -1060,52 +1048,11 @@ export default function GeoDashboard() {
       </nav>
 
       {!data.optimizer && <>
-      <section className="rp-radar">
-        <svg className="rp-radar-art" viewBox="0 0 780 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          {Array.from({length: 24}, (_,i) => <ellipse key={i} cx="500" cy="142" rx={124+i*11} ry={60+i*6} transform={"rotate(" + (-38+i*1.45) + " 500 142)"}/>)}
-        </svg>
-        <div className="rp-radar-copy">
-          <span className="rp-eyebrow">{zh ? "AI 报价监控" : "Price Guard"}</span>
-          <h2>{data.alertsUnavailable ? (zh ? "无法读取报价提醒" : "Price alerts unavailable") :
-            data.openPriceAlertsCount ? (zh ? data.openPriceAlertsCount + " 条报价待复查" :
-            data.openPriceAlertsCount + (data.openPriceAlertsCount === 1 ? " price needs review" : " prices need review")) :
-            data.watched ? (zh ? "暂无待处理的错价" : "No open price alerts") : (zh ? "AI 报对了你的商品价格吗？" : "Is AI quoting the right price?")}</h2>
-          <p>{data.openPriceAlertsCount ? (zh ? "核对原始回答和引用来源，修正后安排复测。" : "Inspect the original quote and its sources, then schedule a recheck.") :
-            (zh ? "核对相同商品规格和市场下的店铺售价与 AI 报价。" : "Compare your Shopify offer with an AI quote for the same variant and market.")}</p>
-          <div className="rp-radar-actions">
-            <Link to={data.openPriceAlertsCount ? "/app/price-guard#open-offers" : "/app/price-guard"}>
-              {data.openPriceAlertsCount ? (zh ? "复查报价" : "Review prices") : (zh ? "核对报价" : "Check a price")} →</Link>
-            <Link to="/app/reports">{zh ? "查看效果报告" : "View impact"} ↗</Link>
-          </div>
-        </div>
-        {data.openPriceAlerts.map(alert => <div key={alert.id} className="rp-quote">
-          <div><b>{zh ? "最近的未解决提醒" : "Latest open alert"}</b><span>{alert.engine}</span></div>
-          <h3>{alert.productTitle}</h3>
-          <div className="rp-compare">
-            <div>Shopify<strong>{alert.verifiedValue}</strong></div>
-            <div>{zh ? "AI 报价" : "AI quote"}<strong>{alert.aiClaimedValue}</strong></div>
-          </div>
-          <p>{zh ? "报价差异" : "Difference"} <b>{priceDifference(alert.verifiedValue, alert.aiClaimedValue) ?? (zh ? "需核对" : "Review required")}</b></p>
-        </div>)}
-        {!data.openPriceAlerts.length && <div className="rp-quote">
-          <div><b>{zh ? "监控范围" : "Monitoring coverage"}</b><span>Shopify</span></div>
-          <h3>{data.watched} {zh ? "个监控中的报价" : data.watched === 1 ? "monitored offer" : "monitored offers"}</h3>
-          <p>{zh ? "近 7 天复查关闭" : "Verified closed · 7 days"} <b>{data.closedWeek}</b></p>
-        </div>}
-      </section>
-      <section className="rp-proof">
-        <header><strong>{zh ? "买家问题表现 · 近 7 天" : "Buyer questions · Last 7 days"}</strong>
-          <Link to="/app/citation">{zh ? "检测问题" : "Test a question"} →</Link></header>
-        <div>{data.metrics.map(([hits,total],i) => <Link key={i} to={i === 3 ? "/app/reports" : "/app/citation"}>
-          <span>{(zh ? ["前十入选","自然回答提及","自然回答推荐措辞","榜单引用官网"] :
-            ["Top 10 inclusion","Natural mentions","Recommendation wording","Shortlist citations"])[i]}</span>
-          <strong>{total ? Math.round(100*hits/total)+"%" : "—"}</strong>
-          <small>{total ? hits+" / "+total : zh ? "暂无有效样本" : "No samples"}</small>
-          <i><b style={{width:(total ? 100*hits/total : 0)+"%"}}/></i>
-        </Link>)}</div>
-        <small>{zh ? "按检测次数统计。推荐措辞只识别部分中英文句式，引用率排除证据不足的榜单。" :
-          "Per check. Wording uses English and Chinese phrase matching. Citation rates exclude missing evidence."}</small>
-      </section>
+      <ThemeStatus zh={zh} shop={data.shop} apiKey={data.apiKey} />
+      <BuyerOverview zh={zh} metrics={data.metrics} question={data.question} pairs={data.pairs}
+        alerts={data.openPriceAlerts} count={data.openPriceAlertsCount} failed={data.alertsUnavailable}
+        paid={data.plan !== "FREE"} busy={recheck.state !== "idle"} error={recheck.data?.error}
+        schedule={alertId => recheck.submit({ intent: "schedule_recheck", alertId }, { method: "post", action: "/app/price-guard" })} />
       {data.pairs.length > 0 && <section className="rp-proof">
         <header><strong>{zh ? "复测时价格一致" : "Price matched on recheck"}</strong><Link to="/app/price-guard">Price Guard →</Link></header>
         {data.pairs.map((p,i) => <details key={i}><summary>{p.title} · {p.variant} · {p.country} · {p.provider} · {p.before.quote} → {p.current.quote}</summary>
@@ -1136,38 +1083,7 @@ export default function GeoDashboard() {
       </section>}
       {data.startGuide && dismissed && <button className="rp-btn-secondary rp-btn-sm" onClick={() => toggleGuide(false)}>
         {zh ? "显示首次核价引导" : "Show first check guide"}</button>}
-      {Boolean(data.reviewUrl) &&
-        data.optimizedCount > 0 &&
-        !data.catalogFailed &&
-        !reviewPromptDismissed && (
-          <div className="rp-review-prompt">
-            <div>
-              <strong>{zh ? "RankPulse 帮到你了？" : "Finding RankPulse useful?"}</strong>
-              <span>
-                {zh
-                  ? "留一条真实评价，帮更多独立站卖家发现 AI 搜索与价格错误问题。"
-                  : "A short review helps other merchants find AI visibility and price issues sooner."}
-              </span>
-            </div>
-            <div className="rp-review-actions">
-              <a
-                className="rp-btn-primary rp-btn-sm"
-                href={data.reviewUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {zh ? "去写评价" : "Leave a review"}
-              </a>
-              <button
-                type="button"
-                className="rp-btn-secondary rp-btn-sm"
-                onClick={dismissReviewPrompt}
-              >
-                {zh ? "稍后" : "Later"}
-              </button>
-            </div>
-          </div>
-        )}
+
 
       <div className="rp-overview">
         <div className="rp-pulse-stats">
@@ -1270,10 +1186,10 @@ export default function GeoDashboard() {
       {/* 操作反馈提示 */}
       {actionData && "error" in actionData && actionData.error && (
         <div style={{ marginBottom: 16 }}>
-          <Banner tone="critical" title="Plan limit reached">
+          <Banner tone="critical" title={zh ? "操作未完成" : "Action failed"}>
             <p>
               {actionData.error}{" "}
-              <Link to="/app/billing">Upgrade your plan →</Link>
+
             </p>
           </Banner>
         </div>
@@ -1317,7 +1233,7 @@ export default function GeoDashboard() {
               {data.aiTraffic.botClaude}
             </span>
           ) : (
-            <span style={{ fontSize: 12, color: "#64748b" }}>
+            <span style={{ fontSize: 12, color: "#4c5e73" }}>
               {uiLocale === "zh"
                 ? "已自动过滤机器误报 · 升级 Starter / Pro 解锁分渠道真人访客与爬虫明细"
                 : "Bot-filtered attribution · Upgrade to Starter / Pro for per-engine human & crawler breakdown"}
@@ -1336,21 +1252,21 @@ export default function GeoDashboard() {
       {/* 4 列 Stripe 风格极简 KPI 指标卡 */}
       <div className="rp-kpi-grid">
         <div className="rp-metric-card">
-          <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
+          <div style={{ fontSize: 12, color: "#4c5e73", fontWeight: 500 }}>
             {t.kpiGeoScore}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
               {data.avgScore}
             </span>
-            <span style={{ fontSize: 13, color: "#64748b" }}>/ 100</span>
+            <span style={{ fontSize: 13, color: "#4c5e73" }}>/ 100</span>
             <span
               className={`rp-pill ${
                 data.avgScore >= 80
                   ? "rp-pill-green"
                   : data.avgScore >= 50
                     ? "rp-pill-amber"
-                    : "rp-pill-red"
+                    : "rp-pill-amber"
               }`}
               style={{ marginLeft: "auto" }}
             >
@@ -1364,21 +1280,21 @@ export default function GeoDashboard() {
         </div>
 
         <div className="rp-metric-card">
-          <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
+          <div style={{ fontSize: 12, color: "#4c5e73", fontWeight: 500 }}>
             {t.kpiJsonLd}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
               {coveragePct}%
             </span>
-            <span style={{ fontSize: 12, color: "#64748b", marginLeft: "auto" }}>
+            <span style={{ fontSize: 12, color: "#4c5e73", marginLeft: "auto" }}>
               {data.optimizedTotal} / {data.totalProducts} SKUs
             </span>
           </div>
         </div>
 
         <div className="rp-metric-card">
-          <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
+          <div style={{ fontSize: 12, color: "#4c5e73", fontWeight: 500 }}>
             {t.kpiLlms}
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 }}>
@@ -1395,14 +1311,14 @@ export default function GeoDashboard() {
         </div>
 
         <div className="rp-metric-card">
-          <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
+          <div style={{ fontSize: 12, color: "#4c5e73", fontWeight: 500 }}>
             {t.kpiQuota}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 8 }}>
             <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em" }}>
               {data.optimizedCount}
             </span>
-            <span style={{ fontSize: 13, color: "#64748b" }}>
+            <span style={{ fontSize: 13, color: "#4c5e73" }}>
               / {data.planLimit > 10000 ? "∞" : data.planLimit}
             </span>
             <Link
@@ -1450,7 +1366,7 @@ export default function GeoDashboard() {
 
         <div className="rp-panel">
           <h2 className="rp-heading">{t.engineTitle}</h2>
-          <div style={{ fontSize: 12, color: "#64748b", marginBottom: 16 }}>
+          <div style={{ fontSize: 12, color: "#4c5e73", marginBottom: 16 }}>
             {t.engineSubtitle}
           </div>
 
@@ -1482,7 +1398,7 @@ export default function GeoDashboard() {
                 {
                   name: uiLocale === "zh" ? "llms.txt 目录发布状态" : "Hosted llms.txt Endpoint",
                   pct: data.hasLlmsTxt ? 100 : 0,
-                  color: data.hasLlmsTxt ? "#059669" : "#64748b",
+                  color: data.hasLlmsTxt ? "#059669" : "#4c5e73",
                 },
               ];
             })().map((eng) => (
@@ -1658,14 +1574,9 @@ export default function GeoDashboard() {
           </label>
         </div>
 
-        <button
-          type="button"
-          className="rp-btn-secondary rp-btn-sm"
-          disabled={isSubmitting && activeIntent === "settings"}
-          onClick={handleSavePreferences}
-        >
-          {isSubmitting && activeIntent === "settings" ? t.saving : t.saveSettings}
-        </button>
+        <SettingsBar id="rp-preferences" zh={zh} busy={isSubmitting} save={handleSavePreferences}
+          dirty={targetLanguage !== data.targetLanguage || brandVoice !== data.brandVoice || autoOptimize !== data.autoOptimize}
+          discard={() => { setTargetLanguage(data.targetLanguage); setBrandVoice(data.brandVoice); setAutoOptimize(data.autoOptimize); }} />
       </div>
 
       {/* 现代极简商品审计数据表 */}
@@ -1753,7 +1664,7 @@ export default function GeoDashboard() {
             <tbody>
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
+                  <td colSpan={6} style={{ textAlign: "center", padding: "40px 20px", color: "#4c5e73" }}>
                     {t.noProducts}
                   </td>
                 </tr>
@@ -1776,7 +1687,7 @@ export default function GeoDashboard() {
                             <div style={{ fontWeight: 600, color: "#0f172a" }}>
                               {item.title}
                             </div>
-                            <div style={{ fontSize: 11, color: "#64748b" }}>
+                            <div style={{ fontSize: 11, color: "#4c5e73" }}>
                               /products/{item.handle}
                             </div>
                           </div>
@@ -1787,7 +1698,7 @@ export default function GeoDashboard() {
                         <div style={{ width: 110 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
                             <span>{item.geoScore}</span>
-                            <span style={{ color: "#64748b", fontWeight: 400 }}>/100</span>
+                            <span style={{ color: "#4c5e73", fontWeight: 400 }}>/100</span>
                           </div>
                           <div style={{ height: 5, background: "#f1f5f9", borderRadius: 99, overflow: "hidden" }}>
                             <div
@@ -1799,7 +1710,7 @@ export default function GeoDashboard() {
                                     ? "#059669"
                                     : item.geoScore >= 50
                                       ? "#d97706"
-                                      : "#dc2626",
+                                      : "#89500b",
                                 borderRadius: 99,
                               }}
                             />
@@ -1851,7 +1762,7 @@ export default function GeoDashboard() {
                         </div>
                       </td>
 
-                      <td data-label={t.colDiagnosis} style={{ maxWidth: 260, color: "#64748b", fontSize: 12 }}>
+                      <td data-label={t.colDiagnosis} style={{ maxWidth: 260, color: "#4c5e73", fontSize: 12 }}>
                         {item.issues.length > 0 ? (
                           <span>
                             {item.issues[0]}
@@ -1911,7 +1822,7 @@ export default function GeoDashboard() {
               background: "#f8fafc",
             }}
           >
-            <div style={{ fontSize: 12, color: "#64748b" }}>
+            <div style={{ fontSize: 12, color: "#4c5e73" }}>
               {uiLocale === "zh"
                 ? `当前页展示 ${data.products.length} 个商品`
                 : `Showing ${data.products.length} products on this page`}
@@ -2011,7 +1922,7 @@ export default function GeoDashboard() {
                           alignItems: "center",
                           justifyContent: "center",
                           fontSize: 11,
-                          color: "#64748b",
+                          color: "#4c5e73",
                           flexShrink: 0,
                         }}
                       >

@@ -1,4 +1,5 @@
 import { citationGaps } from "../services/recommendation-share";
+import { SettingsBar } from "../components/SettingsBar";
 import { answerSignals, sourceKind } from "../services/answer-evidence";
 import { priceDifference, storeCitation } from "../services/visibility";
 import { rankOutcomes } from "../services/rank-insights";
@@ -1487,7 +1488,10 @@ export default function CitationLabPage() {
               <p>{isZh ? "发现新的价格或币种偏差时发邮件。" : "Get an email when a new price or currency mismatch is found."}</p>
               <label><input type="checkbox" checked={alertsEnabled} onChange={e => setAlertsEnabled(e.target.checked)} /> {isZh ? "接收邮件告警" : "Email me about new issues"}</label>
               {alertsEnabled && <TextField autoComplete="email" type="email" label={isZh ? "收件邮箱" : "Notification email"} value={alertEmail} onChange={setAlertEmail} />}
-              <InlineStack><Button disabled={isSubmitting} onClick={() => submit({ intent: "alerts", enabled: String(alertsEnabled), email: alertEmail }, { method: "post" })}>{isZh ? "保存设置" : "Save alert settings"}</Button></InlineStack>
+              <SettingsBar id="rp-alerts" zh={isZh} busy={isSubmitting}
+                dirty={alertsEnabled !== data.weeklyReportEnabled || (alertsEnabled && alertEmail.trim() !== data.weeklyReportEmail)}
+                save={() => submit({ intent: "alerts", enabled: String(alertsEnabled), email: alertEmail.trim() }, { method: "post" })}
+                discard={() => { setAlertsEnabled(data.weeklyReportEnabled); setAlertEmail(data.weeklyReportEmail); }} />
             </BlockStack>
           </Card>
         )}

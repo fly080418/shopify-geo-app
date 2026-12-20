@@ -640,6 +640,9 @@ test("only comparable single currency offers display a signed difference", () =>
 });
 
 test("public counters accept bounded sources and reject untrusted listing links", () => {
+  assert.equal(listingUrl(), "https://apps.shopify.com/ai-search-optimizer-geo");
+  assert.equal(listingUrl("off"), null);
+  assert.equal(channel("linkedin"), "linkedin");
   assert.equal(channel("unrecognized"), "other");
   assert.equal(listingUrl("https://apps.shopify.com/example?utm_term=x"), "https://apps.shopify.com/example");
   assert.equal(listingUrl("https://apps.shopify.com.example.org/test"), null);
@@ -778,4 +781,17 @@ test("price evidence requires matching offer, provider, market and currency", ()
   assert.equal(pairs.length,1);
   assert.equal(pairs[0].before.quote,"99 USD");
   assert.equal(pairs[0].current.quote,"79 USD");
+});
+
+import { geoStatus } from "../app/services/theme-status.ts";
+test("published GEO embed status uses the Liquid handle and head target", () => {
+  const ext = (status, handle="geo_schema", target="head") =>
+    ({ type:"theme_app_extension", activations:[{handle,target,status}] });
+  assert.equal(geoStatus([ext("active")]),"active");
+  assert.equal(geoStatus([ext("available")]),"off");
+  assert.equal(geoStatus([ext("unavailable")]),"unavailable");
+  assert.equal(geoStatus([ext("active","different")]),"unknown");
+  assert.equal(geoStatus([ext("active","geo_schema","section")]),"unknown");
+  assert.equal(geoStatus([]),"unknown");
+  assert.equal(geoStatus([ext("active"),ext("available")]),"unknown");
 });

@@ -96,7 +96,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
   }
 
-  const plans = (["FREE", "STARTER", "PRO", "SCALE"] as const).map(id => ({
+  const plans = (["FREE", "STARTER", "PRO", "SCALE"] as const)
+    .filter(id => id !== "SCALE" || isStaging || activePlan === "SCALE" || process.env.SHOPIFY_SCALE_PUBLISHED === "true")
+    .map(id => ({
     id, price: monthlyUSD[id], optimizations: PLAN_LIMITS[id],
     queries: AI_QUERY_LIMITS[id], images: IMAGE_GEN_LIMITS[id], history: RANK_HISTORY_LIMITS[id],
   }));

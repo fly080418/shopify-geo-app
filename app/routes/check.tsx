@@ -35,7 +35,7 @@ const liveCheckCache = new TtlCache<{
   checkedAt: string; reportId: string; keyword: string;
 }>(300);
 
-export const loader = () => ({ origin: siteUrl() });
+export const loader = () => ({ origin: siteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) });
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
@@ -574,7 +574,7 @@ export default function PublicAiVisibilityCheck() {
 }
 
 export function LiveChecker({ tool }: { tool?: { title: string; detail: string; mode: string; slug: string } }) {
-  const { origin } = useLoaderData<typeof loader>();
+  const { origin, listing } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -689,6 +689,7 @@ export function LiveChecker({ tool }: { tool?: { title: string; detail: string; 
         <header className="audit-nav">
           <Link to="/"><span>R</span>RankPulse</Link>
           <Link to="/sample-report">Sample report ↗</Link>
+          <StoreLink url={listing} />
         </header>
         <div className="audit-intro">
           <div className="signal-kicker">Free Shopify check · No login</div>

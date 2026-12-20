@@ -7,3 +7,5 @@ prisma/dev.sqlite-journal
 .env.*
 !.env.example
 gha-creds-*.json
+
+.local-demo/

@@ -4,7 +4,7 @@
 
 - Confirm which service hosts the embedded app. On December 19, 2026 the brand domain served /check and /health, while the Cloud Run origin in shopify.app.toml returned 404 for both. Compare deployed revisions and routing before changing OAuth URLs. Verify the app proxy and install callbacks in a development shop.
 - Run node scripts/init-db.mjs against the release database before serving the new build. RankHistory.storeCited must be nullable. Historical unknowns do not count toward citation rate.
-- Configure SHOPIFY_APP_STORE_URL only after the public listing is live. Leave it unset to keep the free checker as the primary action. SHOPIFY_APP_REVIEW_URL and LEAD_NOTIFY_EMAIL are separate optional settings.
+- The public listing is the default. Set SHOPIFY_APP_STORE_URL=off to hide the listing link. See RANKPULSE_RELEASE.md before rollout. SHOPIFY_APP_REVIEW_URL and LEAD_NOTIFY_EMAIL are separate optional settings.
 - Verify a new install, product selection, a manual price check, an AI visibility query, a competitor comparison and the resulting report. Confirm the displayed credit cost before starting each paid action. Test subscription approval and cancellation in test mode and verify digest delivery in a real inbox.
 
 ## Measurement

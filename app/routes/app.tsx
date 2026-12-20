@@ -5,6 +5,7 @@ import { boundary } from "@shopify/shopify-app-remix/server";
 import { AppProvider } from "@shopify/shopify-app-remix/react";
 import { NavMenu } from "@shopify/app-bridge-react";
 import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
+import buyerStyles from "../styles/buyer.css?url";
 import rankpulseStyles from "../styles/rankpulse.css?url";
 import { authenticate } from "../shopify.server";
 import { hardenHeaders } from "../services/security-headers.server";
@@ -12,6 +13,7 @@ import { hardenHeaders } from "../services/security-headers.server";
 export const links = () => [
   { rel: "stylesheet", href: polarisStyles },
   { rel: "stylesheet", href: rankpulseStyles },
+  { rel: "stylesheet", href: buyerStyles },
 ];
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {

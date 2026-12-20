@@ -1,10 +1,11 @@
-export const channels = ["landing", "sample_report", "scorecard", "other"] as const;
+export const channels = ["landing", "linkedin", "reddit", "producthunt", "x", "youtube", "community", "sample_report", "scorecard", "other"] as const;
 export function channel(source: string | null) {
   return channels.find(name => name === source) ?? "other";
 }
 
 export function listingUrl(value?: string) {
-  if (!value) return null;
+  if (!value?.trim()) return "https://apps.shopify.com/ai-search-optimizer-geo";
+  if (value.trim() === "off") return null;
   try {
     const url = new URL(value.trim());
     if (url.origin !== "https://apps.shopify.com" || url.username || url.password ||

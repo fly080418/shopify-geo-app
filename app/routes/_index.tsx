@@ -166,10 +166,11 @@ export default function LandingPage() {
             <h1>Catch the prices <em>AI gets wrong.</em></h1>
             <p>See what ChatGPT and Perplexity tell shoppers. Check prices, see who gets recommended and trace answers back to their sources.</p>
             <div className="lp-cta-row">
+              <StoreLink url={listing} />
               <Link to="/check?mode=price&utm_source=landing&utm_medium=hero&utm_campaign=free_audit" className="lp-btn lp-btn-light">Check a price free →</Link>
               <Link to="/check?mode=rank&utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">Check AI ranking</Link>
             </div>
-            <small>No login or Shopify installation required</small>
+            <small>Free checks work without installing. Install to monitor your catalog.</small>
           </div>
           <div className="proof-shell">
             <div className="proof-card">

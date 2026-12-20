@@ -23,6 +23,29 @@ export async function healthy(base) {
   throw Error("Cloud Run health check failed");
 }
 
+// The production Shopify token is restricted to the existing Cloud NAT egress IP.
+export function verifyProductionNetwork(revision) {
+  const annotations = revision?.metadata?.annotations ?? {};
+  const networks = JSON.parse(annotations["run.googleapis.com/network-interfaces"] || "[]");
+  if (annotations["run.googleapis.com/vpc-access-egress"] !== "all-traffic" ||
+    networks.length !== 1 || networks[0].network?.split("/").pop() !== "rankpulse-vpc" ||
+    networks[0].subnetwork?.split("/").pop() !== "rankpulse-subnet")
+    throw Error("Production candidate does not use the approved VPC egress");
+  const container = revision.spec?.containers?.[0];
+  if (!container || container.command?.length || container.args?.length)
+    throw Error("Clear the temporary startup override before promoting this build");
+  const database = container.env?.find(v => v.name === "DATABASE_URL");
+  if (!database) throw Error("No database configured");
+  if (database.value) {
+    let valid = false;
+    try {
+      const u = new URL(database.value);
+      valid = u.hostname.endsWith(".pooler.supabase.com") && (u.port || "5432") === "5432";
+    } catch { /* Never print the connection string. */ }
+    if (!valid) throw Error("Expected the Supabase session pooler for IPv4 egress");
+  }
+}
+
 export async function release(env, run = gcloud, probe = healthy, report = console.log) {
   const prod = env.TARGET === "production";
   if (!prod && env.TARGET !== "staging") throw Error("Invalid target");
@@ -59,13 +82,14 @@ export async function release(env, run = gcloud, probe = healthy, report = conso
       throw Error("Revision is not ready for this service");
     invoke(["services", "update-traffic", service, "--update-tags=" + tag + "=" + target]);
   } else {
-    invoke(["deploy", service, "--source=.", "--no-traffic", "--tag=" + tag, "--revision-suffix=" + suffix]);
+    invoke(["deploy", service, "--source=.", ...(prod ? ["--command=", "--args="] : []), "--no-traffic", "--tag=" + tag, "--revision-suffix=" + suffix]);
   }
   const candidate = describe().traffic.find(t => t.tag === tag && t.revisionName === target);
   if (!candidate?.url) throw Error("Candidate revision URL unavailable");
   report("Candidate revision: " + target);
   const route = revision => invoke(["services", "update-traffic", service, "--to-revisions=" + revision + "=100"]);
   try {
+    if (prod && !rollback) verifyProductionNetwork(JSON.parse(invoke(["revisions", "describe", target])));
     await probe(candidate.url);
     if (active(describe()) !== previous) throw Error("Traffic changed during validation");
     try {

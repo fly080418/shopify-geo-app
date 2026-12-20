@@ -12,3 +12,5 @@ build
 **/*.sqlite*
 *.log
 gha-creds-*.json
+
+.local-demo/

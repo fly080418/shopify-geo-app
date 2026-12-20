@@ -1,0 +1,51 @@
+.rp-theme-state,.buyer{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17273d;line-height:1.48;overflow-wrap:anywhere;min-width:0}
+.rp-theme-state,.buyer-head,.buyer-tabs button>span,.buyer-bars span{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rp-theme-state{background:#fff;border:1px solid #d6dee8;padding:13px 18px;border-radius:14px;font-size:14px;margin:14px 0}
+.rp-theme-state span{font-weight:650;color:#71420a;background:#fff1cd;padding:3px 10px;border-radius:20px}
+.rp-theme-state span[data-state=active]{color:#075541;background:#d9f8ea}
+.rp-theme-state small{margin-right:auto;color:#485870;font-size:13px}
+.rp-theme-state a,.rp-theme-state button,.buyer a,.buyer-schedule,.buyer summary{font:inherit;font-weight:650;color:#244caa;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.rp-theme-state button,.buyer-schedule{background:white;border:1px solid #8895a8;border-radius:9px;padding:7px 13px;text-decoration:none}
+.buyer{background:white;border:1px solid #d6dee8;border-radius:20px;padding:clamp(14px,2.3vw,30px);margin:14px 0 20px;box-shadow:0 5px 20px #19355908;font-size:15px}
+.buyer *,.rp-theme-state *{box-sizing:border-box;min-width:0}
+.buyer-head,.buyer-bars span{justify-content:space-between}
+.buyer-head strong{font-size:clamp(20px,2.2vw,28px);letter-spacing:-.7px}
+.buyer-tabs,.buyer-detail,.buyer-values{display:grid;gap:14px}
+.buyer-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:20px 0}
+.buyer-tabs button{position:relative;isolation:isolate;overflow:hidden;text-align:left;padding:clamp(14px,1.6vw,24px);font:inherit;color:#21324c;background:#f6f8fc;border:1px solid #dbe2ee;border-radius:16px;cursor:pointer}
+.buyer-tabs button:hover{border-color:#475bc2}
+.buyer-tabs button>span{font-size:16px;font-weight:650}
+.buyer-tabs em{font-size:12px;font-style:normal;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.buyer-tabs b{display:block;font-size:clamp(23px,3vw,40px);line-height:1.2;margin:16px 0 5px;letter-spacing:-1px}
+.buyer small{color:#485973;font-size:13px;line-height:1.5}
+.buyer-tabs button[aria-pressed=true]{background:linear-gradient(125deg,#142344,#203784 80%,#174f70);border-color:#1b3369;color:white}
+.buyer-tabs button[aria-pressed=true]:after{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse at 126% 120%,transparent 0 10px,#83f3ef40 11px 12px,transparent 13px 17px);mask-image:linear-gradient(100deg,transparent 39%,black)}
+.buyer-tabs button[aria-pressed=true] small{color:#e1ecff}
+.buyer-tabs button[aria-pressed=true] em{color:#7af1dd}
+.buyer-detail{border-top:1px solid #dde3ed;padding-top:22px;grid-template-columns:1fr 1fr;gap:clamp(15px,3vw,44px);align-items:center}
+.buyer-detail>div>small:first-child{font-weight:700;text-transform:uppercase;letter-spacing:1.1px;color:#384faa}
+.buyer-detail h3{font-size:clamp(19px,2vw,26px);line-height:1.28;margin:8px 0;font-weight:680;letter-spacing:-.45px}
+.buyer-detail p{margin:9px 0;color:#41526a;white-space:pre-wrap}
+.buyer-detail details{margin-top:10px}
+.buyer a.buyer-go{display:inline-block;text-decoration:none;background:#1c2d49;color:white;padding:11px 16px;margin-top:16px;border-radius:10px}
+.buyer-bars,.buyer-values>div{border-radius:14px;padding:18px;background:#f3f6fc}
+.buyer-bars span{font-weight:550;font-size:14px}
+.buyer-bars i,.buyer-bars b{display:block;height:7px;border-radius:10px;background:#d9e0ef}
+.buyer-bars i{margin:6px 0 15px}
+.buyer-bars b{background:linear-gradient(90deg,#4254c4,#207081)}
+.buyer-values{grid-template-columns:repeat(2,minmax(0,1fr))}
+.buyer-values>div:last-child{background:#e5f7f4}
+.buyer-values b{display:block;font-size:clamp(18px,2vw,26px);margin:8px 0;color:#183756}
+.buyer-values details{font-size:14px}
+.buyer-values:has(details[open]){grid-template-columns:1fr}
+.buyer :focus-visible,.rp-theme-state :focus-visible{outline:3px solid #175fbf;outline-offset:3px}
+@media(max-width:760px){
+.buyer-detail{grid-template-columns:1fr}
+.buyer-tabs{grid-template-columns:1fr;gap:8px;margin:14px 0}
+.buyer-tabs button{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px;gap:2px 8px}
+.buyer-tabs button>span{font-size:14px;gap:6px}
+.buyer-tabs b{grid-area:1/2/3/3;margin:0;font-size:21px}
+.buyer-tabs small{font-size:12px}
+.buyer-values{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.rp-theme-state small{flex-basis:100%}
+}

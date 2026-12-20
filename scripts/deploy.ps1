@@ -89,7 +89,11 @@ $envArg = "^$delimiter^" + ($envPairs -join $delimiter)
 
 Write-Host ">>> 正在一键部署 [$Env] 到 Cloud Run 服务: $serviceName ($Region)..." -ForegroundColor Cyan
 Set-Location $root
-gcloud run deploy $serviceName `
+$startupFlags = @("--command=", "--args=")
+if ($Env -eq "prod") {
+  $startupFlags += @("--no-traffic", "--tag=launch-candidate")
+}
+gcloud run deploy $serviceName @startupFlags `
   --source . `
   --region $Region `
   --allow-unauthenticated `
@@ -98,4 +102,8 @@ gcloud run deploy $serviceName `
   --update-env-vars "$envArg"
 
 if ($LASTEXITCODE -ne 0) { throw "Cloud Run deployment failed." }
-Write-Host ">>> 部署完成！" -ForegroundColor Green
+if ($Env -eq "prod") {
+  Write-Host "Production candidate only. Verify /health, the NAT path, session pooler and Shopify login before promoting."
+} else {
+  Write-Host "Staging deployment complete."
+}
