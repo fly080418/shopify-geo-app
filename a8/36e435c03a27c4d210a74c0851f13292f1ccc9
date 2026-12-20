@@ -1,0 +1,79 @@
+app/services/acquisition.ts
+  s_a72616805f5a9d::t_b14194bb78df6b 1,7-8
+app/routes/app.llms.tsx
+  s_a72616805f5a9d::t_0c58ac222f0ea8 2,260-266
+.gitignore
+  s_a72616805f5a9d::t_c2e0d5768143ef 10-11
+docs/RANKPULSE_RELEASE.md
+  s_a72616805f5a9d::t_cde4c4000c2656 1-30
+app/routes/app.citation.tsx
+  s_a72616805f5a9d::t_0c58ac222f0ea8 2,1491-1494
+tests/monitor.test.mjs
+  s_a72616805f5a9d::t_b14194bb78df6b 643-645
+  s_a72616805f5a9d::t_45d7273558833f 785-797
+app/routes/app.billing.tsx
+  s_a72616805f5a9d::t_c2e0d5768143ef 99-101
+app/styles/buyer.css
+  s_a72616805f5a9d::t_efff389324e3db 1-51
+.gcloudignore
+  s_a72616805f5a9d::t_c2e0d5768143ef 15-16
+app/routes/_index.tsx
+  s_a72616805f5a9d::t_b14194bb78df6b 169,173
+app/components/SettingsBar.tsx
+  s_a72616805f5a9d::t_533faa367cce4c 1-10
+app/components/BuyerOverview.tsx
+  s_a72616805f5a9d::t_139d9f6d3d04c5 1-84
+scripts/deploy.ps1
+  s_a72616805f5a9d::t_4eac208cc50643 92-96,105-109
+APP_STORE_LISTING.md
+  s_a72616805f5a9d::t_cde4c4000c2656 1,3,5,7,9,11,13,15,17-21,23,25,27,29,31,33,35,37-39,41,43,45,47,49
+app/services/theme-status.ts
+  s_a72616805f5a9d::t_c0bc220ae27b52 1-12
+scripts/wait-db.mjs
+  s_a72616805f5a9d::t_3120f353c687ff 1-28
+docs/LAUNCH_READINESS.md
+  s_a72616805f5a9d::t_c2e0d5768143ef 7
+tests/cloud-run.test.mjs
+  s_a72616805f5a9d::t_4eac208cc50643 88-103
+  s_a72616805f5a9d::t_45d7273558833f 71-87
+Dockerfile
+  s_a72616805f5a9d::t_b14194bb78df6b 33
+app/styles/rankpulse.css
+  s_a72616805f5a9d::t_45d7273558833f 5,13-14,229,463,719-727
+scripts/cloud-run.mjs
+  s_a72616805f5a9d::t_4eac208cc50643 26-48,92
+  s_a72616805f5a9d::t_b14194bb78df6b 85
+app/routes/check.tsx
+  s_a72616805f5a9d::t_b14194bb78df6b 38,577,692
+app/routes/app.tsx
+  s_a72616805f5a9d::t_a9a5edff94b597 8,16
+.dockerignore
+  s_a72616805f5a9d::t_c2e0d5768143ef 15-16
+app/routes/app._index.tsx
+  s_a72616805f5a9d::t_59d90ff989abd0 4-5,182,197,212,218,822,1052-1055
+  s_a72616805f5a9d::t_0c58ac222f0ea8 1-2,230,848,1051,1086,1189,1192,1577-1579
+  s_a72616805f5a9d::t_45d7273558833f 904,1236,1255,1262,1269,1283,1290,1297,1314,1321,1369,1401,1667,1690,1701,1713,1765,1825,1925
+app/components/ThemeStatus.tsx
+  s_a72616805f5a9d::t_d1106ead621500 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "a836e435c03a27c4d210a74c0851f13292f1ccc9",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":1109,"deletions":300}},
+        "stats_total_additions": 1109,
+        "stats_total_deletions": 300
+      }
+    }
+  }
+}
