@@ -1,0 +1,31 @@
+scripts/init-db.mjs
+  s_a72616805f5a9d::t_143f6af64508a4 143,180
+tests/fixtures/main-5daaf19.prisma
+  s_a72616805f5a9d::t_fa557fa96ea615 1-63
+tests/upgrade.integration.mjs
+  s_a72616805f5a9d::t_10917e7f78dd52 39
+  s_a72616805f5a9d::t_143f6af64508a4 1-38
+.github/workflows/ci.yml
+  s_a72616805f5a9d::t_143f6af64508a4 75-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "0ede5c8d3d6080249b3d4818f039eadee41a7361",
+  "prompts": {},
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":106,"deletions":2}},
+        "stats_total_additions": 106,
+        "stats_total_deletions": 2
+      }
+    }
+  }
+}
