@@ -1,0 +1,34 @@
+.env.example
+  h_6f55f487e8e163 49-53
+app/routes/app.billing.tsx
+  h_6f55f487e8e163 53-54,62,101,106,110,137
+app/routes/check.tsx
+  h_6f55f487e8e163 2,5,38,518,573-574,577
+app/routes/tools.$slug.tsx
+  h_6f55f487e8e163 6-7,13,22-24,27,30
+app/services/checker-page.server.ts
+  h_6f55f487e8e163 1-6
+app/styles/public-check.css
+  h_6f55f487e8e163 10,15-20
+docs/RANKPULSE_RELEASE.md
+  h_6f55f487e8e163 1,3,5,7-9,11-31,39,41-44
+package.json
+  h_6f55f487e8e163 17-18
+scripts/deploy.ps1
+  h_6f55f487e8e163 76-79
+tests/deploy.test.ps1
+  h_6f55f487e8e163 32-64
+tests/webhook.integration.mjs
+  h_6f55f487e8e163 157-181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "7e1968a4d2f7dc369ddd8fca9928357abd8af6c5",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
