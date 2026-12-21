@@ -1,0 +1,14 @@
+app/styles/rankpulse.css
+  h_6f55f487e8e163 26-30,49,51-53,63-64,130-133,136,154-157,160,164-167,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "2cc2e53a152925bfae2a81a18244de329fb0188f",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
