@@ -1,8 +1,8 @@
 import { rankLabel } from "../services/rank-insights";
-import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
+import { DEFAULT_SITE_URL } from "../services/site-url";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { countPublic } from "../services/acquisition.server";
-import { listingUrl } from "../services/acquisition";
+import { checkerPage } from "../services/checker-page.server";
 import { samplePrice } from "../services/price-evidence";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -35,7 +35,7 @@ const liveCheckCache = new TtlCache<{
   checkedAt: string; reportId: string; keyword: string;
 }>(300);
 
-export const loader = () => ({ origin: siteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) });
+export const loader = () => checkerPage();
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
@@ -515,7 +515,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       await countPublic("completed", request);
       return json({
         ok: true,
-        listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL),
+        listing: checkerPage().listing,
         step: "checked" as const,
         storeDomain,
         keyword: effectiveKeyword,
@@ -570,11 +570,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function PublicAiVisibilityCheck() {
-  return <LiveChecker />;
+  const page = useLoaderData<typeof loader>();
+  return <LiveChecker {...page} />;
 }
 
-export function LiveChecker({ tool }: { tool?: { title: string; detail: string; mode: string; slug: string } }) {
-  const { origin, listing } = useLoaderData<typeof loader>();
+export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checkerPage> & { tool?: { title: string; detail: string; mode: string; slug: string } }) {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
