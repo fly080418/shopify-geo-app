@@ -27,6 +27,7 @@ export function RecommendationShare({ groups, zh, busy, onReview }: {
           <strong>{pair ? pair[1].target + " · " + ({ chatgpt: "ChatGPT", perplexity: "Perplexity", gemini: "Gemini", claude: "Claude" }[pair[1].engine] ?? pair[1].engine) : (zh ? "等待首次检测" : "Awaiting first check")}</strong>
           <span>{zh ? "近 7 天 · 入选问题比例" : "Last 7 days · Inclusion rate"}</span>
         </div>
+        {!pair && <Text as="p" tone="subdued" variant="bodySm">{zh ? "当前暂无近 7 天检测数据。前往 AI Visibility 运行一次买家问题查询后，这里将自动统计未点名推荐比例。" : "No check data in the last 7 days. Run a buyer question in AI Visibility to see your unprompted recommendation share."}</Text>}
         <div className="rp-split" role="group" aria-label={zh ? "按提问方式查看" : "Question type"}>
           {[false,true].map(mode => {
             const sample = samples.find(g => g.named === mode);
