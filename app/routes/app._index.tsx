@@ -981,38 +981,29 @@ export default function GeoDashboard() {
 
   return (
     <div className="rp-shell">
+      {/* 顶部现代品牌与 AI 控制中心横幅 */}
       <div className="rp-hero-banner">
-        <div>
-          <h2>{zh ? "AI 搜索可见度与价格纠错中心" : "AI Search Visibility & Price Guard"}</h2>
-          <p>{zh ? "实时监控 Perplexity、ChatGPT、Gemini 与 Google AI 概览中的商品报价与品牌推荐。" : "Monitor live product prices and brand recommendations across Perplexity, ChatGPT, Gemini & Google AI."}</p>
-        </div>
-        <div className="rp-hero-actions">
-          <Link to="/app/price-guard" className="rp-hero-btn">{zh ? "价格纠错巡检 →" : "Price Guard →"}</Link>
-          <Link to="/app/citation" className="rp-hero-btn-ghost">{zh ? "AI 品牌推荐检测" : "AI Visibility"}</Link>
-        </div>
-      </div>
-      {/* 顶部现代品牌导航栏 */}
-      <div className="rp-topbar">
-        <div className="rp-brand">
-          <svg className="rp-logo-mark" viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M9 28V12h11a6 6 0 0 1 0 12h-3l8 7M15 19h6" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-            <circle cx="30" cy="10" r="3" fill="#a4f4d7"/>
-          </svg>
-          <div>
-            <div className="rp-identity">
-              <h1>{data.optimizer ? (zh ? "商品优化" : "Product Optimizer") : t.appTitle}</h1>
-              <Link to="/app/billing">{data.plan} →</Link>
+        <div className="rp-topbar" style={{ marginBottom: 0 }}>
+          <div className="rp-brand">
+            <svg className="rp-logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+              <path d="M9 28V12h11a6 6 0 0 1 0 12h-3l8 7M15 19h6" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+              <circle cx="30" cy="10" r="3" fill="#a4f4d7"/>
+            </svg>
+            <div>
+              <div className="rp-identity">
+                <h1 style={{ color: "#ffffff" }}>{data.optimizer ? (zh ? "商品优化" : "Product Optimizer") : t.appTitle}</h1>
+                <Link to="/app/billing" style={{ background: "rgba(255,255,255,0.14)", color: "#e0e7ff" }}>{data.plan} →</Link>
+              </div>
+              <small style={{ color: "#cbd5e1" }}>{data.shop}</small>
             </div>
-            <small>{data.shop}</small>
           </div>
-        </div>
-        <div className="rp-tools">
-          <select
-            aria-label="Interface Language"
-            value={uiLocale}
-            onChange={(e) => handleLocaleChange(e.target.value as UiLocale)}
-            className="rp-btn-secondary"
-            style={{ padding: "8px 10px", fontWeight: 600 }}
+          <div className="rp-tools">
+            <select
+              aria-label="Interface Language"
+              value={uiLocale}
+              onChange={(e) => handleLocaleChange(e.target.value as UiLocale)}
+              className="rp-btn-secondary"
+              style={{ padding: "8px 10px", fontWeight: 600 }}
           >
             {UI_LOCALE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -1041,6 +1032,14 @@ export default function GeoDashboard() {
               : `${t.batchOptimize} (${Math.min(5, remaining, unoptimizedCount)})`}
           </button>
         </div>
+      </div>
+      <div className="rp-hero-sub">
+        <p>{zh ? "实时监控 Perplexity、ChatGPT、Gemini 与 Google AI 概览中的商品报价与品牌推荐。" : "Monitor live product prices and brand recommendations across Perplexity, ChatGPT, Gemini & Google AI."}</p>
+        <div className="rp-hero-actions">
+          <Link to="/app/price-guard" className="rp-hero-btn">{zh ? "价格纠错巡检 →" : "Price Guard →"}</Link>
+          <Link to="/app/citation" className="rp-hero-btn-ghost">{zh ? "AI 品牌推荐检测" : "AI Visibility"}</Link>
+        </div>
+      </div>
       </div>
 
       <nav className="rp-shortcuts" aria-label={zh ? "常用功能" : "Quick access"}>

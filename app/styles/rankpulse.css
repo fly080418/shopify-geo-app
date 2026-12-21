@@ -39,9 +39,8 @@
 
 .rp-hero-banner {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 16px;
   padding: 20px 24px;
   margin-bottom: 22px;
@@ -51,7 +50,15 @@
   box-shadow: 0 14px 32px -8px rgba(49, 46, 129, 0.35);
   color: #f8fafc;
 }
-.rp-hero-banner h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; }
+.rp-hero-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
 .rp-hero-banner p { margin: 0; font-size: 13px; color: #cbd5e1; }
 .rp-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .rp-hero-btn {
