@@ -1,0 +1,30 @@
+app/routes/app.billing.tsx
+  s_a72616805f5a9d::t_d9d52671d49364 106,110
+  s_a72616805f5a9d::t_71c49ee80b23fb 53-54,62,101,137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "0b7a12deb03d8b3cd844e0f1587684bbb98d3a13",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  },
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":9,"deletions":8}},
+        "stats_total_additions": 9,
+        "stats_total_deletions": 8
+      }
+    }
+  }
+}
