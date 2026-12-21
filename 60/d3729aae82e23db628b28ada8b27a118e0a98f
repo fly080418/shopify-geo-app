@@ -1,0 +1,38 @@
+tests/webhook.integration.mjs
+  s_a72616805f5a9d::t_56b164f51ae853 159-160,169,176-181
+  s_a72616805f5a9d::t_f48c5dfdd39240 157-158,161-168,170-175
+app/routes/tools.$slug.tsx
+  s_a72616805f5a9d::t_56b164f51ae853 6-7,13,22-24,27,30
+app/styles/public-check.css
+  s_a72616805f5a9d::t_56b164f51ae853 8
+app/routes/check.tsx
+  s_a72616805f5a9d::t_56b164f51ae853 2,5,38,518,573-574,577
+app/services/checker-page.server.ts
+  s_a72616805f5a9d::t_56b164f51ae853 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "60d3729aae82e23db628b28ada8b27a118e0a98f",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  },
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":54,"deletions":22}},
+        "stats_total_additions": 54,
+        "stats_total_deletions": 22
+      }
+    }
+  }
+}
