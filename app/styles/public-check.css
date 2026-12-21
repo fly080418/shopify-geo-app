@@ -5,7 +5,7 @@
 }
 .audit-page * { box-sizing: border-box; }
 .audit-wrap { max-width: 900px; margin: auto; }
-.audit-nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+.audit-nav { flex-wrap: wrap; gap: 12px; display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
 .audit-nav a { display: inline-flex; align-items: center; gap: 9px; color: white; font-size: 13px; text-decoration: none; }
 .audit-nav a:hover { text-decoration: underline; }
 .audit-nav span { background: #6554db; width: 34px; line-height: 34px; text-align: center; border-radius: 10px; }

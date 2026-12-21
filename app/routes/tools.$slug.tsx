@@ -3,13 +3,14 @@ import { Link, useLoaderData } from "@remix-run/react";
 import { useState } from "react";
 import { LiveChecker } from "./check";
 import { compareWindows, freeTools, mentionCount } from "../services/free-tools";
-import { siteUrl } from "../services/site-url";
+import { checkerPage } from "../services/checker-page.server";
+import { StoreLink } from "../components/PublicMetrics";
 export { action, links, headers } from "./check";
 
 export function loader({ params }: LoaderFunctionArgs) {
   const tool = freeTools.find(t => t.slug === params.slug);
   if (!tool) throw new Response("Tool not found", { status: 404 });
-  return { origin: siteUrl(), tool };
+  return { ...checkerPage(), tool };
 }
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => data ? [
@@ -18,15 +19,15 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => data ? [
 ] : [{ title: "Tool not found" }];
 
 export default function FreeTool() {
-  const { tool } = useLoaderData<typeof loader>();
-  if (tool.mode !== "policy" && tool.mode !== "mention") return <LiveChecker key={tool.slug} tool={tool} />;
-  return <TextCheck key={tool.slug} policy={tool.mode === "policy"} title={tool.title} detail={tool.detail} />;
+  const { tool, ...page } = useLoaderData<typeof loader>();
+  if (tool.mode !== "policy" && tool.mode !== "mention") return <LiveChecker {...page} key={tool.slug} tool={tool} />;
+  return <TextCheck listing={page.listing} key={tool.slug} policy={tool.mode === "policy"} title={tool.title} detail={tool.detail} />;
 }
 
-function TextCheck({ policy, title, detail }: { policy: boolean; title: string; detail: string }) {
+function TextCheck({ listing, policy, title, detail }: { listing: string | null; policy: boolean; title: string; detail: string }) {
   const [result, setResult] = useState("");
   return <main className="audit-page"><div className="audit-wrap">
-    <header className="audit-nav"><Link to="/">RankPulse</Link><Link to="/check?mode=rank">Live AI check →</Link></header>
+    <header className="audit-nav"><Link to="/">RankPulse</Link><Link to="/check?mode=rank">Live AI check →</Link><StoreLink url={listing} /></header>
     <div className="audit-intro"><div className="signal-kicker">Free · Runs in this browser</div>
       <h1>{title}</h1><p>{detail}</p></div>
     <section className="audit-panel">
