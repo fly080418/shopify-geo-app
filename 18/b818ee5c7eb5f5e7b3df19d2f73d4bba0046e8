@@ -1,0 +1,14 @@
+app/styles/public-check.css
+  h_6f55f487e8e163 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "18b818ee5c7eb5f5e7b3df19d2f73d4bba0046e8",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
