@@ -1,0 +1,34 @@
+tests/cloud-run.test.mjs
+  s_a72616805f5a9d::t_911dcf0196d06f 110-119
+  s_a72616805f5a9d::t_44aae82259946c 10,16,24,49-54,108-109,120-121
+Dockerfile
+  s_a72616805f5a9d::t_44aae82259946c 32
+scripts/cloud-run.mjs
+  s_a72616805f5a9d::t_44aae82259946c 27-33,41,44-53,92,99-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "5591b179f594b77aca9b82a548ac5246b4ceaeb8",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  },
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":50,"deletions":18}},
+        "stats_total_additions": 50,
+        "stats_total_deletions": 18
+      }
+    }
+  }
+}
