@@ -1,15 +1,34 @@
-# RankPulse 发布执行手册
+# RankPulse 发布与回退
 
-当前仅交付本地候选版。尚未推送、部署、切流或对外发布。先完成下面的上线检查，再使用英文素材。
+## 1 · 选择变更范围
 
-## 1 · 核对候选版
+2026-12-21 的生产基线为 main 71a14ec。dev 恢复提交 51ec9bd 保留了整合历史，文件与 a741fe6 一致。后续版本以实际远端和 Cloud Run 流量为准。
 
-- 分支 codex/rankpulse-launch 基于 main 5daaf19 和 dev a741fe6。两条历史无共同祖先，冲突以 dev 为准。先 fetch 并复核两个远端头，若变化则重新审查增量。candidate.bundle 是增量包，需要仓库已有上述两条历史，可在已有仓库执行 git bundle verify 后用 git fetch 加载包内分支。
-- 重点复测 OAuth 回跳、卸载重装、计费、加购到账及 webhook 去重。价格变化沿用 dev 逻辑，刷新结构化价格并标记旧摘要待修复，商家可用 Auto-Fix。避免盲改摘要中的其他数字。
-- 将生产与 staging TOML 并排核对。确认 read_metaobjects 权限用途、read_orders 可选授权、隐私及一次性购买 webhook、API 版本差异和应用域名。核对 Shopify 管理定价，生产 Scale 卡片默认仅现有 Scale 用户可见，上架确认后才设置 SHOPIFY_SCALE_PUBLISHED=true。
-- schema-review.sql 仅比较两份 Prisma 模型，新增 14 张表。先做备份与还原演练，在生产副本核对真实差异、唯一键和数据量，测试迁移与旧版兼容性。禁止直接运行这份参考 SQL。零流量启动也可能写库，须先完成数据库评审。
+- 发布前运行 git ls-remote origin refs/heads/main refs/heads/dev，并拉取两个分支。用 git diff --stat 对比两个实际提交的文件，不要只看祖先关系。
+- 生产补丁从最新 main 单独创建分支，只移植经过审核的变更。不要把包含恢复提交的整个 dev 直接合入 main，否则会撤销生产功能。也不要整体撤销恢复提交。
+- Cloud Build 可独立响应 main、dev 推送。GitHub Actions 的 release 被跳过也可能已启动 Cloud Build。staging 曾自动跟随最新修订版，生产曾固定到指定修订版。每次都要核对触发器、提交、修订版和实际流量，避免同一服务并行发布。
 
-## 2 · Staging 店铺验收
+## 2 · 旧库回归与环境配置
+
+使用隔离的本地 PostgreSQL 和 Node 22。运行 npm ci 和 npx --no-install prisma generate。DATABASE_URL 必须指向 127.0.0.1 的 rankpulse_ci 测试库，schema=rp_test。禁止使用生产凭据。以下命令可独立验证旧库升级和查看模型差异。
+
+```sh
+node tests/upgrade.integration.mjs
+npx --no-install prisma migrate diff --from-schema-datamodel tests/fixtures/main-5daaf19.prisma --to-schema-datamodel prisma/schema.prisma --script
+```
+
+测试会创建两个隔离 schema，分别验证 db push 与仅执行 init-db 的兜底路径。确认输出两条 Upgrade verified，且两次模型比对均无差异。差异 SQL 只供审阅。零流量实例启动也可能写库，上线前备份并验证恢复，在生产副本检查约束、索引、数据量与旧版兼容性。
+
+| 变量 | 发布前核对 |
+|---|---|
+| SHOPIFY_APP_STORE_URL | main 未配置时使用已上架地址，off 隐藏安装入口。原 dev 未配置时隐藏。 |
+| SHOPIFY_SCALE_PUBLISHED | 仅在 Shopify 管理定价已发布 Scale 后设为 true，关闭时显式设为 false。main 中现有 Scale 用户和符合 staging URL、店铺白名单两个条件的测试店仍可见。 |
+| SENTRY_DSN | 按环境配置，不提交到仓库，不写入日志。 |
+| DATABASE_URL | 核对 Session pooler 和 5432 端口。使用 Secret Manager 引用时，须在受控环境独立验证主机和端口，不能凭发布脚本成功推断检查已执行。不要改成明文。 |
+
+Actions 部署脚本继承服务环境，不会自动把仓库变量注入容器。使用 Cloud Run 对应服务的容器环境变量设置，或通过 gcloud run services update 指定 --update-env-vars 和 --no-traffic，再验证新修订版。不要把密钥写入命令历史。本地 scripts/deploy.ps1 读取 .env.staging 或 .env，先用 -CheckOnly 核对配置，检查当前脚本的传递名单。空值不会清除已部署的选填变量。
+
+## 3 · Staging 店铺验收
 
 1. 使用 staging 自己的凭据与数据库。冷启动后完成真实登录、拉取商品、保存设置、触发一次商品更新。核对日志无 Prisma 超时和 5xx。
 2. 发布测试主题，在主题编辑器启用和关闭 geo_schema，每次保存后返回首页。核对自动刷新及手动重试。嵌入状态与内部 JSON-LD 设置分别检查，再看商品页源代码有无重复价格。
@@ -17,14 +36,9 @@
 4. 免费与付费店铺各跑一轮问答、价格对比、复测。核对额度、重复点击、市场及币种。检查移动端导航、账单页和所有促销入口。
 5. 从带 utm_source 的链接进入 /check，实际完成检测并打开商店。核对来源计数、/health、/sitemap.xml、分享链接及 canonical 域名。
 
-## 3 · 生产发布窗口
+## 4 · 生产发布与回退
 
-- 获授权后再提交 PR。记录当前生产 revision、镜像摘要、启动命令与流量。检查 rankpulse-geo 在 europe-west1 保留 rankpulse-vpc、rankpulse-subnet、all-traffic 和 NAT 34.156.235.243/32，保留 Supabase Session pooler 5432。核实镜像启动脚本替代旧临时启动命令。
-- 先部署零流量标签。验证冷启动、数据库表、认证与 Admin API 请求来源。再逐级切 5%、25%、100%，每步至少观察 15 分钟并有真实请求。检查 API 拒绝、5xx、数据库超时、webhook 重试和计费。首页跳转成功不足以放行。
-- 任一核心流程失败即停流量提升。将流量切回发布前已验证且兼容现有数据库的版本。历史成功版本为 00026-qaf，发布当天重新确认。勿回到故障版本 00022 或未经验证的 00025。保留数据库新增结构，禁止自动回删。
-
-## 4 · 获客节奏
-
-- 上线当天更新 Shopify 英文详情、三张横图、视频与字幕。先预览安装路径和手机效果，再发布 YouTube、LinkedIn 和 X。
-- 第 2 天在允许自荐的社区发布排查方法并披露开发者身份。记录商家真实提问，筛除个人信息。
-- 第 3 至 7 天准备 Product Hunt 首发，汇总各渠道检测完成数、商店点击和 Shopify 实际安装数。直接进入检测页的用户用检测访问作分母。商店点击不等于安装。优先修复完成率最低的步骤，再决定推广投入。
+1. 记录切流前承接流量的修订版、镜像摘要、命令与参数，以及上一个确认健康的版本。确认应用域名、权限、套餐和 webhook 订阅与生产配置一致。
+2. 核对 rankpulse-geo 在 europe-west1 保留 rankpulse-vpc、rankpulse-subnet、all-traffic、NAT 出口 34.156.235.243/32。检查镜像启动命令未被历史临时脚本覆盖。
+3. 先用候选标签验证冷启动、/health 的 db=connected 和 schema=verified、登录、商品读取与 Shopify Admin API 来源。未通过时保持旧版流量。生产 Actions 发布路径会在候选检查后一次切换全部流量，需要分批时使用独立的手动发布窗口。
+4. 切流后核对真实服务地址、登录、支付、webhook、5xx 和数据库超时。出现异常时将流量恢复到本次记录的兼容健康版本并再次验证。回退流量不会还原数据库，不自动删除列或表。
