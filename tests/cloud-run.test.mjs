@@ -101,3 +101,24 @@ test("production candidates require the fixed egress network, session pooler and
   r.metadata.annotations["run.googleapis.com/vpc-access-egress"]="private-ranges-only";
   assert.throws(()=>verifyProductionNetwork(r), /approved VPC/);
 });
+
+test("uncoded cold start retries are bounded and do not expose credentials", async () => {
+  let attempts = 0;
+  const client = (failures, message) => () => ({
+    async $queryRawUnsafe() {
+      if (++attempts <= failures) throw new Error(message);
+    },
+    async $disconnect() {}
+  });
+  const skip = async () => {};
+  await waitForDatabase(client(2, "unavailable"), skip);
+  assert.equal(attempts, 3);
+  attempts = 0;
+  await assert.rejects(waitForDatabase(client(20, "private-host"), skip),
+    {message: "Database unavailable (UNCLASSIFIED)"});
+  assert.equal(attempts, 12);
+  attempts = 0;
+  await assert.rejects(waitForDatabase(client(1, "authentication failed: private-host"), skip),
+    {message: "Database unavailable (P1000)"});
+  assert.equal(attempts, 1);
+});

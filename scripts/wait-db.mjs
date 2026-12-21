@@ -9,10 +9,16 @@ export async function waitForDatabase(open, pause = sleep) {
       await client.$queryRawUnsafe("SELECT 1");
       return;
     } catch (err) {
-      const code = err.errorCode ?? err.code;
-      if (!["P1001","P1002","P1008","P1017","P2024","ETIMEDOUT","ECONNRESET"].includes(code) || n === 12)
-        throw new Error("Database unavailable (" + (code || "unknown") + ")");
-      console.warn("Database unavailable, retrying", n, code);
+      // Prisma initialization can fail without an errorCode during VPC cold start.
+      // Never include raw messages or connection strings in startup logs.
+      const raw = err?.errorCode || err?.code || err?.cause?.code;
+      const code = raw || (/authentication failed|password authentication|invalid credentials/i.test(err?.message ?? "")
+        ? "P1000" : "UNCLASSIFIED");
+      const label = /^(P[0-9]{4}|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|UNCLASSIFIED)$/.test(code)
+        ? code : "OTHER";
+      if (!["P1001","P1002","P1008","P1017","P2024","ETIMEDOUT","ECONNRESET","ECONNREFUSED","EAI_AGAIN","ENETUNREACH","UNCLASSIFIED"].includes(label) || n === 12)
+        throw new Error("Database unavailable (" + label + ")");
+      console.warn("Database unavailable, retrying", n, label);
     } finally {
       await client.$disconnect();
     }
