@@ -2,23 +2,23 @@
 
 ## App card subtitle
 
-Track AI mentions and check prices against your catalog
+Track AI visibility, unprompted mentions & price accuracy
 
 ## Introduction
 
-See how AI answers shopping questions about your store and compare prices with Shopify.
+See how Perplexity, ChatGPT, Gemini, and Google AI Overview answer shopping questions about your store—and catch price or currency mismatches against your live Shopify catalog.
 
 ## Details
 
-Start with a question a shopper might ask. Read the sampled answer, see whether it mentions your brand, and check which sites it cites. Compare quoted prices with Shopify variant prices to spot discrepancies. After you update product information, schedule a follow-up on a supported paid plan and compare matching observations. Results vary by question, market, model and time.
+Start with a real shopping question a buyer might ask. Read the live AI answer, see whether your brand is recommended when shoppers don't name you (Unprompted Discovery vs. Named Questions), and inspect which domains are cited. Run blind Price Guard audits to compare AI-quoted prices and currencies against your Shopify variant pricing, write verified structured data (`$app:geo` JSON-LD & FAQs) to your storefront, and re-audit to confirm fixes. Schedule recurring checks on supported paid plans. Results vary by question, market, model, and time.
 
 ## Features
 
-- Review sampled answers to shopping questions about your products.
-- Track brand mentions, shortlist appearances and store citations separately.
-- Compare AI price quotes with Shopify prices for individual variants.
-- Check the status of your structured data embed on the published theme.
-- Schedule a follow-up and compare matching price checks on paid plans.
+- **AI Search Visibility & Recommendation Share**: Track unprompted brand recommendations, shortlist appearances, and store citations across Perplexity, ChatGPT, Gemini, and Google AI Overview.
+- **Price Guard (Blind Price & Currency Audits)**: Compare AI-quoted prices and ISO currencies against Shopify variant prices to catch mismatches and stale offers.
+- **1-Click Structured Data & Theme Embed**: Write verified Product/Offer JSON-LD and FAQs into App-Owned Metafields (`$app:geo`) and check your published theme embed status.
+- **Knowledge Base & Product Optimizer**: Audit Shopify Knowledge Base facts against your live refund/shipping policies and optimize product AI readiness.
+- **Scheduled Monitoring & AI Image Studio**: Schedule recurring rank/price checks on paid plans and generate shape-locked product visuals.
 
 ## Search terms
 
