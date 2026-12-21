@@ -1,0 +1,16 @@
+app/routes/app._index.tsx
+  h_6f55f487e8e163 984,986-997,1000-1006,1036-1043
+app/styles/rankpulse.css
+  h_6f55f487e8e163 42-43,53-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "0c3c640e15cfbc962a758674e1c1c8daab05ccb3",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
