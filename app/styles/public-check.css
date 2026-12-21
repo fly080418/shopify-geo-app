@@ -7,10 +7,17 @@
 }
 .audit-page * { box-sizing: border-box; }
 .audit-wrap { max-width: 900px; margin: auto; }
+<<<<<<< HEAD
 .audit-nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
 .audit-nav a { display: inline-flex; align-items: center; gap: 9px; color: #e2e8f0; font-size: 13px; text-decoration: none; transition: color .15s ease; }
 .audit-nav a:hover { color: #fff; text-decoration: none; }
 .audit-nav span { background: linear-gradient(135deg, #7c3aed, #06b6d4); color: #fff; font-weight: 700; width: 34px; line-height: 34px; text-align: center; border-radius: 10px; box-shadow: 0 4px 16px rgba(124, 58, 237, 0.4); }
+=======
+.audit-nav { flex-wrap: wrap; gap: 12px; display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+.audit-nav a { display: inline-flex; align-items: center; gap: 9px; color: white; font-size: 13px; text-decoration: none; }
+.audit-nav a:hover { text-decoration: underline; }
+.audit-nav span { background: #6554db; width: 34px; line-height: 34px; text-align: center; border-radius: 10px; }
+>>>>>>> 39338a3dad67e53c3e573b81a5d278c1f9125324
 .audit-intro { margin: 26px auto; text-align: center; color: #fff; }
 .audit-intro .signal-kicker { justify-content: center; color: #a5b4fc; }
 .audit-intro h1 {

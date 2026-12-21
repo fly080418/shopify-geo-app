@@ -14,7 +14,8 @@
     "setup": "prisma generate && prisma migrate deploy",
     "start": "remix-serve ./build/server/index.js",
     "test:webhook": "node --test tests/webhook.integration.mjs",
-    "test:queue": "node --experimental-strip-types --test tests/queue.integration.mjs",
+    "test:upgrade": "node tests/upgrade.integration.mjs",
+    "test:queue": "npm run test:upgrade && node --experimental-strip-types --test tests/queue.integration.mjs",
     "test": "node --experimental-strip-types --test tests/monitor.test.mjs tests/security.test.mjs",
     "typecheck": "tsc --noEmit"
   },

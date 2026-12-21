@@ -50,7 +50,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const shopHandle = shop.replace(".myshopify.com", "");
-  const isStaging = isWhitelistedStagingShop(shop);
+  // Test billing requires both a staging app URL and a whitelisted shop.
+  const isStagingTestShop = isWhitelistedStagingShop(shop);
   const managedPricingUrl = `https://admin.shopify.com/store/${shopHandle}/charges/ai-search-optimizer-geo/pricing_plans`;
 
   const existingSettings = await getMonthlyShopSettings(shop);
@@ -58,7 +59,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   let activePlan = existingSettings.plan || "FREE";
   let billingError = "";
 
-  if (!isStaging) {
+  if (!isStagingTestShop) {
     try {
       const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
       const data = (await res.json()) as {
@@ -97,16 +98,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 
   const plans = (["FREE", "STARTER", "PRO", "SCALE"] as const)
-    .filter(id => id !== "SCALE" || isStaging || activePlan === "SCALE" || process.env.SHOPIFY_SCALE_PUBLISHED === "true")
+    .filter(id => id !== "SCALE" || isStagingTestShop || activePlan === "SCALE" || process.env.SHOPIFY_SCALE_PUBLISHED === "true")
     .map(id => ({
     id, price: monthlyUSD[id], optimizations: PLAN_LIMITS[id],
     queries: AI_QUERY_LIMITS[id], images: IMAGE_GEN_LIMITS[id], history: RANK_HISTORY_LIMITS[id],
   }));
-  return json({ plans, activePlan, billingError, managedPricingUrl, isStaging });
+  return json({ plans, activePlan, billingError, managedPricingUrl, isStaging: isStagingTestShop });
 };
 
 export default function BillingPage() {
-  const { plans, activePlan, billingError, managedPricingUrl, isStaging } =
+  const { plans, activePlan, billingError, managedPricingUrl, isStaging: isStagingTestShop } =
     useLoaderData<typeof loader>();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -133,7 +134,7 @@ export default function BillingPage() {
           <Link to="/app/llms">llms.txt</Link>
           <Link to="/app/reports">Weekly email</Link>
         </nav>
-        {isStaging && (
+        {isStagingTestShop && (
           <Banner tone="info" title="Staging 测试环境快捷切换（仅 Staging 可见）">
             <InlineStack gap="200" blockAlign="center">
               <Button
