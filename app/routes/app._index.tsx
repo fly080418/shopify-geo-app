@@ -981,6 +981,16 @@ export default function GeoDashboard() {
 
   return (
     <div className="rp-shell">
+      <div className="rp-hero-banner">
+        <div>
+          <h2>{zh ? "AI 搜索可见度与价格纠错中心" : "AI Search Visibility & Price Guard"}</h2>
+          <p>{zh ? "实时监控 Perplexity、ChatGPT、Gemini 与 Google AI 概览中的商品报价与品牌推荐。" : "Monitor live product prices and brand recommendations across Perplexity, ChatGPT, Gemini & Google AI."}</p>
+        </div>
+        <div className="rp-hero-actions">
+          <Link to="/app/price-guard" className="rp-hero-btn">{zh ? "价格纠错巡检 →" : "Price Guard →"}</Link>
+          <Link to="/app/citation" className="rp-hero-btn-ghost">{zh ? "AI 品牌推荐检测" : "AI Visibility"}</Link>
+        </div>
+      </div>
       {/* 顶部现代品牌导航栏 */}
       <div className="rp-topbar">
         <div className="rp-brand">

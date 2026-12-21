@@ -37,6 +37,42 @@
   margin-bottom: 24px;
 }
 
+.rp-hero-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  margin-bottom: 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #0f172a 100%);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: 0 14px 32px -8px rgba(49, 46, 129, 0.35);
+  color: #f8fafc;
+}
+.rp-hero-banner h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; }
+.rp-hero-banner p { margin: 0; font-size: 13px; color: #cbd5e1; }
+.rp-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.rp-hero-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  text-decoration: none; color: #ffffff;
+  background: linear-gradient(135deg, #7c3aed 0%, #0891b2 100%);
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.rp-hero-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(124, 58, 237, 0.5); }
+.rp-hero-btn-ghost {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  text-decoration: none; color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: background 0.15s ease;
+}
+.rp-hero-btn-ghost:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
+
 .rp-brand {
   display: flex;
   align-items: center;
