@@ -1,0 +1,14 @@
+app/components/RecommendationShare.tsx
+  h_6f55f487e8e163 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "bc8404380685bcca3c935219c5bd394f153358bc",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
