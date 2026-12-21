@@ -1,0 +1,31 @@
+scripts/wait-db.mjs
+  s_a72616805f5a9d::t_114758b72033e2 12-21
+tests/cloud-run.test.mjs
+  s_a72616805f5a9d::t_114758b72033e2 104-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "fd14bd6853de13eb8cab60e10298d9eb302bc56b",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  },
+  "sessions": {
+    "s_a72616805f5a9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28361-6ae9-7320-b630-1e86bddd7cb9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "fengjinyuan0804 <fengjinyuan1@huawei.com>",
+      "custom_attributes": {
+        "stats_models": {"gpt-6.3-astra":{"additions":31,"deletions":4}},
+        "stats_total_additions": 31,
+        "stats_total_deletions": 4
+      }
+    }
+  }
+}
