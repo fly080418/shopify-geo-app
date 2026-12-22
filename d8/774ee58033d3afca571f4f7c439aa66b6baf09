@@ -1,0 +1,14 @@
+app/routes/admin.tsx
+  h_6f55f487e8e163 7,114-138,142,450-454
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "d8774ee58033d3afca571f4f7c439aa66b6baf09",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
