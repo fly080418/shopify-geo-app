@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LANDING_COPY, LANG_LABELS, type LandingLang } from "../utils/landing-i18n";
+import { LANDING_COPY, LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
 import { freeTools } from "../services/free-tools";
 import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -98,7 +98,7 @@ const jsonLd = (SITE_URL: string) => ({
 
 export default function LandingPage() {
   const [rechecked, setRechecked] = useState(false);
-  const [lang, setLang] = useState<LandingLang>("en");
+  const [lang, setLang] = usePersistedLang();
   const t = LANDING_COPY[lang];
   const { listing, origin } = useLoaderData<typeof loader>();
   const steps = [

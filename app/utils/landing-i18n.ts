@@ -1,4 +1,27 @@
+import { useEffect, useState } from "react";
+
 export type LandingLang = "en" | "zh" | "ja" | "de" | "fr" | "es";
+
+export function usePersistedLang() {
+  const [lang, setLangState] = useState<LandingLang>("en");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("rp_lang") as LandingLang | null;
+      if (saved && saved in LANG_LABELS) setLangState(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+  const setLang = (next: LandingLang) => {
+    setLangState(next);
+    try {
+      window.localStorage.setItem("rp_lang", next);
+    } catch {
+      // ignore
+    }
+  };
+  return [lang, setLang] as const;
+}
 
 export const LANG_LABELS: Record<LandingLang, string> = {
   en: "English",

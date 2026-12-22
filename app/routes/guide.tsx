@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "@remix-run/react";
-import { LANG_LABELS, type LandingLang } from "../utils/landing-i18n";
+import { LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
 
 export default function GuidePage() {
-  const [lang, setLang] = useState<LandingLang>("en");
+  const [lang, setLang] = usePersistedLang();
   const [activeArticle, setActiveArticle] = useState(0);
   const zh = lang === "zh";
 
