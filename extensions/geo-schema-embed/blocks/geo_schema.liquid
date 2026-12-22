@@ -74,6 +74,13 @@
         }
       }
       document.addEventListener("visitorConsentCollected", recordReferral);
+      document.addEventListener("click", function(ev) {
+        try {
+          if (ev.target && ev.target.closest && ev.target.closest('.shopify-payment-button,[data-shopify="payment-button"]')) {
+            recordReferral();
+          }
+        } catch (e) {}
+      }, true);
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", loadPrivacy, { once: true });
       } else {
