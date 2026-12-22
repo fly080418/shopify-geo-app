@@ -189,25 +189,47 @@ export default function SampleReport() {
           </div>
 
           <div className="sr-gap">
-            <b>Key Signal Gap to Fix</b>
+            <b>
+              {lang === "zh" ? "待修复的关键信号缺失" : lang === "ja" ? "修正すべき重要シグナル" : lang === "de" ? "Wichtige Signal-Lücke" : lang === "fr" ? "Lacune clé à corriger" : lang === "es" ? "Brecha clave a corregir" : "Key Signal Gap to Fix"}
+            </b>
             <span>
-              Product pages render price and availability only after JavaScript, and lack Product / Offer JSON-LD and
-              buyer FAQs. The AI answer cites retailers that expose price, shipping time and review data in plain HTML.
+              {lang === "zh"
+                ? "商品页仅在执行 JavaScript 后才渲染价格和库存，且缺少 Product / Offer JSON-LD 与买家 FAQ。AI 回答优先引用了在纯 HTML 中公开价格、配送时效与评价数据的商家。"
+                : lang === "ja"
+                  ? "商品ページがJS実行後にしか価格・在庫を表示せず、Product/Offer JSON-LDやFAQが不足しています。"
+                  : lang === "de"
+                    ? "Produktseiten rendern Preise erst nach JavaScript und es fehlen Product / Offer JSON-LD sowie FAQs."
+                    : lang === "fr"
+                      ? "Les fiches produits affichent prix et stock après JS et manquent de JSON-LD Product / Offer et FAQ."
+                      : lang === "es"
+                        ? "Las páginas muestran precio y stock tras JS y carecen de JSON-LD Product / Offer y FAQs."
+                        : "Product pages render price and availability only after JavaScript, and lack Product / Offer JSON-LD and buyer FAQs. The AI answer cites retailers that expose price, shipping time and review data in plain HTML."}
             </span>
           </div>
         </div>
 
         <div className="sr-cta">
-          <h2>Does AI recommend your Shopify store — or your competitors?</h2>
+          <h2>
+            {lang === "zh" ? "AI 推荐的是你的 Shopify 店铺，还是你的竞品？" : lang === "ja" ? "AIが推薦しているのは自社ストアですか？競合ですか？" : lang === "de" ? "Empfiehlt KI Ihren Shopify-Shop — oder die Konkurrenz?" : lang === "fr" ? "L'IA recommande-t-elle votre boutique ou vos concurrents ?" : lang === "es" ? "¿La IA recomienda tu tienda Shopify o a tu competencia?" : "Does AI recommend your Shopify store — or your competitors?"}
+          </h2>
           <p>
-            Run the same free 15-second live audit for your store: robots.txt, no-JS price markup, JSON-LD, your live
-            position and the brands recommended instead. No login required.
+            {lang === "zh"
+              ? "15 秒免费检测你的店铺：robots.txt、No-JS 价格标记、JSON-LD、实时排名与抢占位置的竞品。无需登录。"
+              : lang === "ja"
+                ? "15秒で無料診断：robots.txt、No-JS価格、JSON-LD、AI順位と競合状況を確認。ログイン不要。"
+                : lang === "de"
+                  ? "15-Sekunden-Gratis-Audit: robots.txt, No-JS-Preise, JSON-LD und Live-Ranking. Ohne Login."
+                  : lang === "fr"
+                    ? "Audit gratuit en 15 secondes : robots.txt, prix sans JS, JSON-LD et classement en direct. Sans connexion."
+                    : lang === "es"
+                      ? "Auditoría gratuita en 15s: robots.txt, precios sin JS, JSON-LD y ranking en vivo. Sin registro."
+                      : "Run the same free 15-second live audit for your store: robots.txt, no-JS price markup, JSON-LD, your live position and the brands recommended instead. No login required."}
           </p>
           <div className="sr-btns">
             <Link to="/check?utm_source=sample_report&utm_medium=cta&utm_campaign=free_audit" className="sr-btn">
-              Run Free AI Audit →
+              {sc.cta}
             </Link>
-            <Link to="/" className="sr-btn-ghost">Back to home</Link>
+            <Link to="/" className="sr-btn-ghost">{sc.back}</Link>
           </div>
         </div>
       </div>
