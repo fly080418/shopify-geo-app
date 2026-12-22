@@ -245,6 +245,28 @@ export default function PublicShareableReport() {
             </div>
           </div>
 
+          {/* KPI Strip */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 20 }}>
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>AI Rank</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: report.rank ? "#047857" : "#DC2626", marginTop: 4 }}>
+                {report.rank ? `#${report.rank} in Top 10` : "Not in Top 10"}
+              </div>
+            </div>
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Top Competitor</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: "#0F172A", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {report.top3[0]?.brand || "None detected"}
+              </div>
+            </div>
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Cited Sources</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>
+                {report.citations.length} {report.citations.length === 1 ? "source" : "sources"}
+              </div>
+            </div>
+          </div>
+
           {/* Executive Diagnosis */}
           <div
             style={{
@@ -363,6 +385,18 @@ export default function PublicShareableReport() {
               </div>
             </div>
           )}
+
+          {/* 3-Step Fix Plan */}
+          <div style={{ marginBottom: 22, padding: "16px 18px", borderRadius: 12, background: "#0F172A", color: "#F8FAFC" }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: "#34D399", marginBottom: 10 }}>
+              ⚡ 3-Step Fix Plan for {report.storeDomain}
+            </div>
+            <div style={{ display: "grid", gap: 8, fontSize: 12, lineHeight: 1.5, color: "#CBD5E1" }}>
+              <div><strong style={{ color: "#FFFFFF" }}>1. Expose Live No-JS Price:</strong> Ensure product price and currency render in raw HTML so AI crawlers never fall back to outdated third-party blogs.</div>
+              <div><strong style={{ color: "#FFFFFF" }}>2. Sync Product &amp; Offer JSON-LD:</strong> Match schema.org price, availability, and material/size specs 1:1 with your live storefront.</div>
+              <div><strong style={{ color: "#FFFFFF" }}>3. Publish Clean Policy Endpoints:</strong> Keep <code>/policies/refund-policy</code> and <code>/policies/shipping-policy</code> readable to prevent AI return-policy hallucinations.</div>
+            </div>
+          </div>
 
           {/* Evidence & Citations */}
           <section style={{ padding: 18, marginBottom: 22, background: "#f2f0ff", borderRadius: 14 }}>
