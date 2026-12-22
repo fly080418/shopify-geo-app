@@ -69,6 +69,34 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     citations = [];
   }
 
+  let priceAudit: {
+    product: string;
+    engine: string;
+    input: string;
+    quote: string | null;
+    status: string;
+    answer: string;
+    sources: string[];
+  } | null = null;
+  try {
+    if (row.priceJson) {
+      const parsed = JSON.parse(row.priceJson);
+      if (parsed && typeof parsed === "object") {
+        priceAudit = {
+          product: String(parsed.product || ""),
+          engine: String(parsed.engine || row.engineLabel),
+          input: String(parsed.input || ""),
+          quote: parsed.quote ? String(parsed.quote) : null,
+          status: String(parsed.status || ""),
+          answer: String(parsed.answer || "").slice(0, 500),
+          sources: Array.isArray(parsed.sources) ? parsed.sources.filter((u: unknown): u is string => typeof u === "string").slice(0, 4) : [],
+        };
+      }
+    }
+  } catch {
+    priceAudit = null;
+  }
+
   return json({
     found: true as const,
     shareUrl: new URL("/report/" + row.id, siteUrl()).href,
@@ -83,6 +111,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       summary: row.summary,
       top3,
       citations,
+      priceAudit,
       gapPreview: row.gapPreview,
       createdAt: row.createdAt.toISOString(),
     },
@@ -253,6 +282,54 @@ export default function PublicShareableReport() {
                   : `${report.storeDomain} is visible in the top 3 for "${report.keyword}". The main risk now is price or policy drift—if AI crawlers read stale third-party blogs instead of your live Shopify Product JSON-LD, shoppers may see wrong prices or return rules.`}
             </div>
           </div>
+
+          {/* AI Price Guard Evidence */}
+          {report.priceAudit && (
+            <div
+              style={{
+                marginBottom: 22,
+                padding: "16px 18px",
+                borderRadius: 12,
+                background: report.priceAudit.status === "PRICE_MISMATCH" ? "#FEF2F2" : "#F8FAFC",
+                border: report.priceAudit.status === "PRICE_MISMATCH" ? "1px solid #FCA5A5" : "1px solid #CBD5E1",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>
+                  🛡️ AI Price Accuracy Evidence · {report.priceAudit.product}
+                </div>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    padding: "3px 10px",
+                    borderRadius: 999,
+                    background: report.priceAudit.status === "PRICE_MISMATCH" ? "#DC2626" : "#059669",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  {report.priceAudit.status === "PRICE_MISMATCH" ? "PRICE MISMATCH DETECTED" : "PRICE VERIFIED"}
+                </span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, marginBottom: 10 }}>
+                <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>Your Live Store Price</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: "#0F172A", marginTop: 2 }}>{report.priceAudit.input}</div>
+                </div>
+                <div style={{ background: "#FFFFFF", border: report.priceAudit.status === "PRICE_MISMATCH" ? "1px solid #FCA5A5" : "1px solid #E2E8F0", borderRadius: 8, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>What {report.priceAudit.engine} Quoted</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: report.priceAudit.status === "PRICE_MISMATCH" ? "#DC2626" : "#059669", marginTop: 2 }}>
+                    {report.priceAudit.quote || "Not clearly stated"}
+                  </div>
+                </div>
+              </div>
+              {report.priceAudit.answer && (
+                <div style={{ fontSize: 12, color: "#334155", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", lineHeight: 1.5 }}>
+                  <strong>AI Answer Excerpt:</strong> &ldquo;{report.priceAudit.answer}&rdquo;
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Top 5 Competitors */}
           <div style={{ marginBottom: 22 }}>
