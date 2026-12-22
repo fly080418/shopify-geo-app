@@ -136,6 +136,50 @@ export default function GuidePage() {
             {current.title}
           </h1>
 
+          {/* Custom Diagram matching each article */}
+          <div style={{ marginBottom: 22, borderRadius: 14, background: "#0F172A", padding: "18px 20px", color: "#FFFFFF" }}>
+            {activeArticle === 0 && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 12 }}>
+                <div style={{ background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 10, padding: "12px 14px" }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: "#FCA5A5" }}>{zh ? "❌ 常见盲区" : "❌ Common Blind Spot"}</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>{zh ? "JS 隐藏价格 + 多套 JSON-LD 冲突 → AI 猜旧博客价格" : "JS-hidden price + conflicting JSON-LD → AI guesses stale blog price"}</div>
+                </div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: "#34D399" }}>→</div>
+                <div style={{ background: "rgba(16,185,129,0.14)", border: "1px solid rgba(16,185,129,0.35)", borderRadius: 10, padding: "12px 14px" }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: "#6EE7B7" }}>{zh ? "✓ RankPulse 修复后" : "✓ After RankPulse Fix"}</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>{zh ? "服务端实时 HTML + 单一 Offer Schema → AI 准确报价" : "Server-rendered HTML + single Offer Schema → AI quotes live price"}</div>
+                </div>
+              </div>
+            )}
+            {activeArticle === 1 && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                {[
+                  zh ? "1. 首屏纯文本定位" : "1. Plain-Text Intro",
+                  zh ? "2. No-JS 实时价格" : "2. No-JS Live Price",
+                  zh ? "3. HTML 规格表" : "3. HTML Spec Table",
+                  zh ? "4. /policies 政策端点" : "4. Clean /policies",
+                ].map((label) => (
+                  <div key={label} style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 8, padding: "10px 12px", fontSize: 12, fontWeight: 700, color: "#E2E8F0", textAlign: "center" }}>
+                    {label}
+                  </div>
+                ))}
+              </div>
+            )}
+            {activeArticle === 2 && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 12 }}>
+                <div style={{ background: "rgba(245,158,11,0.14)", border: "1px solid rgba(245,158,11,0.35)", borderRadius: 10, padding: "12px 14px" }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: "#FCD34D" }}>{zh ? "⚠️ 归因丢失原因" : "⚠️ Why GA4 Shows Direct"}</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>{zh ? "Buy it now 跳过 /cart · Consent 弹窗拦截" : "Buy it now skips /cart · Consent banner blocks script"}</div>
+                </div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: "#34D399" }}>→</div>
+                <div style={{ background: "rgba(16,185,129,0.14)", border: "1px solid rgba(16,185,129,0.35)", borderRadius: 10, padding: "12px 14px" }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: "#6EE7B7" }}>{zh ? "✓ 排查基线" : "✓ Baseline Check"}</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>{zh ? "对照 Shopify Order Conversion Summary 定位脚本断层" : "Cross-check Shopify Order Conversion Summary"}</div>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div style={{ display: "grid", gap: 16, fontSize: 15, lineHeight: 1.75, color: "#334155" }}>
             {current.paragraphs.map((p, idx) => (
               <p key={idx} style={{ margin: 0 }}>{p}</p>
