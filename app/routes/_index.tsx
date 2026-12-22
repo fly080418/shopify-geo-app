@@ -232,7 +232,7 @@ export default function LandingPage() {
             <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, borderRadius: 14, overflow: "hidden", border: "1px solid rgba(255,255,255,0.14)", background: "#020617" }}>
               <iframe
                 title="RankPulse AI SEO & Price Guard Walkthrough"
-                src="https://www.youtube.com/embed?listType=user_uploads&list=UCJI7tnN-8NK6gK42nObW3Rg"
+                src="https://www.youtube-nocookie.com/embed/videoseries?list=UUJI7tnN-8NK6gK42nObW3Rg"
                 style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: 0 }}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
