@@ -1641,6 +1641,16 @@ export default function CitationLabPage() {
 
               {liveRank.evidence && <p>{liveRank.evidence.model} · {isZh ? "搜索状态" : "Search"} {liveRank.evidence.search}</p>}
               {liveRank.citations.map(link => <p key={link} style={{overflowWrap:"anywhere"}}>{sourceKind(link,data.official,liveRank.topResults.map(r => r.domain))} · <a href={link} target="_blank" rel="noreferrer">{link}</a></p>)}
+              {liveRank.citations.length > 0 && (
+                <div style={{ padding: "10px 12px", borderRadius: 8, background: "#F8FAFC", border: "1px dashed #CBD5E1" }}>
+                  <Text as="p" variant="bodySm" fontWeight="bold">
+                    {isZh ? "✉️ 第三方引用源联系模板（投稿 / 修正过期价格）" : "✉️ Off-Page Citation Outreach Template (Pitch / Fix Stale Price)"}
+                  </Text>
+                  <Text as="p" variant="bodySm" tone="subdued">
+                    &ldquo;Hi team — we noticed AI search engines cite your guide for &lsquo;{liveRank.keyword}&rsquo;. Could we share updated specs &amp; live pricing for {data.shop} so readers get accurate info?&rdquo;
+                  </Text>
+                </div>
+              )}
               {liveRank.summary && (
                 <Text as="p" variant="bodyMd">
                   {liveRank.summary}
