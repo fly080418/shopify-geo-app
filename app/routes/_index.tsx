@@ -411,8 +411,10 @@ export default function LandingPage() {
               </Link>
             );
           })}
-            <Link className="lp-card lp-example" to="/sample-report"><small>WALKTHROUGH</small>
-              <h3>Explore a sample report ↗</h3><p>See how to read an AI answer, check its sources and decide what to fix before running your own check.</p>
+            <Link className="lp-card lp-example" to="/sample-report">
+              <small>{lang === "zh" ? "示例演示" : lang === "ja" ? "ウォークスルー" : lang === "de" ? "BEISPIEL" : lang === "fr" ? "EXEMPLE" : lang === "es" ? "EJEMPLO" : "WALKTHROUGH"}</small>
+              <h3>{t.proofExplore} ↗</h3>
+              <p>{lang === "zh" ? "查看如何解读 AI 回答、核对引用来源并决定修复优先级。" : lang === "ja" ? "AI回答の読み方、引用元の確認、修正ポイントの判断方法を確認できます。" : lang === "de" ? "Erfahren Sie, wie Sie KI-Antworten und Quellen vor Ihrem eigenen Check prüfen." : lang === "fr" ? "Découvrez comment lire une réponse IA et vérifier ses sources." : lang === "es" ? "Aprende a leer una respuesta IA y verificar sus fuentes." : "See how to read an AI answer, check its sources and decide what to fix before running your own check."}</p>
             </Link>
           </div>
         </section>
