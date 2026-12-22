@@ -321,8 +321,8 @@ export default function LandingPage() {
         </section>
 
         <section className="lp-section">
-          <div className="lp-heading">How it works</div>
-          <h2 className="lp-h2">Check, fix and recheck</h2>
+          <div className="lp-heading">{lang === "zh" ? "工作原理" : "How it works"}</div>
+          <h2 className="lp-h2">{lang === "zh" ? "检测、修复并复测" : "Check, fix and recheck"}</h2>
           <div className="lp-grid3">
             {steps.map((s) => (
               <article className="lp-card" key={s.n}>
@@ -336,18 +336,20 @@ export default function LandingPage() {
 
         <div className="lp-strip">
           <p>
-            In the Shopify app, audit your catalog, publish structured product data and FAQs, and schedule price checks.
+            {lang === "zh"
+              ? "在 Shopify 应用内审计全店目录、一键发布结构化商品数据与 FAQ，并设置定时价格巡检。"
+              : "In the Shopify app, audit your catalog, publish structured product data and FAQs, and schedule price checks."}
           </p>
           {listing ? <StoreLink url={listing} /> : <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
-            Start with a free audit →
+            {t.ctaPrice}
           </Link>}
         </div>
 
         <section className="lp-section">
           <div className="lp-heading">FAQ</div>
-          <h2 className="lp-h2">Common questions</h2>
+          <h2 className="lp-h2">{t.faqTitle}</h2>
           <div className="lp-faq">
-            {faqs.map((f) => (
+            {t.faqs.map((f) => (
               <details key={f.q}>
                 <summary>{f.q}</summary>
                 <p>{f.a}</p>
@@ -357,8 +359,8 @@ export default function LandingPage() {
         </section>
 
         <section className="lp-section" id="free-tools">
-          <div className="lp-heading">Free tools</div>
-          <h2 className="lp-h2">Check one question at a time</h2>
+          <div className="lp-heading">{t.navTools}</div>
+          <h2 className="lp-h2">{lang === "zh" ? "一次解决一个具体问题" : "Check one question at a time"}</h2>
           <div className="lp-grid3">{freeTools.map(tool => <Link className="lp-card" key={tool.slug} to={"/tools/" + tool.slug + "?utm_source=landing"}>
             <small>{tool.mode === "policy" || tool.mode === "mention" ? "IN YOUR BROWSER" : "LIVE CHECK"}</small>
             <h3>{tool.title} ↗</h3><p>{tool.detail}</p>
