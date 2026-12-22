@@ -236,18 +236,49 @@ export default function PublicShareableReport() {
                 Buyer Query: <strong style={{ color: "#FFFFFF" }}>&ldquo;{report.keyword}&rdquo;</strong>
               </div>
             </div>
-            <div
-              style={{
-                padding: "9px 18px",
-                borderRadius: 999,
-                fontWeight: 800,
-                fontSize: 13,
-                background: report.rank ? "rgba(16,185,129,0.18)" : "rgba(239,68,68,0.18)",
-                color: report.rank ? "#6EE7B7" : "#FCA5A5",
-                border: report.rank ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(239,68,68,0.4)",
-              }}
-            >
-              {report.position}
+            <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+              {/* SVG Circular Gauge */}
+              <div style={{ position: "relative", width: 84, height: 84, flexShrink: 0 }}>
+                <svg viewBox="0 0 84 84" style={{ width: 84, height: 84, transform: "rotate(-90deg)" }}>
+                  <defs>
+                    <linearGradient id="rpGauge" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor={report.rank ? "#34D399" : "#F87171"} />
+                      <stop offset="100%" stopColor={report.rank ? "#6366F1" : "#FB923C"} />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="42" cy="42" r="35" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="7" />
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r="35"
+                    fill="none"
+                    stroke="url(#rpGauge)"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeDasharray="220"
+                    strokeDashoffset={report.rank ? (report.rank <= 3 ? 30 : 88) : 158}
+                  />
+                </svg>
+                <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 18, fontWeight: 900, color: "#FFFFFF", lineHeight: 1 }}>
+                    {report.rank ? (report.rank <= 3 ? 86 : 60) : 28}
+                  </span>
+                  <span style={{ fontSize: 9, color: "#94A3B8", fontWeight: 700, marginTop: 2 }}>/ 100</span>
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: "9px 18px",
+                  borderRadius: 999,
+                  fontWeight: 800,
+                  fontSize: 13,
+                  background: report.rank ? "rgba(16,185,129,0.18)" : "rgba(239,68,68,0.18)",
+                  color: report.rank ? "#6EE7B7" : "#FCA5A5",
+                  border: report.rank ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(239,68,68,0.4)",
+                }}
+              >
+                {report.position}
+              </div>
             </div>
           </div>
           <div style={{ padding: 28 }}>
