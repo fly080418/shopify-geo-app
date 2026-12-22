@@ -104,27 +104,33 @@ export default function LandingPage() {
   const steps = [
     {
       n: "01",
-      title: "Run a free check",
-      body: "See what Perplexity or ChatGPT Search says about your store for a real buyer question, who gets recommended instead of you, and whether AI crawlers can read your product pages.",
+      title: lang === "zh" ? "运行免费检测" : "Run a free check",
+      body: lang === "zh"
+        ? "查看 Perplexity 或 ChatGPT 对真实买家问题的回答，了解谁抢了你的推荐位，以及 AI 爬虫能否读取你的商品页。"
+        : "See what Perplexity or ChatGPT Search says about your store for a real buyer question, who gets recommended instead of you, and whether AI crawlers can read your product pages.",
     },
     {
       n: "02",
-      title: "Find the gaps AI can't read",
-      body: "Check robots.txt, no-JS price markup, JSON-LD, FAQ coverage and missing product fields. Every gap comes with a concrete fix, not just a score.",
+      title: lang === "zh" ? "定位 AI 读不到的盲区" : "Find the gaps AI can't read",
+      body: lang === "zh"
+        ? "检查 robots.txt、No-JS 价格标记、JSON-LD、FAQ 覆盖率及缺失的商品字段，每一项都给出具体改法。"
+        : "Check robots.txt, no-JS price markup, JSON-LD, FAQ coverage and missing product fields. Every gap comes with a concrete fix, not just a score.",
     },
     {
       n: "03",
-      title: "Fix once, verify again",
-      body: "Inside Shopify, publish verified Product + Offer + FAQPage JSON-LD in one click, then re-run the same check to confirm the AI answer changed.",
+      title: lang === "zh" ? "一键修复并复测验证" : "Fix once, verify again",
+      body: lang === "zh"
+        ? "在 Shopify 应用内一键发布已校验的 Product + Offer + FAQPage JSON-LD，并复测确认 AI 回答已更新。"
+        : "Inside Shopify, publish verified Product + Offer + FAQPage JSON-LD in one click, then re-run the same check to confirm the AI answer changed.",
     },
   ];
 
   const features = [
-    { name: "Check a price", path: "/check?mode=price&utm_source=landing", detail: "Compare an AI quote with your product’s USD price.",
+    { name: lang === "zh" ? "检测错价" : "Check a price", path: "/check?mode=price&utm_source=landing", detail: lang === "zh" ? "对比 AI 报价与你商品的真实美元售价。" : "Compare an AI quote with your product’s USD price.",
       icon: "M3 4h10l8 8-9 9-9-9Z M8 8h.01" },
-    { name: "Check your ranking", path: "/check?mode=rank&utm_source=landing", detail: "See which brands appear for a buyer’s question.",
+    { name: lang === "zh" ? "检测 AI 排名" : "Check your ranking", path: "/check?mode=rank&utm_source=landing", detail: lang === "zh" ? "查看买家提问时 AI 推荐了哪些品牌。" : "See which brands appear for a buyer’s question.",
       icon: "M4 20v-6h4v6m2 0V4h4v16m2 0V9h4v11M2 20h20" },
-    { name: "Explore the evidence", path: "/sample-report", detail: "Open a sample report with citations and fixes.",
+    { name: lang === "zh" ? "查看实证样本" : "Explore the evidence", path: "/sample-report", detail: lang === "zh" ? "打开带引用来源与修复建议的示例报告。" : "Open a sample report with citations and fixes.",
       icon: "M14 3H5v18h14V8Zm0 0v5h5M9 12h6m-6 4h4" },
   ];
 
