@@ -97,6 +97,8 @@ const jsonLd = (SITE_URL: string) => ({
 
 export default function LandingPage() {
   const [rechecked, setRechecked] = useState(false);
+  const [lang, setLang] = useState<"en" | "zh">("en");
+  const zh = lang === "zh";
   const { listing, origin } = useLoaderData<typeof loader>();
   const steps = [
     {
@@ -150,10 +152,18 @@ export default function LandingPage() {
         <header className="lp-nav">
           <Link to="/" className="lp-brand"><span className="lp-mark" aria-hidden="true">R</span>RankPulse</Link>
           <nav className="lp-links" aria-label="Main">
-            <a href="#free-tools">Free tools</a>
-            <Link to="/sample-report">Sample report</Link>
-            <Link to="/ai-price-error-index">Price index</Link>
-            <Link to="/check?utm_source=landing" className="launch-link">Free check →</Link>
+            <a href="#free-tools">{zh ? "免费工具" : "Free tools"}</a>
+            <a href="#geo-guide">{zh ? "AI 科普" : "AI Guide"}</a>
+            <a href="#case-studies">{zh ? "案例" : "Cases"}</a>
+            <Link to="/sample-report">{zh ? "示例报告" : "Sample report"}</Link>
+            <button
+              type="button"
+              onClick={() => setLang(zh ? "en" : "zh")}
+              style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+            >
+              {zh ? "EN" : "中文"}
+            </button>
+            <Link to="/check?utm_source=landing" className="launch-link">{zh ? "免费检测 →" : "Free check →"}</Link>
           </nav>
         </header>
         <section className="signal-hero">
@@ -237,6 +247,93 @@ export default function LandingPage() {
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
+            </div>
+          </div>
+        </section>
+
+        {/* AI Guide / Education Section */}
+        <section id="geo-guide" style={{ margin: "32px 0", padding: "28px", borderRadius: 20, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#5040BC", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                {zh ? "AI 搜索科普 · 商家必读" : "AI Search Guide · What Merchants Need to Know"}
+              </div>
+              <h2 style={{ margin: "6px 0 0", fontSize: 24, fontWeight: 900, color: "#0F172A" }}>
+                {zh ? "为什么你的独立站做了 SEO，AI 还是不推荐或报错价？" : "Why AI skips your store or quotes wrong prices"}
+              </h2>
+            </div>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "#475569", background: "#FFFFFF", border: "1px solid #CBD5E1", padding: "6px 12px", borderRadius: 999 }}>
+              {zh ? "免费检测仅含单次基础体检 · 批量修复与每周监控需安装 App 订阅" : "Free check: 1-time snapshot · Bulk fixes & weekly alerts in App"}
+            </span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 20 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#DC2626", marginBottom: 6 }}>
+                {zh ? "01. JS 渲染盲区" : "01. No-JS Crawler Blind Spot"}
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                {zh
+                  ? "ChatGPT 和 Perplexity 爬虫默认不执行前端 JS。若你的价格和规格依赖 JS 加载，AI 只能去旧测评文章里猜价格，极易报出过期低价。"
+                  : "ChatGPT & Perplexity crawlers skip client-side JS. If your price loads via JS, AI falls back to outdated third-party blogs."}
+              </p>
+            </div>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 20 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#D97706", marginBottom: 6 }}>
+                {zh ? "02. 多套 JSON-LD 冲突" : "02. Duplicate JSON-LD Conflicts"}
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                {zh
+                  ? "主题、评论插件和 SEO 插件同时注入 Product Schema 会互相打架，导致 AI 读错币种、库存或漏掉退换货政策。"
+                  : "Multiple apps injecting conflicting Product schemas confuse AI engines on currency, stock, and return policies."}
+              </p>
+            </div>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 20 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#059669", marginBottom: 6 }}>
+                {zh ? "03. 站外引用源共识" : "03. Off-Page Citation Consensus"}
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                {zh
+                  ? "AI 经常优先采信第三方榜单和社区讨论。免费检测可查出 AI 引用了哪些外部链接；App 付费版支持持续监控与一键同步修复。"
+                  : "AI trusts external lists and reviews. Free check reveals cited sources; paid App plans automate monitoring and 1-click fixes."}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Case Studies Section */}
+        <section id="case-studies" style={{ margin: "28px 0 36px" }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: "#5040BC", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>
+            {zh ? "真实案例对比 · Case Studies" : "Case Studies · Before & After"}
+          </div>
+          <h2 style={{ margin: "0 0 18px", fontSize: 24, fontWeight: 900, color: "#0F172A" }}>
+            {zh ? "修复 AI 数据后，独立站发生了什么变化" : "What changes when stores fix AI visibility"}
+          </h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 18 }}>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <strong style={{ fontSize: 15, color: "#0F172A" }}>{zh ? "案例 A · 音频设备 DTC 站" : "Case A · Audio DTC Store"}</strong>
+                <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 9px", borderRadius: 999, background: "#ECFDF5", color: "#047857" }}>
+                  {zh ? "消除 $30 错价" : "Fixed $30 Mismatch"}
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                {zh
+                  ? "修复前：Perplexity 引用去年黑五旧帖，把 $129 耳机报成 $159。修复后：同步服务端 Product JSON-LD 并清理冲突插件，48 小时后 AI 恢复准确报价 $129。"
+                  : "Before: Perplexity quoted $159 from an old promo post instead of $129. After: Synced server-rendered Product JSON-LD; AI quoted the live $129 price within 48h."}
+              </p>
+            </div>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <strong style={{ fontSize: 15, color: "#0F172A" }}>{zh ? "案例 B · 户外服饰独立站" : "Case B · Outdoor Apparel Store"}</strong>
+                <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 9px", borderRadius: 999, background: "#EEF2FF", color: "#4338CA" }}>
+                  {zh ? "进入前 3 推荐" : "Top 3 Placement"}
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                {zh
+                  ? "修复前：前 10 推荐完全隐身，退货政策缺失导致 AI 乱编条款。修复后：补齐材质/尺码结构化规格与 /policies 端点，成功进入品类前 3 推荐。"
+                  : "Before: Missing from top 10 AI answers with thin PDP specs. After: Added structured material/size specs and clean policy endpoints, winning a Top-3 recommendation."}
+              </p>
             </div>
           </div>
         </section>
