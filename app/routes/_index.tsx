@@ -346,7 +346,7 @@ export default function LandingPage() {
 
         <div className="lp-strip">
           <p>{ex.stripText}</p>
-          {listing ? <StoreLink url={listing} /> : <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
+          {listing ? <StoreLink url={listing} label={lang === "zh" ? "前往 Shopify 应用商店 ↗" : lang === "ja" ? "Shopifyアプリストアで見る ↗" : lang === "de" ? "Im Shopify App Store ansehen ↗" : lang === "fr" ? "Voir sur le Shopify App Store ↗" : lang === "es" ? "Ver en Shopify App Store ↗" : "View on Shopify App Store ↗"} /> : <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
             {t.ctaPrice}
           </Link>}
         </div>
