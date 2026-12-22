@@ -727,6 +727,22 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
               <input type="text" name="keyword" minLength={3} maxLength={80} placeholder="Leave blank to auto-detect"
                 value={keywordInput} onChange={e => setKeywordInput(e.target.value)} />
             </label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: -4, marginBottom: 4 }}>
+              {[
+                { label: "Best under $100", q: "best products under $100" },
+                { label: "Price & shipping check", q: "price and shipping policy" },
+                { label: "Top alternatives", q: "best alternatives and reviews" },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setKeywordInput(p.q)}
+                  style={{ fontSize: 11, fontWeight: 600, padding: "4px 10px", borderRadius: 999, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", cursor: "pointer" }}
+                >
+                  + {p.label}
+                </button>
+              ))}
+            </div>
             {!priceMode && <button type="button" className="audit-example" onClick={() => {
               setDomainInput("allbirds.com"); setKeywordInput("best merino wool running shoes");
             }}>Try an example · allbirds.com ↗</button>}

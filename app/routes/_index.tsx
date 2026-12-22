@@ -206,6 +206,41 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* Product Demo Video Section */}
+        <section style={{ margin: "28px 0", padding: "28px", borderRadius: 20, background: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)", color: "#FFFFFF", boxShadow: "0 20px 44px rgba(15,23,42,0.12)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, alignItems: "center" }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#34D399", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
+                ▶ 60-Second Walkthrough
+              </div>
+              <h2 style={{ margin: "0 0 12px", fontSize: 26, fontWeight: 900, lineHeight: 1.2, color: "#FFFFFF" }}>
+                See how RankPulse catches AI price errors &amp; wins citations
+              </h2>
+              <p style={{ margin: "0 0 18px", fontSize: 14, lineHeight: 1.6, color: "#CBD5E1" }}>
+                Watch how merchants audit ChatGPT &amp; Perplexity answers, spot risky 3rd-party blogs quoting stale prices, and sync clean Product JSON-LD in one click.
+              </p>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <Link to="/check?mode=price&utm_source=landing_video" style={{ padding: "10px 18px", borderRadius: 10, background: "#10B981", color: "#064E3B", fontWeight: 800, fontSize: 13, textDecoration: "none" }}>
+                  Try Free Price Check →
+                </Link>
+                <Link to="/sample-report?utm_source=landing_video" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.22)", color: "#FFFFFF", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
+                  View Sample Report ↗
+                </Link>
+              </div>
+            </div>
+            <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, borderRadius: 14, overflow: "hidden", border: "1px solid rgba(255,255,255,0.14)", background: "#020617" }}>
+              <iframe
+                title="RankPulse AI SEO & Price Guard Walkthrough"
+                src="https://www.youtube.com/embed?listType=user_uploads&list=UCJI7tnN-8NK6gK42nObW3Rg"
+                style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: 0 }}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        </section>
+
         <section id="tools" className="signal-tools" aria-label="Free tools">
           {features.map(f => <Link to={f.path} key={f.name}>
             <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={f.icon}/></svg>

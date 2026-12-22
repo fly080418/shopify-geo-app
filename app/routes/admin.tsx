@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
+import { PrismaClient } from "@prisma/client";
 import prisma from "../db.server";
 import { getTrustedClientIp } from "../services/check.server";
 import { adminSessionToken, agencyApiKeyHash, checkBypassToken, isAdminAuthorized, safeEqualText } from "../services/auth-tokens.server";
@@ -22,15 +23,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return json({ authorized: false as const }, { status: 403 });
   }
 
-  const shops = await prisma.shopSettings.findMany({
-    orderBy: { updatedAt: "desc" },
-  });
+  const isTestShop = (shop: string) => /geo-test-store|staging|test-store/i.test(shop);
+  const [allShops, activeSessions] = await Promise.all([
+    prisma.shopSettings.findMany({ orderBy: { updatedAt: "desc" } }),
+    prisma.session.findMany({ select: { shop: true }, distinct: ["shop"] }).catch(() => []),
+  ]);
+  const activeShopSet = new Set(activeSessions.map((s) => s.shop).filter((s) => !isTestShop(s)));
+  const shops = allShops.filter((s) => activeShopSet.has(s.shop));
 
-  const [totalRanks, totalTraffic, totalAlerts, totalLeads, leads, agencies] = await Promise.all([
+  const [totalRanks, totalTraffic, totalAlerts, totalLeads, activeInstalls, leads, agencies] = await Promise.all([
     prisma.rankHistory.count().catch(() => 0),
     prisma.aiTrafficEvent.count().catch(() => 0),
     prisma.hallucinationAlert.count().catch(() => 0),
     prisma.waitlistLead.count().catch(() => 0),
+    prisma.session.count({ where: { isOnline: false } }).catch(() => 0),
     prisma.waitlistLead.findMany({
       orderBy: { createdAt: "desc" },
       take: 50,
@@ -109,13 +115,46 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const unpriced = usage.reduce((v, row) => v + (row._sum.unpriced ?? 0), 0);
   const jobCounts = new Map(jobs.map(row => [row.shop + ":" + row.state, row._count]));
 
+  const prodUrl = process.env.PROD_DATABASE_URL?.trim();
+  let prodStats: { totalShops: number; activeInstalls: number; paidShops: number; planBreakdown: Record<string, number> } | null = null;
+  if (prodUrl) {
+    const prodPrisma = new PrismaClient({ datasources: { db: { url: prodUrl } } });
+    try {
+      const [grouped, prodActive] = await Promise.all([
+        prodPrisma.shopSettings.groupBy({ by: ["plan"], _count: true }),
+        prodPrisma.session.count({ where: { isOnline: false } }),
+      ]);
+      const planBreakdown: Record<string, number> = { FREE: 0, STARTER: 0, PRO: 0, SCALE: 0 };
+      let totalShops = 0;
+      let paidShops = 0;
+      for (const row of grouped) {
+        planBreakdown[row.plan] = row._count;
+        totalShops += row._count;
+        if (row.plan !== "FREE") paidShops += row._count;
+      }
+      prodStats = { totalShops, activeInstalls: prodActive, paidShops, planBreakdown };
+    } catch {
+      prodStats = null;
+    } finally {
+      await prodPrisma.$disconnect().catch(() => {});
+    }
+  }
+
   return json({
     authorized: true as const,
     summary: {
+      prodStats,
       acquisition: await recentPublicTotals().catch(() => null),
       funnel: merchantFunnel(measured),
       costs: planCosts(measured, byShop),
       totalShops: shops.length,
+      activeInstalls,
+      planBreakdown: {
+        FREE: shops.filter(s => s.plan === "FREE").length,
+        STARTER: shops.filter(s => s.plan === "STARTER").length,
+        PRO: shops.filter(s => s.plan === "PRO").length,
+        SCALE: shops.filter(s => s.plan === "SCALE").length,
+      },
       checked: shops.filter(s => checked.has(s.shop)).length,
       optimized: shops.filter(s => optimized.has(s.shop)).length,
       optimizedPaid: shops.filter(s => optimized.has(s.shop) && s.plan !== "FREE").length,
@@ -411,7 +450,15 @@ export default function AdminDashboard() {
         </div>
 
         <section style={{ background: "white", borderRadius: 12, padding: 16 }}>
-          <h2 style={{ fontSize: 16, marginTop: 0 }}>店铺使用情况</h2>
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>安装与订阅概览</h2>
+          {summary.prodStats && (
+            <p style={{ fontWeight: 700, color: "#4338ca", background: "#eef2ff", padding: "8px 12px", borderRadius: 8 }}>
+              生产库（main）：累计安装 {summary.prodStats.totalShops} 家 · 有效授权 {summary.prodStats.activeInstalls} 家 · 付费订阅 {summary.prodStats.paidShops} 家（Starter {summary.prodStats.planBreakdown.STARTER} · Pro {summary.prodStats.planBreakdown.PRO} · Scale {summary.prodStats.planBreakdown.SCALE} · Free {summary.prodStats.planBreakdown.FREE}）
+            </p>
+          )}
+          <p style={{ fontWeight: 600 }}>
+            累计安装 {summary.totalShops} 家 · 当前有效授权 {summary.activeInstalls} 家 · 付费订阅 {summary.paidShops} 家（Starter {summary.planBreakdown.STARTER} · Pro {summary.planBreakdown.PRO} · Scale {summary.planBreakdown.SCALE} · Free {summary.planBreakdown.FREE}）
+          </p>
           <p>有商品记录 {summary.checked} 家 · 有优化记录 {summary.optimized} 家 · 其中当前付费 {summary.optimizedPaid} 家</p>
           <p>优化店铺当前付费占比 {summary.optimized ? (100 * summary.optimizedPaid / summary.optimized).toFixed(1) + "%" : "暂无数据"}</p>
           <small>按保留的商品记录和当前套餐统计，含自动优化及测试店。无法据此判断付费先后顺序。单店每日 AI 请求上限（UTC）{summary.dailyCap}</small>
