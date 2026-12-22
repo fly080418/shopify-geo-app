@@ -112,8 +112,6 @@ export default function SampleReport() {
             </select>
           </div>
           <div style={{ fontSize: 12, color: "#9A3412" }}>{sc.note}</div>
-          <strong>Sample report (illustrative data).</strong> This is an example of the scorecard shared after a free
-          RankPulse check. Real reports contain the live engine answer, the exact date and the sources cited.
         </div>
 
         <div className="sr-card">
