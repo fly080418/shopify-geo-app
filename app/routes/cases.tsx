@@ -91,6 +91,22 @@ export default function CasesPage() {
                 </span>
               </div>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#5040BC", marginBottom: 14 }}>{cs.metrics}</div>
+              {/* Custom Case Visual Diagram matching copy */}
+              <div style={{ marginBottom: 14, borderRadius: 12, background: "#0F172A", padding: "14px 16px", display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 12, color: "#FFFFFF" }}>
+                <div style={{ background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 8, padding: "8px 10px" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: "#FCA5A5", textTransform: "uppercase" }}>Before</div>
+                  <div style={{ fontSize: 13, fontWeight: 800, marginTop: 2 }}>
+                    {idx === 0 ? "$159 (Stale Blog)" : idx === 1 ? "Unlisted (PNG Specs)" : "EUR / USD Mix-up"}
+                  </div>
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: "#34D399" }}>→</div>
+                <div style={{ background: "rgba(16,185,129,0.14)", border: "1px solid rgba(16,185,129,0.35)", borderRadius: 8, padding: "8px 10px" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: "#6EE7B7", textTransform: "uppercase" }}>After RankPulse</div>
+                  <div style={{ fontSize: 13, fontWeight: 800, marginTop: 2 }}>
+                    {idx === 0 ? "$129 (Official Store)" : idx === 1 ? "Top 3 (#2) · HTML Specs" : "Synced per Market"}
+                  </div>
+                </div>
+              </div>
               <div style={{ display: "grid", gap: 10, fontSize: 14, lineHeight: 1.65, color: "#334155" }}>
                 <div style={{ background: "#FEF2F2", padding: "10px 14px", borderRadius: 10 }}>
                   <strong style={{ color: "#991B1B" }}>{zh ? "修复前症状：" : "Before: "}</strong>{cs.before}
