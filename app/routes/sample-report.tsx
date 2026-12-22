@@ -40,6 +40,15 @@ const competitors = [
 export default function SampleReport() {
   const [lang, setLang] = usePersistedLang();
   const zh = lang === "zh";
+  const srCopy: Record<LandingLang, { back: string; note: string; cta: string }> = {
+    en: { back: "Back to Home", note: "Illustrative example (demo-trail-shop.myshopify.com). Live reports reflect real-time Perplexity/ChatGPT results.", cta: "Check my own store free →" },
+    zh: { back: "返回首页", note: "以下为示例店铺报告（demo-trail-shop.myshopify.com）。真实检测将实时拉取 Perplexity/ChatGPT 最新结果。", cta: "免费检测我的店铺 →" },
+    ja: { back: "ホームに戻る", note: "これはサンプルレポートです（demo-trail-shop.myshopify.com）。実際の診断では最新のAI検索結果を取得します。", cta: "自社ストアを無料診断 →" },
+    de: { back: "Zurück zur Startseite", note: "Beispielbericht (demo-trail-shop.myshopify.com). Live-Checks zeigen echte Perplexity/ChatGPT-Ergebnisse.", cta: "Meinen Shop gratis prüfen →" },
+    fr: { back: "Retour à l'accueil", note: "Rapport d'exemple (demo-trail-shop.myshopify.com). Les tests en direct affichent les résultats réels.", cta: "Tester ma boutique →" },
+    es: { back: "Volver al inicio", note: "Informe de ejemplo (demo-trail-shop.myshopify.com). Las pruebas en vivo muestran resultados reales.", cta: "Probar mi tienda gratis →" },
+  };
+  const sc = srCopy[lang];
   return (
     <div className="sr">
       <style>{`
@@ -94,7 +103,7 @@ export default function SampleReport() {
         <div className="sr-note">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 8 }}>
             <Link to="/" style={{ fontWeight: 800, color: "#0F172A", textDecoration: "none" }}>
-              ← {zh ? "返回首页" : "Back to Home"}
+              ← {sc.back}
             </Link>
             <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as LandingLang)} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#FFFFFF", fontWeight: 700, fontSize: 12 }}>
               {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
@@ -102,6 +111,7 @@ export default function SampleReport() {
               ))}
             </select>
           </div>
+          <div style={{ fontSize: 12, color: "#9A3412" }}>{sc.note}</div>
           <strong>Sample report (illustrative data).</strong> This is an example of the scorecard shared after a free
           RankPulse check. Real reports contain the live engine answer, the exact date and the sources cited.
         </div>
