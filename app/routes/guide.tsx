@@ -4,85 +4,93 @@ import { LANG_LABELS, type LandingLang } from "../utils/landing-i18n";
 
 export default function GuidePage() {
   const [lang, setLang] = useState<LandingLang>("en");
+  const [activeArticle, setActiveArticle] = useState(0);
   const zh = lang === "zh";
 
-  const checklist = [
+  const articles = [
     {
-      num: "01",
-      title: zh ? "首屏纯文本定位（Above-the-Fold Facts）" : "01. Exact Product Positioning (Above the Fold)",
-      why: zh
-        ? "AI 爬虫前 50 个 token 决定是否把你的商品归入候选池。空洞的 'High Quality' 口号会被直接忽略。"
-        : "AI crawlers weight the first 50 tokens heavily. Generic 'best quality' slogans are ignored.",
-      how: zh
-        ? "在商品描述首段用纯文本写清：核心品类、适用人群、核心材质与唯一卖点（例如：100% Merino wool running shoes for wide feet）。"
-        : "State product type, target buyer, material, and primary use case in plain text in the first paragraph.",
+      id: "price-errors",
+      tag: zh ? "深度长文 · 价格与归因" : "Deep Dive · Pricing & Attribution",
+      title: zh
+        ? "为什么 ChatGPT 和 Perplexity 总会报错你的 Shopify 价格？（完整排查与修复指南）"
+        : "Why ChatGPT & Perplexity Quote Wrong Shopify Prices (Complete Playbook)",
+      readTime: zh ? "阅读约 6 分钟" : "6 min read",
+      image: "/guide/price-guard.jpg",
+      imageCaption: zh
+        ? "图 1：RankPulse Price Guard 对比店铺实时售价与 AI 回答报价的真实差异"
+        : "Fig 1: Comparing live Shopify storefront pricing against AI-quoted prices",
+      paragraphs: zh
+        ? [
+            "越来越多 Shopify 商家发现一个诡异的现象：顾客拿着 ChatGPT 的截图来找客服，要求按照 AI 报出的“$24”或“去年黑五折扣价”匹配价格，而你的独立站实际售价早就调到了 $34。更糟糕的是，很多商家明明在后台改了价格，为什么 AI 还是死咬着旧价格不放？",
+            "核心原因有三个：第一，目前主流 AI 搜索爬虫（如 OAI-SearchBot、PerplexityBot）默认不执行前端 JavaScript。如果你的商品价格、促销倒计时或变体切换依赖前端 JS 渲染，AI 爬虫抓到的就是残缺页面，只能退而求其次去引用几个月前的第三方测评博客或 Deal 站缓存。",
+            "第二，Shopify 店铺普遍存在“多套 JSON-LD 打架”问题。主题自带一套 Product Schema，评论插件又注入一套，SEO 插件再注入一套。多个互相冲突的 offers 节点会让 AI 引擎直接迷失，甚至抓错 compare_at_price（划线原价）或默认变体的最低价。",
+            "第三，多币种与自动 IP 重定向陷阱。很多独立站开启了基于访客 IP 的强制国家/币种跳转。当位于美国数据中心的 AI 爬虫访问你的欧洲主站时，页面被强制跳到了 USD，而 JSON-LD 里的 priceCurrency 却依然输出 EUR，这不仅会触发 Google Merchant Center 警告，还会让 AI 在回答里把币种和数字彻底混在一起。",
+            "如何彻底解决？建议按这 4 步执行：① 确保实时售价与币种直接渲染在服务端原始 HTML 中；② 清理冲突的第三方 Schema，只保留唯一与 Shopify Admin 变体 1:1 同步的 Product JSON-LD；③ 促销结束后及时在后台清理过期的 compare_at_price；④ 用 RankPulse 免费检测查出 AI 引用的外部旧文章 URL，主动联系对方更新报价，并在 48–72 小时后复测确认生效。",
+          ]
+        : [
+            "More Shopify merchants are running into a frustrating new support ticket: a shopper arrives with a ChatGPT screenshot demanding an outdated $24 promo price when your live store price has been $34 for months.",
+            "Why does this happen even after you update Shopify Admin? First, major AI search crawlers (OAI-SearchBot, PerplexityBot) skip client-side JavaScript by default. If your live price or variant selector relies on JS hydration, crawlers see an incomplete page and fall back to stale third-party blogs or deal sites.",
+            "Second, conflicting JSON-LD schemas are everywhere on Shopify. Your theme injects one Product schema, your review app injects another, and your SEO plugin adds a third. Conflicting offers nodes confuse AI engines—often causing them to quote an old compare-at price or the cheapest variant instead of the flagship SKU.",
+            "Third, forced geo-IP currency redirects break crawler consistency. When a US-based AI crawler hits your store and gets redirected to USD while your JSON-LD still outputs EUR, AI assistants mix up currencies and numbers.",
+            "The 4-step fix: (1) Render live price and currency in server-side HTML; (2) Remove duplicate Product JSON-LD so one authoritative schema syncs 1:1 with Shopify Admin; (3) Clean up expired compare_at_price values right after sales end; (4) Audit cited 3rd-party URLs with RankPulse, send price-correction outreach, and recheck after 48–72 hours.",
+          ],
     },
     {
-      num: "02",
-      title: zh ? "服务端渲染实时价格与币种（No-JS Price）" : "02. Server-Rendered Live Price & Currency (No-JS)",
-      why: zh
-        ? "ChatGPT、Perplexity 和 Claude 爬虫默认不执行前端 JS。若价格靠 JS 动态渲染，AI 只能去旧测评文章里猜价格，极易报出去年黑五低价。"
-        : "ChatGPT, Perplexity, and Claude skip client-side JS. If price loads via JS, AI falls back to outdated third-party blogs.",
-      how: zh
-        ? "确保售价、货币符号（USD/EUR）和有货状态直接输出在首屏原始 HTML 中，不依赖异步接口。"
-        : "Render live price, currency code, and stock status directly in server-rendered HTML.",
+      id: "pdp-7-fields",
+      tag: zh ? "实战清单 · 商品详情页" : "Playbook · Product Pages",
+      title: zh
+        ? "2026 Shopify 商品页怎么写，才能同时拿下买家转化和 AI 推荐？（7 项必备字段）"
+        : "How to Write a Shopify Product Page That Wins Both Buyers and AI Search (7 Fields)",
+      readTime: zh ? "阅读约 5 分钟" : "5 min read",
+      image: "/guide/scorecard-demo.jpg",
+      imageCaption: zh
+        ? "图 2：RankPulse AI Visibility Scorecard 诊断你的店铺在 Perplexity 中的推荐位与技术缺失"
+        : "Fig 2: RankPulse AI Visibility Scorecard auditing Perplexity placement and storefront signals",
+      paragraphs: zh
+        ? [
+            "很多独立站的商品详情页还停留在“品牌画册”思维：开头一段空洞的 'Leading brand with premium quality'，中间放几张带文字的图片，把尺码表和退换货说明藏在折叠标签里。人类买家可能勉强翻一翻，但 AI 购物助手根本读不懂。",
+            "在 AI 购物时代，一个高转化的商品页本质上是一份“结构化事实说明书”。以下是决定 ChatGPT 和 Perplexity 是否推荐你的 7 项核心字段：",
+            "1. 首屏纯文本定位：在描述前 50 个字写清品类、适用人群与核心材质；2. 服务端渲染实时价格（No-JS）：绝不把价格藏在异步脚本里；3. 原生 HTML 规格表：把尺寸（厘米/英寸）、材质成分、适配型号写进纯文本表格而不是图片；4. 真实使用场景标签：明确写出适合哪些买家场景（如 '适合宽脚型'、'可登机尺寸'），方便 AI 匹配长尾提问。",
+            "5. 干净的 /policies 政策端点：保持 /policies/refund-policy 与 /policies/shipping-policy 清晰可读，避免 AI 乱编退货规则引发高退货率；6. 可验证的对比与评价上下文；7. 唯一同步的 Offer JSON-LD 与根目录 /llms.txt 目录。",
+          ]
+        : [
+            "Most Shopify product pages are still built like brand brochures: generic 'premium quality' slogans, text trapped inside PNG images, and size charts hidden inside JS accordions. AI shopping assistants cannot parse those signals.",
+            "In 2026, a high-converting PDP is a structured fact sheet. Here are the 7 essential fields that determine whether ChatGPT and Perplexity recommend your store:",
+            "1. Above-the-fold plain-text positioning (state category, target buyer, and material in the first 50 tokens); 2. Server-rendered live price & currency (No-JS); 3. Plain HTML spec tables (dimensions, materials, compatibility—never PNG-only); 4. Concrete use-case labels so AI can match long-tail buyer prompts.",
+            "5. Crawlable /policies/refund-policy and /policies/shipping-policy endpoints to prevent AI return-policy hallucinations; 6. Verifiable social proof; 7. One clean Offer JSON-LD synced with Shopify Admin plus a root /llms.txt directory.",
+          ],
     },
     {
-      num: "03",
-      title: zh ? "单一干净的 Product & Offer JSON-LD" : "03. Single, Conflict-Free Product & Offer JSON-LD",
-      why: zh
-        ? "主题自带一套 Schema、评论插件注入一套、SEO 插件再注入一套，互相打架会导致 Google Merchant Center 警告和 AI 报价错乱。"
-        : "Themes, review apps, and SEO plugins injecting competing schemas confuse AI engines on price and availability.",
-      how: zh
-        ? "保留唯一一套同步 Shopify Admin 变体的 Product JSON-LD，包含 price、priceCurrency、availability、sku、brand 与 material。"
-        : "Maintain one authoritative Product JSON-LD synced 1:1 with Shopify Admin variants, SKU, brand, and material.",
-    },
-    {
-      num: "04",
-      title: zh ? "结构化规格表（尺寸 / 材质 / 兼容性）" : "04. Structured Spec Table (Size, Material, Fitment)",
-      why: zh
-        ? "把尺码表做成图片或折叠在 JS 选项卡里，AI 根本读不到，导致 AI 推荐错尺码/错配件，退货运费全由商家承担。"
-        : "Specs trapped in images or JS tabs are invisible to AI, causing wrong-size recommendations and costly returns.",
-      how: zh
-        ? "使用原生 HTML <table> 输出厘米/英寸尺码、材质成分与适配型号，让 AI 能够直接精确引用。"
-        : "Publish dimensions, materials, and compatibility in plain HTML tables.",
-    },
-    {
-      num: "05",
-      title: zh ? "机器可读的退换货与运费政策端点" : "05. Clean /policies/refund-policy & shipping-policy",
-      why: zh
-        ? "AI 找不到你的退换货规则时，会自行编造“30天免费退货”或“全球包邮”，买家下单后直接引发客诉与拒付。"
-        : "When AI cannot find your return rules, it hallucinates free returns or wrong delivery windows.",
-      how: zh
-        ? "确保 /policies/refund-policy 与 /policies/shipping-policy 可公开访问，并在正文写清退货天数、运费承担方与例外条款。"
-        : "Keep standard Shopify policy URLs crawlable with explicit return windows and restocking fee terms.",
-    },
-    {
-      num: "06",
-      title: zh ? "多市场与爬虫 IP 防误导策略" : "06. Multi-Currency & Crawler IP Protection",
-      why: zh
-        ? "开启基于 IP 的强制自动跳转币种，会导致美国 IP 的 AI 爬虫抓到的页面币种与 JSON-LD 里的 priceCurrency 冲突。"
-        : "Forcing geo-IP currency redirects on crawler IPs causes currency mismatches against your Product schema.",
-      how: zh
-        ? "对已知爬虫 IP（OAI-SearchBot、PerplexityBot）禁用强制重定向，改用非阻塞式弹窗提示买家切换。"
-        : "Never force-redirect crawler IPs; use non-blocking country selector popups for shoppers.",
-    },
-    {
-      num: "07",
-      title: zh ? "站外引用源共识与 /llms.txt 目录" : "07. Off-Page Citation Consensus & /llms.txt",
-      why: zh
-        ? "AI 推荐商品时高度依赖第三方榜单、测评博客和社区讨论。如果外部旧文章报错了你的价格，AI 会优先信外部文章。"
-        : "AI relies heavily on third-party lists and reviews. Stale external articles will override your own site if left uncorrected.",
-      how: zh
-        ? "用 RankPulse 免费检测查出 AI 引用的外部链接，联系更新过期报价，并在官网根目录提供 /llms.txt。"
-        : "Audit cited external URLs with RankPulse, send price-correction outreach, and publish /llms.txt.",
+      id: "ai-attribution",
+      tag: zh ? "流量与归因 · 运营必看" : "Growth & Analytics · Attribution",
+      title: zh
+        ? "为什么 ChatGPT 带来了高意向订单，你的 GA4 却显示为 Direct？"
+        : "Why High-Intent ChatGPT Orders Show Up as 'Direct' in GA4 (And How to Track Them)",
+      readTime: zh ? "阅读约 4 分钟" : "4 min read",
+      image: "/guide/price-guard.jpg",
+      imageCaption: zh
+        ? "图 3：结合 Shopify 原生 Order Conversion Summary 与归因脚本排查 AI 流量落差"
+        : "Fig 3: Cross-checking AI referrals against Shopify native order conversion reports",
+      paragraphs: zh
+        ? [
+            "根据行业对上亿次 GA4 会话的统计，虽然目前 AI 直接引荐点击量仅占 Google 自然搜索的约 0.62%，但 ChatGPT 导流买家的转化率高达 13.8%（Google 自然搜索仅 3.02%）。然而很多商家在后台却看不到这批高价值订单，因为它们全掉进了 'Direct'（直接访问）里。",
+            "导致归因丢失的常见原因有三个：① 买家从 ChatGPT App 内点击跳转到浏览器，或者先点击动态 'Buy it now' 按钮跳过 /cart 购物车页，导致传统的购物车属性脚本来不及写入；② Cookie Consent（隐私同意弹窗）延迟加载，阻断了首屏归因脚本；③ Shopify 跨域名结账跳转时丢失了 utm_source=chatgpt.com 参数。",
+            "实战排查建议：把 Shopify 后台原生的 Order Conversion Summary 当作基准线。如果原生报表显示转化稳定，但你的 GA4 或归因脚本数据突然断崖下跌，说明不是商品页出了问题，而是主题更新、隐私弹窗或结账跳转把追踪脚本拦截了。",
+          ]
+        : [
+            "Industry data across 145M+ GA4 sessions shows that while AI referral volume is still ~0.62% of Google search, ChatGPT traffic converts at 13.8% vs. 3.02% for organic search. Yet many merchants miss these orders because they get misclassified as 'Direct' in GA4.",
+            "Three common culprits: (1) Dynamic 'Buy it now' buttons bypass /cart before cart-attribute scripts fire; (2) Cookie consent banners block first-party attribution on landing; (3) Cross-domain checkout redirects strip utm_source=chatgpt.com.",
+            "Practical habit: Use Shopify's native Order Conversion Summary as your baseline. If native conversions hold steady while GA4 AI-attributed orders suddenly drop, inspect your theme embed and consent banner instead of rewriting product pages.",
+          ],
     },
   ];
 
+  const current = articles[activeArticle];
+
   return (
     <div style={{ fontFamily: "Inter, system-ui, sans-serif", background: "#F8FAFC", minHeight: "100vh", color: "#0F172A", padding: "32px 20px 72px" }}>
-      <div style={{ maxWidth: 980, margin: "0 auto" }}>
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 32 }}>
+      <div style={{ maxWidth: 1020, margin: "0 auto" }}>
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28 }}>
           <Link to="/" style={{ fontWeight: 900, fontSize: 18, color: "#0F172A", textDecoration: "none" }}>← RankPulse</Link>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as LandingLang)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", fontWeight: 700, fontSize: 12 }}>
@@ -90,46 +98,60 @@ export default function GuidePage() {
                 <option key={k} value={k}>{LANG_LABELS[k]}</option>
               ))}
             </select>
-            <Link to="/cases" style={{ fontSize: 13, fontWeight: 700, color: "#334155", textDecoration: "none" }}>{zh ? "查看案例" : "Cases"}</Link>
+            <Link to="/cases" style={{ fontSize: 13, fontWeight: 700, color: "#334155", textDecoration: "none" }}>{zh ? "真实案例" : "Cases"}</Link>
             <Link to="/check?mode=price" style={{ padding: "8px 16px", borderRadius: 8, background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
               {zh ? "免费检测 →" : "Free Check →"}
             </Link>
           </div>
         </header>
 
-        <div style={{ background: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)", color: "#FFFFFF", borderRadius: 20, padding: "34px 30px", marginBottom: 28 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: "#34D399", textTransform: "uppercase", marginBottom: 8 }}>
-            {zh ? "RankPulse AI 搜索实战学院 · 7 项必备字段清单" : "RankPulse AI Search Academy · 7-Point PDP Checklist"}
-          </div>
-          <h1 style={{ margin: "0 0 12px", fontSize: 30, fontWeight: 900, lineHeight: 1.2 }}>
-            {zh ? "Shopify 独立站如何防止 AI 报错价并抢占推荐位" : "How Shopify Stores Stop AI Price Errors & Win Citations"}
-          </h1>
-          <p style={{ margin: 0, fontSize: 14, color: "#CBD5E1", lineHeight: 1.65 }}>
-            {zh
-              ? "2026 年的独立站详情页不仅是给人类买家看的画册，更是给 ChatGPT 和 Perplexity 读取的“结构化事实说明书”。以下是决定 AI 是否推荐你、以及是否报对价格的 7 项核心字段。"
-              : "In 2026, a Shopify product page is a structured fact sheet for both shoppers and AI engines. Below are the 7 essential fields that determine whether AI recommends your store and quotes the right price."}
-          </p>
-        </div>
-
-        <div style={{ display: "grid", gap: 16, marginBottom: 32 }}>
-          {checklist.map((item) => (
-            <div key={item.num} style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 24, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: "#5040BC", marginBottom: 6 }}>FIELD {item.num}</div>
-              <h2 style={{ margin: "0 0 10px", fontSize: 18, fontWeight: 800, color: "#0F172A" }}>{item.title}</h2>
-              <div style={{ display: "grid", gap: 8, fontSize: 14, lineHeight: 1.6 }}>
-                <div style={{ color: "#991B1B", background: "#FEF2F2", padding: "8px 12px", borderRadius: 8 }}>
-                  <strong>{zh ? "为什么重要：" : "Why it matters: "}</strong>{item.why}
-                </div>
-                <div style={{ color: "#065F46", background: "#ECFDF5", padding: "8px 12px", borderRadius: 8 }}>
-                  <strong>{zh ? "实操改法：" : "How to fix: "}</strong>{item.how}
-                </div>
-              </div>
-            </div>
+        {/* Article Tabs */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12, marginBottom: 24 }}>
+          {articles.map((art, idx) => (
+            <button
+              key={art.id}
+              type="button"
+              onClick={() => setActiveArticle(idx)}
+              style={{
+                textAlign: "left",
+                padding: "16px 18px",
+                borderRadius: 14,
+                border: activeArticle === idx ? "2px solid #5040BC" : "1px solid #E2E8F0",
+                background: activeArticle === idx ? "#FFFFFF" : "#F1F5F9",
+                cursor: "pointer",
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#5040BC", marginBottom: 4 }}>{art.tag}</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A", lineHeight: 1.4 }}>{art.title}</div>
+            </button>
           ))}
         </div>
 
+        {/* Full Article Body */}
+        <article style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 20, padding: "32px 30px", boxShadow: "0 12px 32px rgba(15,23,42,0.05)", marginBottom: 28 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", marginBottom: 8 }}>
+            {current.tag} · {current.readTime}
+          </div>
+          <h1 style={{ margin: "0 0 20px", fontSize: 28, fontWeight: 900, lineHeight: 1.25, color: "#0F172A" }}>
+            {current.title}
+          </h1>
+
+          <div style={{ marginBottom: 22, borderRadius: 14, overflow: "hidden", border: "1px solid #E2E8F0", background: "#F8FAFC" }}>
+            <img src={current.image} alt={current.imageCaption} style={{ width: "100%", height: "auto", display: "block" }} />
+            <div style={{ padding: "8px 14px", fontSize: 12, color: "#64748B", borderTop: "1px solid #E2E8F0" }}>
+              {current.imageCaption}
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gap: 16, fontSize: 15, lineHeight: 1.75, color: "#334155" }}>
+            {current.paragraphs.map((p, idx) => (
+              <p key={idx} style={{ margin: 0 }}>{p}</p>
+            ))}
+          </div>
+        </article>
+
         <div style={{ textAlign: "center", background: "#0F172A", color: "#FFFFFF", borderRadius: 16, padding: 30 }}>
-          <h3 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900 }}>{zh ? "15 秒测出你的店铺缺了哪几项" : "Check which fields your store is missing in 15s"}</h3>
+          <h3 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900 }}>{zh ? "15 秒测出你的店铺是否存在上述问题" : "Audit your store for these exact issues in 15s"}</h3>
           <p style={{ margin: "0 0 16px", fontSize: 14, color: "#CBD5E1" }}>
             {zh ? "免费检测支持单次实时排查；安装 Shopify App 可一键同步修复并开启每周自动告警。" : "Free check runs a live 1-time audit. Install the Shopify App for 1-click fixes & weekly monitoring."}
           </p>
