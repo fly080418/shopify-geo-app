@@ -120,6 +120,33 @@ export default function SampleReport() {
             </div>
           </div>
 
+          <div style={{ marginBottom: 22 }}>
+            <div className="sr-sec-title">Price Guard: Detect → Fix → Re-audit (Sample)</div>
+            <div className="sr-rows">
+              <div className="sr-row">
+                <span className="sr-rank" style={{ background: "#fee2e2", color: "#b91c1c" }}>1</span>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>Detect: AI quoted $89.00 USD (Shopify catalog: $79.00 USD)</div>
+                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>Blind Perplexity check caught a stale $10 price mismatch from an outdated third-party guide.</div>
+                </div>
+              </div>
+              <div className="sr-row">
+                <span className="sr-rank" style={{ background: "#e0e7ff", color: "#3730a3" }}>2</span>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>Fix: Synced verified Product + Offer JSON-LD (`$app:geo`)</div>
+                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>Updated storefront structured data with exact variant price, ISO currency, and InStock availability.</div>
+                </div>
+              </div>
+              <div className="sr-row">
+                <span className="sr-rank" style={{ background: "#dcfce7", color: "#15803d" }}>3</span>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>Re-audit: PASS — $79.00 USD verified</div>
+                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>Same-engine re-audit confirmed the live AI quote matches Shopify, closing the alert.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="sr-gap">
             <b>Key Signal Gap to Fix</b>
             <span>
