@@ -69,6 +69,34 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     citations = [];
   }
 
+  let priceAudit: {
+    product: string;
+    engine: string;
+    input: string;
+    quote: string | null;
+    status: string;
+    answer: string;
+    sources: string[];
+  } | null = null;
+  try {
+    if (row.priceJson) {
+      const parsed = JSON.parse(row.priceJson);
+      if (parsed && typeof parsed === "object") {
+        priceAudit = {
+          product: String(parsed.product || ""),
+          engine: String(parsed.engine || row.engineLabel),
+          input: String(parsed.input || ""),
+          quote: parsed.quote ? String(parsed.quote) : null,
+          status: String(parsed.status || ""),
+          answer: String(parsed.answer || "").slice(0, 500),
+          sources: Array.isArray(parsed.sources) ? parsed.sources.filter((u: unknown): u is string => typeof u === "string").slice(0, 4) : [],
+        };
+      }
+    }
+  } catch {
+    priceAudit = null;
+  }
+
   return json({
     found: true as const,
     shareUrl: new URL("/report/" + row.id, siteUrl()).href,
@@ -81,8 +109,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       position: rankLabel(row.rank, row.listedCount, row.rawAnswer, row.storeDomain),
       engineLabel: row.engineLabel,
       summary: row.summary,
+      rawAnswer: (row.rawAnswer || "").slice(0, 650),
       top3,
       citations,
+      priceAudit,
       gapPreview: row.gapPreview,
       createdAt: row.createdAt.toISOString(),
     },
@@ -133,13 +163,19 @@ export default function PublicShareableReport() {
     <div
       style={{
         fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif",
-        background: "#FAFAFA",
+        background: "linear-gradient(180deg, #EEF2FF 0%, #F8FAFC 320px, #FFFFFF 100%)",
         minHeight: "100vh",
         color: "#0F172A",
         padding: "32px 20px 72px",
       }}
     >
-      <div style={{ maxWidth: 840, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+        <style>{`
+          .rp-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 22px; align-items: start; }
+          .rp-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+          .rp-card:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(15,23,42,0.06); }
+          @media (max-width: 820px) { .rp-grid { grid-template-columns: 1fr; } }
+        `}</style>
         <PublicView event="report" />
         {manualCopy && <input aria-label="Copy report URL" readOnly value={shareUrl} onFocus={e => e.target.select()}
           style={{ display: "block", width: "100%", maxWidth: 840, margin: "0 auto", padding: 10 }} />}
@@ -189,31 +225,174 @@ export default function PublicShareableReport() {
         </div>
 
         {/* Main Scorecard */}
-        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 28, boxShadow: "0 12px 32px rgba(15,23,42,0.06)", marginBottom: 24 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14, marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid #F1F5F9" }}>
+        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 20, overflow: "hidden", boxShadow: "0 20px 44px rgba(15,23,42,0.08)", marginBottom: 24 }}>
+          <div style={{ background: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)", padding: "26px 28px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14 }}>
             <div>
-              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>
+              <div style={{ fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>
                 Live Observation · {report.engineLabel} · {report.createdAt.slice(0, 16).replace("T", " ")} UTC
               </div>
-              <h1 style={{ margin: "6px 0 4px", fontSize: 28, fontWeight: 900, letterSpacing: "-0.03em", color: "#0F172A" }}>{report.storeDomain}</h1>
-              <div style={{ fontSize: 14, color: "#475569" }}>
-                Buyer Query: <strong style={{ color: "#0F172A" }}>&ldquo;{report.keyword}&rdquo;</strong>
+              <h1 style={{ margin: "6px 0 6px", fontSize: 30, fontWeight: 900, letterSpacing: "-0.03em", color: "#FFFFFF" }}>{report.storeDomain}</h1>
+              <div style={{ fontSize: 14, color: "#CBD5E1" }}>
+                Buyer Query: <strong style={{ color: "#FFFFFF" }}>&ldquo;{report.keyword}&rdquo;</strong>
               </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+              {/* SVG Circular Gauge */}
+              <div style={{ position: "relative", width: 84, height: 84, flexShrink: 0 }}>
+                <svg viewBox="0 0 84 84" style={{ width: 84, height: 84, transform: "rotate(-90deg)" }}>
+                  <defs>
+                    <linearGradient id="rpGauge" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor={report.rank ? "#34D399" : "#F87171"} />
+                      <stop offset="100%" stopColor={report.rank ? "#6366F1" : "#FB923C"} />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="42" cy="42" r="35" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="7" />
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r="35"
+                    fill="none"
+                    stroke="url(#rpGauge)"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeDasharray="220"
+                    strokeDashoffset={report.rank ? (report.rank <= 3 ? 30 : 88) : 158}
+                  />
+                </svg>
+                <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 18, fontWeight: 900, color: "#FFFFFF", lineHeight: 1 }}>
+                    {report.rank ? (report.rank <= 3 ? 86 : 60) : 28}
+                  </span>
+                  <span style={{ fontSize: 9, color: "#94A3B8", fontWeight: 700, marginTop: 2 }}>/ 100</span>
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: "9px 18px",
+                  borderRadius: 999,
+                  fontWeight: 800,
+                  fontSize: 13,
+                  background: report.rank ? "rgba(16,185,129,0.18)" : "rgba(239,68,68,0.18)",
+                  color: report.rank ? "#6EE7B7" : "#FCA5A5",
+                  border: report.rank ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(239,68,68,0.4)",
+                }}
+              >
+                {report.position}
+              </div>
+            </div>
+          </div>
+          <div style={{ padding: 28 }}>
+
+          {/* KPI Strip */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 20 }}>
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>AI Rank</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: report.rank ? "#047857" : "#DC2626", marginTop: 4 }}>
+                {report.rank ? `#${report.rank} in Top 10` : "Not in Top 10"}
+              </div>
+            </div>
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Top Competitor</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: "#0F172A", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {report.top3[0]?.brand || "None detected"}
+              </div>
+            </div>
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Cited Sources</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>
+                {report.citations.length} {report.citations.length === 1 ? "source" : "sources"}
+              </div>
+            </div>
+          </div>
+
+          <div className="rp-grid">
+            <div>
+          {/* Executive Diagnosis */}
+          <div
+            style={{
+              marginBottom: 22,
+              padding: "16px 18px",
+              borderRadius: 12,
+              background: !report.rank ? "#FEF2F2" : report.rank > 3 ? "#FFFBEB" : "#ECFDF5",
+              border: !report.rank ? "1px solid #FECACA" : report.rank > 3 ? "1px solid #FDE68A" : "1px solid #A7F3D0",
+            }}
+          >
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 800,
+                color: !report.rank ? "#991B1B" : report.rank > 3 ? "#92400E" : "#065F46",
+                marginBottom: 6,
+              }}
+            >
+              {!report.rank
+                ? "🚨 Key Finding: Invisible in Top 10 AI Recommendations"
+                : report.rank > 3
+                  ? `⚠️ Key Finding: Ranked #${report.rank} — Losing Top-3 AI Buyer Clicks`
+                  : `✓ Key Finding: Strong Placement (#${report.rank}) — Guard Price & Policy Accuracy`}
             </div>
             <div
               style={{
-                padding: "9px 18px",
-                borderRadius: 999,
-                fontWeight: 800,
-                fontSize: 14,
-                background: report.rank ? "#ECFDF5" : "#FEF2F2",
-                color: report.rank ? "#047857" : "#B91C1C",
-                border: report.rank ? "1px solid #A7F3D0" : "1px solid #FECACA",
+                fontSize: 13,
+                lineHeight: 1.55,
+                color: !report.rank ? "#7F1D1D" : report.rank > 3 ? "#78350F" : "#064E3B",
               }}
             >
-              {report.position}
+              {!report.rank
+                ? `When shoppers ask ${report.engineLabel} "${report.keyword}", ${report.storeDomain} does not appear in the top 10. High-intent buyers are being routed directly to ${report.top3[0]?.brand || "competitors"} instead—often because AI crawlers miss JS-rendered prices, lack clean Product JSON-LD, or rely on outdated third-party reviews.`
+                : report.rank > 3
+                  ? `Most AI shoppers click only the top 3 answers. Right now ${report.top3[0]?.brand || "competitors"} sit above ${report.storeDomain} for "${report.keyword}", capturing high-intent traffic before buyers ever reach your store.`
+                  : `${report.storeDomain} is visible in the top 3 for "${report.keyword}". The main risk now is price or policy drift—if AI crawlers read stale third-party blogs instead of your live Shopify Product JSON-LD, shoppers may see wrong prices or return rules.`}
             </div>
           </div>
+
+          {/* AI Price Guard Evidence */}
+          {report.priceAudit && (
+            <div
+              style={{
+                marginBottom: 22,
+                padding: "16px 18px",
+                borderRadius: 12,
+                background: report.priceAudit.status === "PRICE_MISMATCH" ? "#FEF2F2" : "#F8FAFC",
+                border: report.priceAudit.status === "PRICE_MISMATCH" ? "1px solid #FCA5A5" : "1px solid #CBD5E1",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>
+                  🛡️ AI Price Accuracy Evidence · {report.priceAudit.product}
+                </div>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    padding: "3px 10px",
+                    borderRadius: 999,
+                    background: report.priceAudit.status === "PRICE_MISMATCH" ? "#DC2626" : "#059669",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  {report.priceAudit.status === "PRICE_MISMATCH" ? "PRICE MISMATCH DETECTED" : "PRICE VERIFIED"}
+                </span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, marginBottom: 10 }}>
+                <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>Your Live Store Price</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: "#0F172A", marginTop: 2 }}>{report.priceAudit.input}</div>
+                </div>
+                <div style={{ background: "#FFFFFF", border: report.priceAudit.status === "PRICE_MISMATCH" ? "1px solid #FCA5A5" : "1px solid #E2E8F0", borderRadius: 8, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>What {report.priceAudit.engine} Quoted</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: report.priceAudit.status === "PRICE_MISMATCH" ? "#DC2626" : "#059669", marginTop: 2 }}>
+                    {report.priceAudit.quote || "Not clearly stated"}
+                  </div>
+                </div>
+              </div>
+              {report.priceAudit.answer && (
+                <div style={{ fontSize: 12, color: "#334155", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", lineHeight: 1.5 }}>
+                  <strong>AI Answer Excerpt:</strong> &ldquo;{report.priceAudit.answer}&rdquo;
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Top 5 Competitors */}
           <div style={{ marginBottom: 22 }}>
@@ -232,6 +411,32 @@ export default function PublicShareableReport() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* What AI Actually Told Buyers */}
+          {report.rawAnswer && (
+            <div style={{ marginBottom: 22, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
+                💬 What {report.engineLabel} Actually Told Buyers
+              </div>
+              <div style={{ fontSize: 12, color: "#334155", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                {report.rawAnswer}{report.rawAnswer.length >= 650 ? "…" : ""}
+              </div>
+            </div>
+          )}
+
+            </div>
+            <div>
+          {/* 3-Step Fix Plan */}
+          <div style={{ marginBottom: 22, padding: "16px 18px", borderRadius: 12, background: "#0F172A", color: "#F8FAFC" }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: "#34D399", marginBottom: 10 }}>
+              ⚡ 3-Step Fix Plan for {report.storeDomain}
+            </div>
+            <div style={{ display: "grid", gap: 8, fontSize: 12, lineHeight: 1.5, color: "#CBD5E1" }}>
+              <div><strong style={{ color: "#FFFFFF" }}>1. Expose Live No-JS Price:</strong> Ensure product price and currency render in raw HTML so AI crawlers never fall back to outdated third-party blogs.</div>
+              <div><strong style={{ color: "#FFFFFF" }}>2. Sync Product &amp; Offer JSON-LD:</strong> Match schema.org price, availability, and material/size specs 1:1 with your live storefront.</div>
+              <div><strong style={{ color: "#FFFFFF" }}>3. Publish Clean Policy Endpoints:</strong> Keep <code>/policies/refund-policy</code> and <code>/policies/shipping-policy</code> readable to prevent AI return-policy hallucinations.</div>
             </div>
           </div>
 
@@ -262,9 +467,30 @@ export default function PublicShareableReport() {
                     } catch {
                       // ignore
                     }
+                    const cleanStore = report.storeDomain.toLowerCase().replace(/^www\./, "");
+                    const isOfficial = host.toLowerCase().includes(cleanStore) || cleanStore.includes(host.toLowerCase());
                     return (
-                      <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 11, fontWeight: 600, color: "#0F172A", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 6, padding: "4px 9px", textDecoration: "none" }}>
-                        {host} ↗
+                      <a
+                        key={idx}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: isOfficial ? "#065F46" : "#9A3412",
+                          background: isOfficial ? "#ECFDF5" : "#FFF7ED",
+                          border: isOfficial ? "1px solid #A7F3D0" : "1px solid #FED7AA",
+                          borderRadius: 6,
+                          padding: "4px 9px",
+                          textDecoration: "none",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                        }}
+                      >
+                        <span>{isOfficial ? "✓ Official" : "⚠ 3rd-Party"}</span>
+                        <span>{host} ↗</span>
                       </a>
                     );
                   })}
@@ -281,15 +507,19 @@ export default function PublicShareableReport() {
               <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
             </div>
           )}
+            </div>
+          </div>
+        </div>
+
         </div>
 
         {/* Conversion CTA */}
         <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 26, textAlign: "center", boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
-            Does AI recommend your Shopify store—or your competitors?
+            Want an alert if ChatGPT quotes your price wrong?
           </h2>
           <p style={{ margin: "0 0 18px", fontSize: 14, color: "#475569" }}>
-            Check your own domain for free or connect Shopify to monitor changes.
+            Run a live Price Error Check on your flagship SKU or connect Shopify for weekly automated monitoring.
           </p>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <Link
