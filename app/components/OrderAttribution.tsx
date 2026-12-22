@@ -80,9 +80,18 @@ export function OrderAttribution({ zh }: { zh: boolean }) {
                     : (zh ? "已检查订单数 " : "Orders checked · ") + data.scanned}
                 </p>
                 {data.rows.length === 0 ? (
-                  <p>
-                    {zh ? "检查范围内没有符合条件的标记订单。" : "No eligible tagged orders in this sample."}
-                  </p>
+                  <div>
+                    <p>
+                      {zh ? "检查范围内没有符合条件的标记订单。" : "No eligible tagged orders in this sample."}
+                    </p>
+                    {data.scanned > 0 && (
+                      <p style={{ fontSize: 12, color: "#92400e", marginTop: 4 }}>
+                        {zh
+                          ? "⚠️ 归因落差排查：若 Shopify 原生 Order Conversion Summary 显示已有 AI 转化但此处为 0，请检查主题 App Embed 与 Cookie Consent 弹窗是否拦截了归因脚本。"
+                          : "⚠️ Attribution gap check: If Shopify's Order Conversion Summary shows AI traffic/orders while this is 0, check whether your Theme App Embed or Cookie Consent banner is blocking attribution."}
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <table style={{ width: "100%", textAlign: "left", marginTop: 10 }}>
                     <thead>

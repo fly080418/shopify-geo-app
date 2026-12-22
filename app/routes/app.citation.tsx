@@ -752,7 +752,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return json({
         query,
         result: updatedSim,
-        fixMessage: `Applied targeted AI GEO fix to "${target.title}" and re-verified citation readiness!`,
+        fixMessage: `Applied targeted AI GEO fix to "${target.title}". Note: AI search caches typically take 48–72 hours to re-crawl and reflect updated prices/specs—we recommend re-checking after 48h.`,
         undoSnapshot,
       });
     } catch (fixErr) {
