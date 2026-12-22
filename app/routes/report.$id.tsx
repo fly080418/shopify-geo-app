@@ -387,10 +387,13 @@ export default function PublicShareableReport() {
                 </div>
               </div>
               {report.priceAudit.answer && (
-                <div style={{ fontSize: 12, color: "#334155", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", lineHeight: 1.5 }}>
+                <div style={{ fontSize: 12, color: "#334155", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", lineHeight: 1.5, marginBottom: 8 }}>
                   <strong>AI Answer Excerpt:</strong> &ldquo;{report.priceAudit.answer}&rdquo;
                 </div>
               )}
+              <div style={{ fontSize: 11, color: "#64748B" }}>
+                ℹ️ Checked against default store currency. If you use Shopify Markets (multi-currency), verify regional market pricing too.
+              </div>
             </div>
           )}
 
