@@ -187,7 +187,10 @@ export default function LandingPage() {
             <h1>{t.heroTitle1}<em>{t.heroTitle2}</em></h1>
             <p>{t.heroDesc}</p>
             <div className="lp-cta-row">
-              <StoreLink url={listing} />
+              <StoreLink
+                url={listing}
+                label={lang === "zh" ? "前往 Shopify 应用商店 ↗" : lang === "ja" ? "Shopifyアプリストアで見る ↗" : lang === "de" ? "Im Shopify App Store ansehen ↗" : lang === "fr" ? "Voir sur le Shopify App Store ↗" : lang === "es" ? "Ver en Shopify App Store ↗" : "View on Shopify App Store ↗"}
+              />
               <Link to="/check?mode=price&utm_source=landing&utm_medium=hero&utm_campaign=free_audit" className="lp-btn lp-btn-light">{t.ctaPrice}</Link>
               <Link to="/check?mode=rank&utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">{t.ctaRank}</Link>
             </div>

@@ -17,9 +17,9 @@ export function PublicView({ event }: { event: "landing" | "checker" | "report" 
   return null;
 }
 
-export function StoreLink({ url }: { url?: string | null }) {
+export function StoreLink({ url, label }: { url?: string | null; label?: string }) {
   if (!url) return null;
   return <a href={url} onClick={() => record("store")}
     style={{ display: "inline-block", padding: "12px 18px", background: "#5040bc", borderRadius: 10,
-      color: "white", textDecoration: "none", fontWeight: 650 }}>View on Shopify App Store ↗</a>;
+      color: "white", textDecoration: "none", fontWeight: 650 }}>{label || "View on Shopify App Store ↗"}</a>;
 }
