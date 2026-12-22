@@ -1,6 +1,7 @@
 import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { MetaFunction } from "@remix-run/node";
 import { Link } from "@remix-run/react";
+import { LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
 import { publicPageHeaders } from "../services/security-headers.server";
 
 
@@ -37,6 +38,8 @@ const competitors = [
 ];
 
 export default function SampleReport() {
+  const [lang, setLang] = usePersistedLang();
+  const zh = lang === "zh";
   return (
     <div className="sr">
       <style>{`
@@ -89,6 +92,16 @@ export default function SampleReport() {
         </div>
 
         <div className="sr-note">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 8 }}>
+            <Link to="/" style={{ fontWeight: 800, color: "#0F172A", textDecoration: "none" }}>
+              ← {zh ? "返回首页" : "Back to Home"}
+            </Link>
+            <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as LandingLang)} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#FFFFFF", fontWeight: 700, fontSize: 12 }}>
+              {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
+                <option key={k} value={k}>{LANG_LABELS[k]}</option>
+              ))}
+            </select>
+          </div>
           <strong>Sample report (illustrative data).</strong> This is an example of the scorecard shared after a free
           RankPulse check. Real reports contain the live engine answer, the exact date and the sources cited.
         </div>
