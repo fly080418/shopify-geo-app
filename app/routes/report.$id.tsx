@@ -109,6 +109,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       position: rankLabel(row.rank, row.listedCount, row.rawAnswer, row.storeDomain),
       engineLabel: row.engineLabel,
       summary: row.summary,
+      rawAnswer: (row.rawAnswer || "").slice(0, 650),
       top3,
       citations,
       priceAudit,
@@ -350,6 +351,18 @@ export default function PublicShareableReport() {
               ))}
             </div>
           </div>
+
+          {/* What AI Actually Told Buyers */}
+          {report.rawAnswer && (
+            <div style={{ marginBottom: 22, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
+                💬 What {report.engineLabel} Actually Told Buyers
+              </div>
+              <div style={{ fontSize: 12, color: "#334155", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                {report.rawAnswer}{report.rawAnswer.length >= 650 ? "…" : ""}
+              </div>
+            </div>
+          )}
 
           {/* Evidence & Citations */}
           <section style={{ padding: 18, marginBottom: 22, background: "#f2f0ff", borderRadius: 14 }}>
