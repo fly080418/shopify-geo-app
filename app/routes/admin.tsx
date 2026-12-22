@@ -23,11 +23,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return json({ authorized: false as const }, { status: 403 });
   }
 
+  const isTestShop = (shop: string) => /geo-test-store|staging|test-store/i.test(shop);
   const [allShops, activeSessions] = await Promise.all([
     prisma.shopSettings.findMany({ orderBy: { updatedAt: "desc" } }),
     prisma.session.findMany({ select: { shop: true }, distinct: ["shop"] }).catch(() => []),
   ]);
-  const activeShopSet = new Set(activeSessions.map((s) => s.shop));
+  const activeShopSet = new Set(activeSessions.map((s) => s.shop).filter((s) => !isTestShop(s)));
   const shops = allShops.filter((s) => activeShopSet.has(s.shop));
 
   const [totalRanks, totalTraffic, totalAlerts, totalLeads, activeInstalls, leads, agencies] = await Promise.all([
