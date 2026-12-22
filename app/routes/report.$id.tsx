@@ -518,9 +518,30 @@ export default function PublicShareableReport() {
           <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
             Want an alert if ChatGPT quotes your price wrong?
           </h2>
-          <p style={{ margin: "0 0 18px", fontSize: 14, color: "#475569" }}>
-            Run a live Price Error Check on your flagship SKU or connect Shopify for weekly automated monitoring.
+          <p style={{ margin: "0 0 16px", fontSize: 14, color: "#475569" }}>
+            Enter your email for weekly AI price-error alerts on {report.storeDomain}, or run a live check.
           </p>
+          <form
+            method="post"
+            action="/check"
+            style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", maxWidth: 480, margin: "0 auto 16px" }}
+          >
+            <input type="hidden" name="intent" value="waitlist" />
+            <input type="hidden" name="storeDomain" value={report.storeDomain} />
+            <input
+              type="email"
+              name="email"
+              required
+              placeholder="founder@yourstore.com"
+              style={{ flex: "1 1 220px", padding: "10px 14px", borderRadius: 10, border: "1px solid #CBD5E1", fontSize: 13 }}
+            />
+            <button
+              type="submit"
+              style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+            >
+              Send Price Alerts →
+            </button>
+          </form>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <Link
               to="/check?utm_source=scorecard&utm_medium=report"
