@@ -136,13 +136,6 @@ export default function GuidePage() {
             {current.title}
           </h1>
 
-          <div style={{ marginBottom: 22, borderRadius: 14, overflow: "hidden", border: "1px solid #E2E8F0", background: "#F8FAFC" }}>
-            <img src={current.image} alt={current.imageCaption} style={{ width: "100%", height: "auto", display: "block" }} />
-            <div style={{ padding: "8px 14px", fontSize: 12, color: "#64748B", borderTop: "1px solid #E2E8F0" }}>
-              {current.imageCaption}
-            </div>
-          </div>
-
           <div style={{ display: "grid", gap: 16, fontSize: 15, lineHeight: 1.75, color: "#334155" }}>
             {current.paragraphs.map((p, idx) => (
               <p key={idx} style={{ margin: 0 }}>{p}</p>
