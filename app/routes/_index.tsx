@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LANDING_COPY, LANG_LABELS, type LandingLang } from "../utils/landing-i18n";
 import { freeTools } from "../services/free-tools";
 import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -97,8 +98,8 @@ const jsonLd = (SITE_URL: string) => ({
 
 export default function LandingPage() {
   const [rechecked, setRechecked] = useState(false);
-  const [lang, setLang] = useState<"en" | "zh">("en");
-  const zh = lang === "zh";
+  const [lang, setLang] = useState<LandingLang>("en");
+  const t = LANDING_COPY[lang];
   const { listing, origin } = useLoaderData<typeof loader>();
   const steps = [
     {
@@ -152,18 +153,21 @@ export default function LandingPage() {
         <header className="lp-nav">
           <Link to="/" className="lp-brand"><span className="lp-mark" aria-hidden="true">R</span>RankPulse</Link>
           <nav className="lp-links" aria-label="Main">
-            <a href="#free-tools">{zh ? "免费工具" : "Free tools"}</a>
-            <a href="#geo-guide">{zh ? "AI 科普" : "AI Guide"}</a>
-            <a href="#case-studies">{zh ? "案例" : "Cases"}</a>
-            <Link to="/sample-report">{zh ? "示例报告" : "Sample report"}</Link>
-            <button
-              type="button"
-              onClick={() => setLang(zh ? "en" : "zh")}
-              style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+            <a href="#free-tools">{t.navTools}</a>
+            <a href="#geo-guide">{t.navGuide}</a>
+            <a href="#case-studies">{t.navCases}</a>
+            <Link to="/sample-report">{t.navSample}</Link>
+            <select
+              aria-label="Language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value as LandingLang)}
+              style={{ padding: "5px 8px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >
-              {zh ? "EN" : "中文"}
-            </button>
-            <Link to="/check?utm_source=landing" className="launch-link">{zh ? "免费检测 →" : "Free check →"}</Link>
+              {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
+                <option key={k} value={k}>{LANG_LABELS[k]}</option>
+              ))}
+            </select>
+            <Link to="/check?utm_source=landing" className="launch-link">{t.navCheck}</Link>
           </nav>
         </header>
         <section className="signal-hero">
@@ -172,22 +176,22 @@ export default function LandingPage() {
               d={"M-30 " + (520 + i * 3) + " C445 " + (490 - i * 5) + ",520 " + (10 + i * 17) + ",1060 " + (50 + i * 5)} />)}
           </svg>
           <div className="signal-intro">
-            <div className="signal-kicker">AI shopping monitor for Shopify</div>
-            <h1>Catch the prices <em>AI gets wrong.</em></h1>
-            <p>See what ChatGPT and Perplexity tell shoppers. Check prices, see who gets recommended and trace answers back to their sources.</p>
+            <div className="signal-kicker">{t.kicker}</div>
+            <h1>{t.heroTitle1}<em>{t.heroTitle2}</em></h1>
+            <p>{t.heroDesc}</p>
             <div className="lp-cta-row">
               <StoreLink url={listing} />
-              <Link to="/check?mode=price&utm_source=landing&utm_medium=hero&utm_campaign=free_audit" className="lp-btn lp-btn-light">Check a price free →</Link>
-              <Link to="/check?mode=rank&utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">Check AI ranking</Link>
+              <Link to="/check?mode=price&utm_source=landing&utm_medium=hero&utm_campaign=free_audit" className="lp-btn lp-btn-light">{t.ctaPrice}</Link>
+              <Link to="/check?mode=rank&utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">{t.ctaRank}</Link>
             </div>
-            <small>Free checks work without installing. Install to monitor your catalog.</small>
+            <small>{t.heroNote}</small>
           </div>
           <div className="proof-shell">
             <div className="proof-card">
-              <div className="proof-line"><b>Price Guard</b><span>Interactive example</span></div>
+              <div className="proof-line"><b>{t.proofTitle}</b><span>{t.proofSub}</span></div>
               <div className="proof-switch" role="group" aria-label="Example observation">
-                <button type="button" aria-pressed={!rechecked} onClick={() => setRechecked(false)}>Initial check</button>
-                <button type="button" aria-pressed={rechecked} onClick={() => setRechecked(true)}>After recheck</button>
+                <button type="button" aria-pressed={!rechecked} onClick={() => setRechecked(false)}>{t.proofInit}</button>
+                <button type="button" aria-pressed={rechecked} onClick={() => setRechecked(true)}>{t.proofAfter}</button>
               </div>
               <div className="proof-product">
                 <svg viewBox="0 0 80 80" width="66" height="66" fill="none" aria-hidden="true">
@@ -206,13 +210,13 @@ export default function LandingPage() {
                 <div><strong>Studio headphones</strong><small>Midnight · US market</small></div>
               </div>
               <div className="proof-values" data-match={rechecked}>
-                <div>Shopify price<strong>$129</strong></div>
-                <div>AI quote<strong>{rechecked ? "$129" : "$159"}</strong></div>
+                <div>{t.proofShopPrice}<strong>$129</strong></div>
+                <div>{t.proofAiQuote}<strong>{rechecked ? "$129" : "$159"}</strong></div>
               </div>
               <div className="proof-warning" data-match={rechecked} aria-live="polite">
-                <b>{rechecked ? "✓ Matches store price" : "↑ $30 above store price"}</b><span>{rechecked ? "Verified" : "Mismatch"}</span>
+                <b>{rechecked ? t.proofMatch : t.proofMismatch}</b><span>{rechecked ? t.proofVerified : t.proofMismatchTag}</span>
               </div>
-              <Link to="/sample-report?utm_source=landing&utm_medium=hero">Explore a sample report <span>↗</span></Link>
+              <Link to="/sample-report?utm_source=landing&utm_medium=hero">{t.proofExplore} <span>↗</span></Link>
             </div>
           </div>
         </section>
@@ -222,20 +226,20 @@ export default function LandingPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, alignItems: "center" }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#34D399", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
-                ▶ 60-Second Walkthrough
+                {t.videoKicker}
               </div>
               <h2 style={{ margin: "0 0 12px", fontSize: 26, fontWeight: 900, lineHeight: 1.2, color: "#FFFFFF" }}>
-                See how RankPulse catches AI price errors &amp; wins citations
+                {t.videoTitle}
               </h2>
               <p style={{ margin: "0 0 18px", fontSize: 14, lineHeight: 1.6, color: "#CBD5E1" }}>
-                Watch how merchants audit ChatGPT &amp; Perplexity answers, spot risky 3rd-party blogs quoting stale prices, and sync clean Product JSON-LD in one click.
+                {t.videoDesc}
               </p>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <Link to="/check?mode=price&utm_source=landing_video" style={{ padding: "10px 18px", borderRadius: 10, background: "#10B981", color: "#064E3B", fontWeight: 800, fontSize: 13, textDecoration: "none" }}>
-                  Try Free Price Check →
+                  {t.videoBtn1}
                 </Link>
                 <Link to="/sample-report?utm_source=landing_video" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.22)", color: "#FFFFFF", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
-                  View Sample Report ↗
+                  {t.videoBtn2}
                 </Link>
               </div>
             </div>
@@ -257,94 +261,55 @@ export default function LandingPage() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#5040BC", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                {zh ? "AI 搜索科普 · 商家必读" : "AI Search Guide · What Merchants Need to Know"}
+                {t.guideKicker}
               </div>
               <h2 style={{ margin: "6px 0 0", fontSize: 24, fontWeight: 900, color: "#0F172A" }}>
-                {zh ? "为什么你的独立站做了 SEO，AI 还是不推荐或报错价？" : "Why AI skips your store or quotes wrong prices"}
+                {t.guideTitle}
               </h2>
             </div>
             <span style={{ fontSize: 12, fontWeight: 700, color: "#475569", background: "#FFFFFF", border: "1px solid #CBD5E1", padding: "6px 12px", borderRadius: 999 }}>
-              {zh ? "免费检测仅含单次基础体检 · 批量修复与每周监控需安装 App 订阅" : "Free check: 1-time snapshot · Bulk fixes & weekly alerts in App"}
+              {t.guideBadge}
             </span>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18 }}>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#DC2626", marginBottom: 8 }}>
-                {zh ? "01. JS 渲染盲区（AI 抓不到实时价格）" : "01. No-JS Crawler Blind Spot"}
+            {t.guideCards.map((c, idx) => (
+              <div key={c.title} style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: idx === 0 ? "#DC2626" : idx === 1 ? "#D97706" : "#059669", marginBottom: 8 }}>
+                  {c.title}
+                </div>
+                <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.65, color: "#334155" }}>{c.body}</p>
+                <div style={{ fontSize: 12, color: idx === 2 ? "#065F46" : "#64748B", background: idx === 0 ? "#FEF2F2" : idx === 1 ? "#FFFBEB" : "#ECFDF5", padding: "8px 10px", borderRadius: 8 }}>
+                  {c.note}
+                </div>
               </div>
-              <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.65, color: "#334155" }}>
-                {zh
-                  ? "ChatGPT、Perplexity 和 Claude 的实时检索爬虫默认不执行前端 JavaScript。如果你的价格、折扣或尺码规格依赖 JS 动态加载，AI 看到的将是空白或残缺页面。"
-                  : "ChatGPT, Perplexity, and Claude crawlers skip client-side JS by default. If your prices or variant specs rely on JS, AI crawlers see incomplete pages."}
-              </p>
-              <div style={{ fontSize: 12, color: "#64748B", background: "#FEF2F2", padding: "8px 10px", borderRadius: 8 }}>
-                {zh ? "后果：AI 被迫去旧测评文章里猜价格，极易报出过期低价引发客诉。" : "Impact: AI guesses prices from old third-party blogs, causing support disputes."}
-              </div>
-            </div>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#D97706", marginBottom: 8 }}>
-                {zh ? "02. 多套 JSON-LD 冲突与多币种错乱" : "02. Conflicting JSON-LD & Currency Drift"}
-              </div>
-              <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.65, color: "#334155" }}>
-                {zh
-                  ? "Shopify 主题自带一套 Schema，评论插件、SEO 插件又各自注入一套，互相打架；再加上开启 IP 自动跳转币种，导致美国 IP 爬虫读到的价格与 priceCurrency 冲突。"
-                  : "Themes, review apps, and SEO plugins inject competing Product schemas—combined with IP currency redirects, AI reads mismatched prices."}
-              </p>
-              <div style={{ fontSize: 12, color: "#64748B", background: "#FFFBEB", padding: "8px 10px", borderRadius: 8 }}>
-                {zh ? "后果：商品被 Google Merchant Center 警告，AI 推荐权重骤降。" : "Impact: Triggers GMC warnings and drops AI shopping recommendation share."}
-              </div>
-            </div>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#059669", marginBottom: 8 }}>
-                {zh ? "03. 站外引用源共识与政策缺失" : "03. Off-Page Citations & Missing Policies"}
-              </div>
-              <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.65, color: "#334155" }}>
-                {zh
-                  ? "AI 回答购物问题时优先采信第三方榜单和社区口碑。免费检测可帮你查出 AI 引用了哪些外部链接；App 付费版支持全店批量同步、自动监控与每周错价告警。"
-                  : "AI trusts external lists and reviews. Free checks reveal cited sources; paid App plans automate catalog-wide sync and weekly price-error alerts."}
-              </p>
-              <div style={{ fontSize: 12, color: "#065F46", background: "#ECFDF5", padding: "8px 10px", borderRadius: 8 }}>
-                {zh ? "建议：先用免费检测定位问题，再通过 App 一键修复并开启 48h 自动复测。" : "Action: Run a free check first, then enable 1-click fixes & 48h auto-rechecks."}
-              </div>
-            </div>
+            ))}
           </div>
         </section>
 
         {/* Case Studies Section */}
         <section id="case-studies" style={{ margin: "28px 0 36px" }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: "#5040BC", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>
-            {zh ? "真实案例对比 · Case Studies" : "Case Studies · Before & After"}
+            {t.casesKicker}
           </div>
           <h2 style={{ margin: "0 0 18px", fontSize: 24, fontWeight: 900, color: "#0F172A" }}>
-            {zh ? "修复 AI 数据后，独立站发生了什么变化" : "What changes when stores fix AI visibility"}
+            {t.casesTitle}
           </h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 18 }}>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 24, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <strong style={{ fontSize: 16, color: "#0F172A" }}>{zh ? "案例 A · 音频设备 DTC 独立站" : "Case A · Audio Gear DTC Store"}</strong>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: "4px 10px", borderRadius: 999, background: "#ECFDF5", color: "#047857" }}>
-                  {zh ? "消除 $30 错价" : "Fixed $30 Mismatch"}
-                </span>
+            {t.cases.map((cs, idx) => (
+              <div key={cs.title} style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 24, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                  <strong style={{ fontSize: 16, color: "#0F172A" }}>{cs.title}</strong>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: "4px 10px", borderRadius: 999, background: idx === 0 ? "#ECFDF5" : "#EEF2FF", color: idx === 0 ? "#047857" : "#4338CA" }}>
+                    {cs.tag}
+                  </span>
+                </div>
+                <div style={{ display: "grid", gap: 8, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                  <div>{cs.before}</div>
+                  <div>{cs.fix}</div>
+                  <div style={{ color: "#059669", fontWeight: 600 }}>{cs.after}</div>
+                </div>
               </div>
-              <div style={{ display: "grid", gap: 8, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
-                <div><strong style={{ color: "#DC2626" }}>{zh ? "修复前：" : "Before: "}</strong>{zh ? "Perplexity 引用去年黑五旧测评帖，把官网现价 $129 的耳机报成 $159，导致潜在买家直接流失，客服频繁收到比价质疑。" : "Perplexity cited an outdated promo blog and quoted $159 instead of $129, driving shoppers away and causing support friction."}</div>
-                <div><strong style={{ color: "#0F172A" }}>{zh ? "修复动作：" : "Fix Applied: "}</strong>{zh ? "通过 RankPulse 定位外部过期引用源并联系更新，同时在 Shopify 服务端同步干净的 Product & Offer JSON-LD。" : "Identified the stale 3rd-party source via RankPulse, sent an outreach update, and synced clean server-rendered Product JSON-LD."}</div>
-                <div><strong style={{ color: "#059669" }}>{zh ? "48h 后结果：" : "After 48h: "}</strong>{zh ? "Perplexity 与 ChatGPT 均恢复准确报价 $129，并直接引用品牌官网作为主来源。" : "Both Perplexity & ChatGPT switched to quoting the live $129 price with the official storefront cited."}</div>
-              </div>
-            </div>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 24, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <strong style={{ fontSize: 16, color: "#0F172A" }}>{zh ? "案例 B · 户外服饰独立站" : "Case B · Outdoor Apparel Store"}</strong>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: "4px 10px", borderRadius: 999, background: "#EEF2FF", color: "#4338CA" }}>
-                  {zh ? "进入品类前 3 推荐" : "Top 3 Placement"}
-                </span>
-              </div>
-              <div style={{ display: "grid", gap: 8, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
-                <div><strong style={{ color: "#DC2626" }}>{zh ? "修复前：" : "Before: "}</strong>{zh ? "在品类买家提问中前 10 推荐完全隐身，且商品页缺少材质/尺码结构化字段，导致 AI 乱编退货政策。" : "Missing from Top 10 AI recommendations for category queries, with thin PDP specs causing AI to guess return rules."}</div>
-                <div><strong style={{ color: "#0F172A" }}>{zh ? "修复动作：" : "Fix Applied: "}</strong>{zh ? "补齐纯文本材质/尺码参数、规范 /policies/refund-policy 端点，并上线 /llms.txt 目录。" : "Added plain-text material/size specs, standardized /policies/refund-policy endpoints, and published /llms.txt."}</div>
-                <div><strong style={{ color: "#059669" }}>{zh ? "结果：" : "After: "}</strong>{zh ? "成功进入品类前 3 推荐位，AI 回答准确引用官方尺码与 30 天退换货政策，预期落差型退货明显下降。" : "Entered Top 3 category recommendations with accurate sizing & return policy citations, cutting expectation-gap returns."}</div>
-              </div>
-            </div>
+            ))}
           </div>
         </section>
 
