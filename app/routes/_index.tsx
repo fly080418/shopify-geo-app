@@ -154,8 +154,8 @@ export default function LandingPage() {
           <Link to="/" className="lp-brand"><span className="lp-mark" aria-hidden="true">R</span>RankPulse</Link>
           <nav className="lp-links" aria-label="Main">
             <a href="#free-tools">{t.navTools}</a>
-            <a href="#geo-guide">{t.navGuide}</a>
-            <a href="#case-studies">{t.navCases}</a>
+            <Link to="/guide">{t.navGuide}</Link>
+            <Link to="/cases">{t.navCases}</Link>
             <Link to="/sample-report">{t.navSample}</Link>
             <select
               aria-label="Language"
