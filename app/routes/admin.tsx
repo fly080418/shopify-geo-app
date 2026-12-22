@@ -26,11 +26,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     orderBy: { updatedAt: "desc" },
   });
 
-  const [totalRanks, totalTraffic, totalAlerts, totalLeads, leads, agencies] = await Promise.all([
+  const [totalRanks, totalTraffic, totalAlerts, totalLeads, activeInstalls, leads, agencies] = await Promise.all([
     prisma.rankHistory.count().catch(() => 0),
     prisma.aiTrafficEvent.count().catch(() => 0),
     prisma.hallucinationAlert.count().catch(() => 0),
     prisma.waitlistLead.count().catch(() => 0),
+    prisma.session.count({ where: { isOnline: false } }).catch(() => 0),
     prisma.waitlistLead.findMany({
       orderBy: { createdAt: "desc" },
       take: 50,
@@ -116,6 +117,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       funnel: merchantFunnel(measured),
       costs: planCosts(measured, byShop),
       totalShops: shops.length,
+      activeInstalls,
+      planBreakdown: {
+        FREE: shops.filter(s => s.plan === "FREE").length,
+        STARTER: shops.filter(s => s.plan === "STARTER").length,
+        PRO: shops.filter(s => s.plan === "PRO").length,
+        SCALE: shops.filter(s => s.plan === "SCALE").length,
+      },
       checked: shops.filter(s => checked.has(s.shop)).length,
       optimized: shops.filter(s => optimized.has(s.shop)).length,
       optimizedPaid: shops.filter(s => optimized.has(s.shop) && s.plan !== "FREE").length,
@@ -411,7 +419,10 @@ export default function AdminDashboard() {
         </div>
 
         <section style={{ background: "white", borderRadius: 12, padding: 16 }}>
-          <h2 style={{ fontSize: 16, marginTop: 0 }}>店铺使用情况</h2>
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>安装与订阅概览</h2>
+          <p style={{ fontWeight: 600 }}>
+            累计安装 {summary.totalShops} 家 · 当前有效授权 {summary.activeInstalls} 家 · 付费订阅 {summary.paidShops} 家（Starter {summary.planBreakdown.STARTER} · Pro {summary.planBreakdown.PRO} · Scale {summary.planBreakdown.SCALE} · Free {summary.planBreakdown.FREE}）
+          </p>
           <p>有商品记录 {summary.checked} 家 · 有优化记录 {summary.optimized} 家 · 其中当前付费 {summary.optimizedPaid} 家</p>
           <p>优化店铺当前付费占比 {summary.optimized ? (100 * summary.optimizedPaid / summary.optimized).toFixed(1) + "%" : "暂无数据"}</p>
           <small>按保留的商品记录和当前套餐统计，含自动优化及测试店。无法据此判断付费先后顺序。单店每日 AI 请求上限（UTC）{summary.dailyCap}</small>
