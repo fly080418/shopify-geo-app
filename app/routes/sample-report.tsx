@@ -135,15 +135,24 @@ export default function SampleReport() {
               {lang === "zh" ? "当前 AI 推荐的前 5 个品牌" : lang === "ja" ? "現在AIが推薦するトップ5ブランド" : lang === "de" ? "Top 5 empfohlene Marken" : lang === "fr" ? "Top 5 des marques recommandées" : lang === "es" ? "Top 5 marcas recomendadas" : "Top 5 Brands Currently Recommended"}
             </div>
             <div className="sr-rows">
-              {competitors.map((b) => (
-                <div className="sr-row" key={b.rank}>
-                  <span className="sr-rank">#{b.rank}</span>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{b.brand}</div>
-                    <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{b.reason}</div>
+              {competitors.map((b, idx) => {
+                const zhReasons = [
+                  "商品页清晰标注价格、尺码指南与 FAQ，被 AI 回答直接引用。",
+                  "对比测评文章在纯 HTML 中写明了价格区间与配送时效。",
+                  "具备结构化 Product + Offer 标记与可见的买家 FAQ。",
+                  "AI 引擎引用了 Reddit 讨论帖与第三方评测页面。",
+                  "分类页直接列出了价格区间与库存状态。",
+                ];
+                return (
+                  <div className="sr-row" key={b.rank}>
+                    <span className="sr-rank">#{b.rank}</span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{b.brand}</div>
+                      <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{lang === "zh" ? zhReasons[idx] : b.reason}</div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
