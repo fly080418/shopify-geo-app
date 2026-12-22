@@ -1647,7 +1647,7 @@ export default function CitationLabPage() {
                     {isZh ? "✉️ 第三方引用源联系模板（投稿 / 修正过期价格）" : "✉️ Off-Page Citation Outreach Template (Pitch / Fix Stale Price)"}
                   </Text>
                   <Text as="p" variant="bodySm" tone="subdued">
-                    &ldquo;Hi team — we noticed AI search engines cite your guide for &lsquo;{liveRank.keyword}&rsquo;. Could we share updated specs &amp; live pricing for {data.shop} so readers get accurate info?&rdquo;
+                    &ldquo;Hi team — we noticed AI search engines cite your guide for &lsquo;{liveRank.query}&rsquo;. Could we share updated specs &amp; live pricing for {data.shop} so readers get accurate info?&rdquo;
                   </Text>
                 </div>
               )}
