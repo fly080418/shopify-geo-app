@@ -215,6 +215,45 @@ export default function PublicShareableReport() {
             </div>
           </div>
 
+          {/* Executive Diagnosis */}
+          <div
+            style={{
+              marginBottom: 22,
+              padding: "16px 18px",
+              borderRadius: 12,
+              background: !report.rank ? "#FEF2F2" : report.rank > 3 ? "#FFFBEB" : "#ECFDF5",
+              border: !report.rank ? "1px solid #FECACA" : report.rank > 3 ? "1px solid #FDE68A" : "1px solid #A7F3D0",
+            }}
+          >
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 800,
+                color: !report.rank ? "#991B1B" : report.rank > 3 ? "#92400E" : "#065F46",
+                marginBottom: 6,
+              }}
+            >
+              {!report.rank
+                ? "🚨 Key Finding: Invisible in Top 10 AI Recommendations"
+                : report.rank > 3
+                  ? `⚠️ Key Finding: Ranked #${report.rank} — Losing Top-3 AI Buyer Clicks`
+                  : `✓ Key Finding: Strong Placement (#${report.rank}) — Guard Price & Policy Accuracy`}
+            </div>
+            <div
+              style={{
+                fontSize: 13,
+                lineHeight: 1.55,
+                color: !report.rank ? "#7F1D1D" : report.rank > 3 ? "#78350F" : "#064E3B",
+              }}
+            >
+              {!report.rank
+                ? `When shoppers ask ${report.engineLabel} "${report.keyword}", ${report.storeDomain} does not appear in the top 10. High-intent buyers are being routed directly to ${report.top3[0]?.brand || "competitors"} instead—often because AI crawlers miss JS-rendered prices, lack clean Product JSON-LD, or rely on outdated third-party reviews.`
+                : report.rank > 3
+                  ? `Most AI shoppers click only the top 3 answers. Right now ${report.top3[0]?.brand || "competitors"} sit above ${report.storeDomain} for "${report.keyword}", capturing high-intent traffic before buyers ever reach your store.`
+                  : `${report.storeDomain} is visible in the top 3 for "${report.keyword}". The main risk now is price or policy drift—if AI crawlers read stale third-party blogs instead of your live Shopify Product JSON-LD, shoppers may see wrong prices or return rules.`}
+            </div>
+          </div>
+
           {/* Top 5 Competitors */}
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 10 }}>
