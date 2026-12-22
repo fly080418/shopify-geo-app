@@ -155,22 +155,34 @@ export default function SampleReport() {
               <div className="sr-row">
                 <span className="sr-rank" style={{ background: "#fee2e2", color: "#b91c1c" }}>1</span>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>Detect: AI quoted $89.00 USD (Shopify catalog: $79.00 USD)</div>
-                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>Blind Perplexity check caught a stale $10 price mismatch from an outdated third-party guide.</div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                    {lang === "zh" ? "检测：AI 报价 $89.00 USD（Shopify 实价 $79.00 USD）" : lang === "ja" ? "検知：AI提示 $89.00 USD（Shopify実価格 $79.00 USD）" : lang === "de" ? "Erkannt: KI nennt $89.00 USD (Shop: $79.00 USD)" : lang === "fr" ? "Détecté : l'IA cite $89.00 USD (Boutique : $79.00 USD)" : lang === "es" ? "Detectado: la IA cita $89.00 USD (Tienda: $79.00 USD)" : "Detect: AI quoted $89.00 USD (Shopify catalog: $79.00 USD)"}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
+                    {lang === "zh" ? "盲测抓出 AI 引用过期第三方指南导致的 $10 错价。" : lang === "ja" ? "古い外部記事由来の$10価格ズレを検知。" : lang === "de" ? "$10 Abweichung durch veralteten Drittanbieter-Blog erkannt." : lang === "fr" ? "Écart de $10 détecté depuis un ancien guide externe." : lang === "es" ? "Diferencia de $10 detectada desde una guía antigua." : "Blind Perplexity check caught a stale $10 price mismatch from an outdated third-party guide."}
+                  </div>
                 </div>
               </div>
               <div className="sr-row">
                 <span className="sr-rank" style={{ background: "#e0e7ff", color: "#3730a3" }}>2</span>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>Fix: Synced verified Product + Offer JSON-LD (`$app:geo`)</div>
-                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>Updated storefront structured data with exact variant price, ISO currency, and InStock availability.</div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                    {lang === "zh" ? "修复：同步已校验的 Product + Offer JSON-LD (`$app:geo`)" : lang === "ja" ? "修正：検証済み Product + Offer JSON-LD を同期" : lang === "de" ? "Behebung: Product + Offer JSON-LD synchronisiert" : lang === "fr" ? "Correction : Product + Offer JSON-LD synchronisé" : lang === "es" ? "Solución: Product + Offer JSON-LD sincronizado" : "Fix: Synced verified Product + Offer JSON-LD (`$app:geo`)"}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
+                    {lang === "zh" ? "更新店面结构化数据，写入精确变体价格、ISO 币种与有货状态。" : lang === "ja" ? "正確なバリアント価格、通貨、在庫状況を更新。" : lang === "de" ? "Storefront-Daten mit exaktem Variantenpreis und Währung aktualisiert." : lang === "fr" ? "Données structurées mises à jour avec prix et devise exacts." : lang === "es" ? "Datos estructurados actualizados con precio y moneda exactos." : "Updated storefront structured data with exact variant price, ISO currency, and InStock availability."}
+                  </div>
                 </div>
               </div>
               <div className="sr-row">
                 <span className="sr-rank" style={{ background: "#dcfce7", color: "#15803d" }}>3</span>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>Re-audit: PASS — $79.00 USD verified</div>
-                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>Same-engine re-audit confirmed the live AI quote matches Shopify, closing the alert.</div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                    {lang === "zh" ? "复测：PASS — 已验证恢复 $79.00 USD" : lang === "ja" ? "再検証：PASS — $79.00 USD を確認" : lang === "de" ? "Re-Audit: PASS — $79.00 USD verifiziert" : lang === "fr" ? "Re-audit : PASS — $79.00 USD vérifié" : lang === "es" ? "Revisión: PASS — $79.00 USD verificado" : "Re-audit: PASS — $79.00 USD verified"}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
+                    {lang === "zh" ? "同引擎复测确认 AI 报价已与 Shopify 一致，告警关闭。" : lang === "ja" ? "同一エンジンでの再検証で一致を確認しアラートを終了。" : lang === "de" ? "Erneute Prüfung bestätigt Live-Übereinstimmung mit Shopify." : lang === "fr" ? "La revérification confirme l'alignement avec Shopify." : lang === "es" ? "La revisión confirma la coincidencia con Shopify." : "Same-engine re-audit confirmed the live AI quote matches Shopify, closing the alert."}
+                  </div>
                 </div>
               </div>
             </div>
