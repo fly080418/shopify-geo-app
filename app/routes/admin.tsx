@@ -61,6 +61,30 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const byShop = new Map(usage.map(row => [row.shop, row._sum]));
   const measured = shops.filter(s => !isWhitelistedStagingShop(s.shop));
   const totalCost = usage.reduce((v, row) => v + Number(row._sum.costMicros ?? 0), 0) / 1e6;
+
+  // 实时查询 OpenRouter API Key 剩余余额（3s 超时，失败不影响后台打开）
+  let openrouterBalance: { remainingUsd: number; totalCreditsUsd: number; totalUsageUsd: number } | null = null;
+  const orKey = (process.env.OPENROUTER_API_KEY || "").trim();
+  if (orKey) {
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/credits", {
+        headers: { Authorization: `Bearer ${orKey}` },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { data?: { total_credits?: number; total_usage?: number } };
+        const totalCreditsUsd = Number(body.data?.total_credits ?? 0);
+        const totalUsageUsd = Number(body.data?.total_usage ?? 0);
+        openrouterBalance = {
+          totalCreditsUsd,
+          totalUsageUsd,
+          remainingUsd: Math.max(0, totalCreditsUsd - totalUsageUsd),
+        };
+      }
+    } catch {
+      // ignore timeout/network error
+    }
+  }
   const unpriced = usage.reduce((v, row) => v + (row._sum.unpriced ?? 0), 0);
   const jobCounts = new Map(jobs.map(row => [row.shop + ":" + row.state, row._count]));
 
@@ -85,6 +109,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       totalLeads,
       totalCost,
       unpriced,
+      openrouterBalance,
     },
     leads: leads.map((l) => ({
       id: l.id,
@@ -307,8 +332,32 @@ export default function AdminDashboard() {
               实时监控全平台商家 API 消耗、预估成本与限流状态
             </div>
           </div>
-          <div style={{ fontSize: 12, background: "#fef3c7", color: "#92400e", padding: "6px 12px", borderRadius: 999, fontWeight: 700 }}>
-            近 30 天已计价请求估算 ${summary.totalCost.toFixed(4)} · 未计价 {summary.unpriced} 次
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <div style={{ fontSize: 12, background: "#fef3c7", color: "#92400e", padding: "6px 12px", borderRadius: 999, fontWeight: 700 }}>
+              近 30 天已计价请求估算 ${summary.totalCost.toFixed(4)} · 未计价 {summary.unpriced} 次
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                background: summary.openrouterBalance
+                  ? summary.openrouterBalance.remainingUsd < 1
+                    ? "#fee2e2"
+                    : "#dcfce7"
+                  : "#f1f5f9",
+                color: summary.openrouterBalance
+                  ? summary.openrouterBalance.remainingUsd < 1
+                    ? "#991b1b"
+                    : "#166534"
+                  : "#475569",
+                padding: "6px 12px",
+                borderRadius: 999,
+                fontWeight: 700,
+              }}
+            >
+              {summary.openrouterBalance
+                ? `OpenRouter 余额 $${summary.openrouterBalance.remainingUsd.toFixed(4)}（已用 $${summary.openrouterBalance.totalUsageUsd.toFixed(2)} / 总 $${summary.openrouterBalance.totalCreditsUsd.toFixed(2)}）`
+                : "OpenRouter 余额：未配置或暂不可查询"}
+            </div>
           </div>
         </div>
 
