@@ -23,9 +23,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return json({ authorized: false as const }, { status: 403 });
   }
 
-  const shops = await prisma.shopSettings.findMany({
-    orderBy: { updatedAt: "desc" },
-  });
+  const [allShops, activeSessions] = await Promise.all([
+    prisma.shopSettings.findMany({ orderBy: { updatedAt: "desc" } }),
+    prisma.session.findMany({ select: { shop: true }, distinct: ["shop"] }).catch(() => []),
+  ]);
+  const activeShopSet = new Set(activeSessions.map((s) => s.shop));
+  const shops = allShops.filter((s) => activeShopSet.has(s.shop));
 
   const [totalRanks, totalTraffic, totalAlerts, totalLeads, activeInstalls, leads, agencies] = await Promise.all([
     prisma.rankHistory.count().catch(() => 0),
