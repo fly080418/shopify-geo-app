@@ -467,9 +467,30 @@ export default function PublicShareableReport() {
                     } catch {
                       // ignore
                     }
+                    const cleanStore = report.storeDomain.toLowerCase().replace(/^www\./, "");
+                    const isOfficial = host.toLowerCase().includes(cleanStore) || cleanStore.includes(host.toLowerCase());
                     return (
-                      <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 11, fontWeight: 600, color: "#0F172A", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 6, padding: "4px 9px", textDecoration: "none" }}>
-                        {host} ↗
+                      <a
+                        key={idx}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: isOfficial ? "#065F46" : "#9A3412",
+                          background: isOfficial ? "#ECFDF5" : "#FFF7ED",
+                          border: isOfficial ? "1px solid #A7F3D0" : "1px solid #FED7AA",
+                          borderRadius: 6,
+                          padding: "4px 9px",
+                          textDecoration: "none",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                        }}
+                      >
+                        <span>{isOfficial ? "✓ Official" : "⚠ 3rd-Party"}</span>
+                        <span>{host} ↗</span>
                       </a>
                     );
                   })}
@@ -495,10 +516,10 @@ export default function PublicShareableReport() {
         {/* Conversion CTA */}
         <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 26, textAlign: "center", boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
-            Does AI recommend your Shopify store—or your competitors?
+            Want an alert if ChatGPT quotes your price wrong?
           </h2>
           <p style={{ margin: "0 0 18px", fontSize: 14, color: "#475569" }}>
-            Check your own domain for free or connect Shopify to monitor changes.
+            Run a live Price Error Check on your flagship SKU or connect Shopify for weekly automated monitoring.
           </p>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <Link
