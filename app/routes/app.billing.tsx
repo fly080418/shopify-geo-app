@@ -200,7 +200,7 @@ export default function BillingPage() {
                 ))}
               </dl>
               <Button fullWidth disabled={plan.id === activePlan} url={managedPricingUrl} target="_top">
-                {plan.id === activePlan ? "Current plan" : "Compare on Shopify"}
+                {plan.id === activePlan ? "Current plan" : "Select on Shopify"}
               </Button>
             </section>
           ))}
