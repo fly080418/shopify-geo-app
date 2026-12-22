@@ -62,29 +62,50 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const measured = shops.filter(s => !isWhitelistedStagingShop(s.shop));
   const totalCost = usage.reduce((v, row) => v + Number(row._sum.costMicros ?? 0), 0) / 1e6;
 
-  // 实时查询 OpenRouter API Key 剩余余额（3s 超时，失败不影响后台打开）
-  let openrouterBalance: { remainingUsd: number; totalCreditsUsd: number; totalUsageUsd: number } | null = null;
+  // 实时查询 OpenRouter / DeepSeek 剩余余额（3s 超时，失败不影响后台打开）
+  type OpenRouterBal = { remainingUsd: number; totalCreditsUsd: number; totalUsageUsd: number };
+  type DeepSeekBal = { balance: string; currency: string };
   const orKey = (process.env.OPENROUTER_API_KEY || "").trim();
-  if (orKey) {
-    try {
-      const res = await fetch("https://openrouter.ai/api/v1/credits", {
-        headers: { Authorization: `Bearer ${orKey}` },
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const body = (await res.json()) as { data?: { total_credits?: number; total_usage?: number } };
-        const totalCreditsUsd = Number(body.data?.total_credits ?? 0);
-        const totalUsageUsd = Number(body.data?.total_usage ?? 0);
-        openrouterBalance = {
-          totalCreditsUsd,
-          totalUsageUsd,
-          remainingUsd: Math.max(0, totalCreditsUsd - totalUsageUsd),
-        };
-      }
-    } catch {
-      // ignore timeout/network error
-    }
-  }
+  const dsKey = (process.env.LLM_API_KEY || process.env.DEEPSEEK_API_KEY || "").trim();
+  const seedreamConfigured = Boolean((process.env.SEEDREAM_API_KEY || process.env.VOLC_API_KEY || process.env.ARK_API_KEY || "").trim());
+
+  const [openrouterBalance, deepseekBalance] = await Promise.all([
+    orKey
+      ? fetch("https://openrouter.ai/api/v1/credits", {
+          headers: { Authorization: `Bearer ${orKey}` },
+          signal: AbortSignal.timeout(3000),
+        })
+          .then(async (res): Promise<OpenRouterBal | null> => {
+            if (!res.ok) return null;
+            const body = (await res.json()) as { data?: { total_credits?: number; total_usage?: number } };
+            const totalCreditsUsd = Number(body.data?.total_credits ?? 0);
+            const totalUsageUsd = Number(body.data?.total_usage ?? 0);
+            return {
+              totalCreditsUsd,
+              totalUsageUsd,
+              remainingUsd: Math.max(0, totalCreditsUsd - totalUsageUsd),
+            };
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    dsKey
+      ? fetch("https://api.deepseek.com/user/balance", {
+          headers: { Authorization: `Bearer ${dsKey}` },
+          signal: AbortSignal.timeout(3000),
+        })
+          .then(async (res): Promise<DeepSeekBal | null> => {
+            if (!res.ok) return null;
+            const body = (await res.json()) as { balance_infos?: Array<{ total_balance?: string; currency?: string }> };
+            const info = body.balance_infos?.[0];
+            if (!info?.total_balance) return null;
+            return {
+              balance: info.total_balance,
+              currency: info.currency || "CNY",
+            };
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
   const unpriced = usage.reduce((v, row) => v + (row._sum.unpriced ?? 0), 0);
   const jobCounts = new Map(jobs.map(row => [row.shop + ":" + row.state, row._count]));
 
@@ -110,6 +131,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       totalCost,
       unpriced,
       openrouterBalance,
+      deepseekBalance,
+      seedreamConfigured,
     },
     leads: leads.map((l) => ({
       id: l.id,
@@ -357,6 +380,32 @@ export default function AdminDashboard() {
               {summary.openrouterBalance
                 ? `OpenRouter 余额 $${summary.openrouterBalance.remainingUsd.toFixed(4)}（已用 $${summary.openrouterBalance.totalUsageUsd.toFixed(2)} / 总 $${summary.openrouterBalance.totalCreditsUsd.toFixed(2)}）`
                 : "OpenRouter 余额：未配置或暂不可查询"}
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                background: summary.deepseekBalance ? "#dcfce7" : "#f1f5f9",
+                color: summary.deepseekBalance ? "#166534" : "#475569",
+                padding: "6px 12px",
+                borderRadius: 999,
+                fontWeight: 700,
+              }}
+            >
+              {summary.deepseekBalance
+                ? `DeepSeek 余额 ${summary.deepseekBalance.balance} ${summary.deepseekBalance.currency}`
+                : "DeepSeek 余额：未配置或暂不可查询"}
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                background: summary.seedreamConfigured ? "#e0e7ff" : "#f1f5f9",
+                color: summary.seedreamConfigured ? "#3730a3" : "#475569",
+                padding: "6px 12px",
+                borderRadius: 999,
+                fontWeight: 700,
+              }}
+            >
+              {summary.seedreamConfigured ? "Seedream：已配置 Key（无公开余额接口，请至方舟控制台查看）" : "Seedream：未配置"}
             </div>
           </div>
         </div>
