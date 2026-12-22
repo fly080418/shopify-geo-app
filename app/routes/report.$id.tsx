@@ -499,6 +499,24 @@ export default function PublicShareableReport() {
                   })}
                 </div>
               )}
+              {report.citations.some((url) => {
+                try {
+                  const h = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+                  const s = report.storeDomain.toLowerCase().replace(/^www\./, "");
+                  return !h.includes(s) && !s.includes(h);
+                } catch {
+                  return true;
+                }
+              }) && (
+                <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 8, background: "#FFFFFF", border: "1px dashed #CBD5E1" }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: "#0F172A", marginBottom: 4 }}>
+                    ✉️ Off-Page Citation Outreach Template (Pitch / Fix Stale Price)
+                  </div>
+                  <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.5 }}>
+                    &ldquo;Hi team — we noticed AI search engines cite your guide for &lsquo;{report.keyword}&rsquo;. Could we share updated specs &amp; live pricing for {report.storeDomain} so readers get accurate info?&rdquo;
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
