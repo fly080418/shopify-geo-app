@@ -125,11 +125,15 @@ export default function SampleReport() {
                 Buyer Query: <strong>&ldquo;best affordable snowboard for beginners&rdquo;</strong>
               </div>
             </div>
-            <span className="sr-pill missed">✕ Not Mentioned in Top Results</span>
+            <span className="sr-pill missed">
+              {lang === "zh" ? "✕ 未进入前 5 推荐" : lang === "ja" ? "✕ トップ圏外" : lang === "de" ? "✕ Nicht in Top 5" : lang === "fr" ? "✕ Absent du Top 5" : lang === "es" ? "✕ Fuera del Top 5" : "✕ Not Mentioned in Top Results"}
+            </span>
           </div>
 
           <div style={{ marginBottom: 22 }}>
-            <div className="sr-sec-title">Top 5 Brands Currently Recommended</div>
+            <div className="sr-sec-title">
+              {lang === "zh" ? "当前 AI 推荐的前 5 个品牌" : lang === "ja" ? "現在AIが推薦するトップ5ブランド" : lang === "de" ? "Top 5 empfohlene Marken" : lang === "fr" ? "Top 5 des marques recommandées" : lang === "es" ? "Top 5 marcas recomendadas" : "Top 5 Brands Currently Recommended"}
+            </div>
             <div className="sr-rows">
               {competitors.map((b) => (
                 <div className="sr-row" key={b.rank}>
@@ -144,7 +148,9 @@ export default function SampleReport() {
           </div>
 
           <div style={{ marginBottom: 22 }}>
-            <div className="sr-sec-title">Price Guard: Detect → Fix → Re-audit (Sample)</div>
+            <div className="sr-sec-title">
+              {lang === "zh" ? "Price Guard：检测 → 修复 → 复测（示例）" : lang === "ja" ? "Price Guard：検知 → 修正 → 再検証" : lang === "de" ? "Price Guard: Prüfen → Beheben → Verifizieren" : lang === "fr" ? "Price Guard : Détecter → Corriger → Revérifier" : lang === "es" ? "Price Guard: Detectar → Corregir → Reverificar" : "Price Guard: Detect → Fix → Re-audit (Sample)"}
+            </div>
             <div className="sr-rows">
               <div className="sr-row">
                 <span className="sr-rank" style={{ background: "#fee2e2", color: "#b91c1c" }}>1</span>
