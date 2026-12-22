@@ -1,0 +1,14 @@
+app/routes/sample-report.tsx
+  h_6f55f487e8e163 123-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "7c0babe0a14e19c3ddf7ecbe787149541d2e9926",
+  "prompts": {},
+  "humans": {
+    "h_6f55f487e8e163": {
+      "author": "fengjinyuan0804 <fengjinyuan1@huawei.com>"
+    }
+  }
+}
