@@ -169,7 +169,13 @@ export default function PublicShareableReport() {
         padding: "32px 20px 72px",
       }}
     >
-      <div style={{ maxWidth: 920, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+        <style>{`
+          .rp-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 22px; align-items: start; }
+          .rp-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+          .rp-card:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(15,23,42,0.06); }
+          @media (max-width: 820px) { .rp-grid { grid-template-columns: 1fr; } }
+        `}</style>
         <PublicView event="report" />
         {manualCopy && <input aria-label="Copy report URL" readOnly value={shareUrl} onFocus={e => e.target.select()}
           style={{ display: "block", width: "100%", maxWidth: 840, margin: "0 auto", padding: 10 }} />}
@@ -268,6 +274,8 @@ export default function PublicShareableReport() {
             </div>
           </div>
 
+          <div className="rp-grid">
+            <div>
           {/* Executive Diagnosis */}
           <div
             style={{
@@ -387,6 +395,8 @@ export default function PublicShareableReport() {
             </div>
           )}
 
+            </div>
+            <div>
           {/* 3-Step Fix Plan */}
           <div style={{ marginBottom: 22, padding: "16px 18px", borderRadius: 12, background: "#0F172A", color: "#F8FAFC" }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#34D399", marginBottom: 10 }}>
@@ -445,6 +455,8 @@ export default function PublicShareableReport() {
               <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
             </div>
           )}
+            </div>
+          </div>
         </div>
 
         </div>
