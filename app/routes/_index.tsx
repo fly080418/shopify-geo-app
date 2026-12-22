@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LANDING_COPY, LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
+import { EXTRA_COPY, LANDING_COPY, LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
 import { freeTools } from "../services/free-tools";
 import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -100,6 +100,7 @@ export default function LandingPage() {
   const [rechecked, setRechecked] = useState(false);
   const [lang, setLang] = usePersistedLang();
   const t = LANDING_COPY[lang];
+  const ex = EXTRA_COPY[lang];
   const { listing, origin } = useLoaderData<typeof loader>();
   const steps = [
     {
@@ -327,10 +328,10 @@ export default function LandingPage() {
         </section>
 
         <section className="lp-section">
-          <div className="lp-heading">{lang === "zh" ? "工作原理" : "How it works"}</div>
-          <h2 className="lp-h2">{lang === "zh" ? "检测、修复并复测" : "Check, fix and recheck"}</h2>
+          <div className="lp-heading">{ex.howHeading}</div>
+          <h2 className="lp-h2">{ex.howTitle}</h2>
           <div className="lp-grid3">
-            {steps.map((s) => (
+            {ex.steps.map((s) => (
               <article className="lp-card" key={s.n}>
                 <span className="lp-step-n">{s.n}</span>
                 <h3>{s.title}</h3>
@@ -341,11 +342,7 @@ export default function LandingPage() {
         </section>
 
         <div className="lp-strip">
-          <p>
-            {lang === "zh"
-              ? "在 Shopify 应用内审计全店目录、一键发布结构化商品数据与 FAQ，并设置定时价格巡检。"
-              : "In the Shopify app, audit your catalog, publish structured product data and FAQs, and schedule price checks."}
-          </p>
+          <p>{ex.stripText}</p>
           {listing ? <StoreLink url={listing} /> : <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
             {t.ctaPrice}
           </Link>}
@@ -366,7 +363,7 @@ export default function LandingPage() {
 
         <section className="lp-section" id="free-tools">
           <div className="lp-heading">{t.navTools}</div>
-          <h2 className="lp-h2">{lang === "zh" ? "一次解决一个具体问题" : "Check one question at a time"}</h2>
+          <h2 className="lp-h2">{ex.freeToolsSub}</h2>
           <div className="lp-grid3">{freeTools.map(tool => <Link className="lp-card" key={tool.slug} to={"/tools/" + tool.slug + "?utm_source=landing"}>
             <small>{tool.mode === "policy" || tool.mode === "mention" ? "IN YOUR BROWSER" : "LIVE CHECK"}</small>
             <h3>{tool.title} ↗</h3><p>{tool.detail}</p>

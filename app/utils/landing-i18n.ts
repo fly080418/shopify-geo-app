@@ -580,3 +580,112 @@ export const LANDING_COPY: Record<
     footerNote: "RankPulse Labs · Creado para tiendas y agencias Shopify",
   },
 };
+
+export const EXTRA_COPY: Record<
+  LandingLang,
+  {
+    howHeading: string;
+    howTitle: string;
+    stripText: string;
+    freeToolsSub: string;
+    steps: Array<{ n: string; title: string; body: string }>;
+    features: Array<{ name: string; detail: string }>;
+  }
+> = {
+  en: {
+    howHeading: "How it works",
+    howTitle: "Check, fix and recheck",
+    stripText: "In the Shopify app, audit your catalog, publish structured product data and FAQs, and schedule price checks.",
+    freeToolsSub: "Check one question at a time",
+    steps: [
+      { n: "01", title: "Run a free check", body: "See what Perplexity or ChatGPT Search says about your store for a real buyer question and whether AI crawlers can read your product pages." },
+      { n: "02", title: "Find the gaps AI can't read", body: "Check robots.txt, no-JS price markup, JSON-LD, FAQ coverage and missing product fields." },
+      { n: "03", title: "Fix once, verify again", body: "Inside Shopify, publish verified Product + Offer + FAQPage JSON-LD in one click, then re-run the same check." },
+    ],
+    features: [
+      { name: "Check a price", detail: "Compare an AI quote with your product’s USD price." },
+      { name: "Check your ranking", detail: "See which brands appear for a buyer’s question." },
+      { name: "Explore the evidence", detail: "Open a sample report with citations and fixes." },
+    ],
+  },
+  zh: {
+    howHeading: "工作原理",
+    howTitle: "检测、修复并复测",
+    stripText: "在 Shopify 应用内审计全店目录、一键发布结构化商品数据与 FAQ，并设置定时价格巡检。",
+    freeToolsSub: "一次解决一个具体问题",
+    steps: [
+      { n: "01", title: "运行免费检测", body: "查看 Perplexity 或 ChatGPT 对真实买家问题的回答，了解谁抢了你的推荐位，以及 AI 爬虫能否读取你的商品页。" },
+      { n: "02", title: "定位 AI 读不到的盲区", body: "检查 robots.txt、No-JS 价格标记、JSON-LD、FAQ 覆盖率及缺失的商品字段。" },
+      { n: "03", title: "一键修复并复测验证", body: "在 Shopify 应用内一键发布已校验的 Product + Offer + FAQPage JSON-LD，并复测确认 AI 回答已更新。" },
+    ],
+    features: [
+      { name: "检测错价", detail: "对比 AI 报价与你商品的真实美元售价。" },
+      { name: "检测 AI 排名", detail: "查看买家提问时 AI 推荐了哪些品牌。" },
+      { name: "查看实证样本", detail: "打开带引用来源与修复建议的示例报告。" },
+    ],
+  },
+  ja: {
+    howHeading: "仕組み",
+    howTitle: "診断・修正・再検証",
+    stripText: "Shopifyアプリ内でカタログ全体を監査し、構造化データとFAQをワンクリック公開して定期チェックを設定できます。",
+    freeToolsSub: "1つずつ課題を診断",
+    steps: [
+      { n: "01", title: "無料チェックを実行", body: "PerplexityやChatGPTが実際の購入者質問にどう答えるか、AIクローラーが商品ページを読めるか確認します。" },
+      { n: "02", title: "AIが読めない欠損を特定", body: "robots.txt、No-JS価格マークアップ、JSON-LD、FAQ、不足フィールドを検出します。" },
+      { n: "03", title: "ワンクリック修正と再検証", body: "Shopify内でProduct + Offer + FAQPage JSON-LDを公開し、同じ質問で回答変化を再確認します。" },
+    ],
+    features: [
+      { name: "価格チェック", detail: "AIの提示価格とストアのUSD実価格を比較。" },
+      { name: "AI順位チェック", detail: "購入者の質問でどのブランドが推薦されるか確認。" },
+      { name: "サンプルを見る", detail: "引用元と修正案付きのサンプルレポートを開く。" },
+    ],
+  },
+  de: {
+    howHeading: "So funktioniert's",
+    howTitle: "Prüfen, beheben und erneut testen",
+    stripText: "Prüfen Sie in der Shopify-App Ihren gesamten Katalog, veröffentlichen Sie strukturierte Daten & FAQs und planen Sie Preischecks.",
+    freeToolsSub: "Eine Frage nach der anderen prüfen",
+    steps: [
+      { n: "01", title: "Gratis-Check starten", body: "Sehen Sie, was Perplexity oder ChatGPT zu einer Käuferfrage sagen und ob KI-Crawler Ihre Seiten lesen können." },
+      { n: "02", title: "Lücken finden", body: "Prüfen Sie robots.txt, No-JS-Preise, JSON-LD, FAQs und fehlende Produktfelder." },
+      { n: "03", title: "Beheben & verifizieren", body: "Veröffentlichen Sie Product + Offer + FAQPage JSON-LD mit einem Klick in Shopify und testen Sie erneut." },
+    ],
+    features: [
+      { name: "Preis prüfen", detail: "KI-Preisangabe mit Ihrem USD-Shoppreis vergleichen." },
+      { name: "KI-Ranking prüfen", detail: "Sehen, welche Marken bei Käuferfragen erscheinen." },
+      { name: "Beispiele ansehen", detail: "Beispielbericht mit Quellen und Fixes öffnen." },
+    ],
+  },
+  fr: {
+    howHeading: "Comment ça marche",
+    howTitle: "Vérifier, corriger et retester",
+    stripText: "Dans l'app Shopify, auditez votre catalogue, publiez vos données structurées et FAQ, et planifiez des contrôles de prix.",
+    freeToolsSub: "Testez une question à la fois",
+    steps: [
+      { n: "01", title: "Lancer un test gratuit", body: "Voyez ce que Perplexity ou ChatGPT répondent aux acheteurs et si les robots IA lisent vos fiches." },
+      { n: "02", title: "Identifier les manques", body: "Vérifiez robots.txt, prix sans JS, JSON-LD, FAQ et champs produits manquants." },
+      { n: "03", title: "Corriger et revérifier", body: "Publiez votre JSON-LD Product + Offer + FAQPage en un clic dans Shopify puis retestez." },
+    ],
+    features: [
+      { name: "Vérifier un prix", detail: "Comparez le prix cité par l'IA à votre prix USD." },
+      { name: "Vérifier le rang", detail: "Voyez quelles marques apparaissent pour une requête." },
+      { name: "Voir les preuves", detail: "Ouvrez un rapport exemple avec sources et correctifs." },
+    ],
+  },
+  es: {
+    howHeading: "Cómo funciona",
+    howTitle: "Revisa, corrige y vuelve a verificar",
+    stripText: "En la app de Shopify, audita tu catálogo, publica datos estructurados y FAQs, y programa revisiones de precios.",
+    freeToolsSub: "Revisa una pregunta a la vez",
+    steps: [
+      { n: "01", title: "Haz una prueba gratis", body: "Mira qué dicen Perplexity o ChatGPT ante una pregunta real y si los rastreadores IA leen tus productos." },
+      { n: "02", title: "Detecta lo que falta", body: "Revisa robots.txt, precios sin JS, JSON-LD, FAQs y campos faltantes del producto." },
+      { n: "03", title: "Corrige y verifica", body: "Publica JSON-LD de Product + Offer + FAQPage en un clic dentro de Shopify y vuelve a probar." },
+    ],
+    features: [
+      { name: "Revisar precio", detail: "Compara la cita de la IA con tu precio real en USD." },
+      { name: "Ver ranking IA", detail: "Descubre qué marcas aparecen ante preguntas de compra." },
+      { name: "Ver evidencia", detail: "Abre un informe de ejemplo con citas y soluciones." },
+    ],
+  },
+};
