@@ -267,36 +267,45 @@ export default function LandingPage() {
               {zh ? "免费检测仅含单次基础体检 · 批量修复与每周监控需安装 App 订阅" : "Free check: 1-time snapshot · Bulk fixes & weekly alerts in App"}
             </span>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 20 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#DC2626", marginBottom: 6 }}>
-                {zh ? "01. JS 渲染盲区" : "01. No-JS Crawler Blind Spot"}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18 }}>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#DC2626", marginBottom: 8 }}>
+                {zh ? "01. JS 渲染盲区（AI 抓不到实时价格）" : "01. No-JS Crawler Blind Spot"}
               </div>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+              <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.65, color: "#334155" }}>
                 {zh
-                  ? "ChatGPT 和 Perplexity 爬虫默认不执行前端 JS。若你的价格和规格依赖 JS 加载，AI 只能去旧测评文章里猜价格，极易报出过期低价。"
-                  : "ChatGPT & Perplexity crawlers skip client-side JS. If your price loads via JS, AI falls back to outdated third-party blogs."}
+                  ? "ChatGPT、Perplexity 和 Claude 的实时检索爬虫默认不执行前端 JavaScript。如果你的价格、折扣或尺码规格依赖 JS 动态加载，AI 看到的将是空白或残缺页面。"
+                  : "ChatGPT, Perplexity, and Claude crawlers skip client-side JS by default. If your prices or variant specs rely on JS, AI crawlers see incomplete pages."}
               </p>
+              <div style={{ fontSize: 12, color: "#64748B", background: "#FEF2F2", padding: "8px 10px", borderRadius: 8 }}>
+                {zh ? "后果：AI 被迫去旧测评文章里猜价格，极易报出过期低价引发客诉。" : "Impact: AI guesses prices from old third-party blogs, causing support disputes."}
+              </div>
             </div>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 20 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#D97706", marginBottom: 6 }}>
-                {zh ? "02. 多套 JSON-LD 冲突" : "02. Duplicate JSON-LD Conflicts"}
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#D97706", marginBottom: 8 }}>
+                {zh ? "02. 多套 JSON-LD 冲突与多币种错乱" : "02. Conflicting JSON-LD & Currency Drift"}
               </div>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+              <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.65, color: "#334155" }}>
                 {zh
-                  ? "主题、评论插件和 SEO 插件同时注入 Product Schema 会互相打架，导致 AI 读错币种、库存或漏掉退换货政策。"
-                  : "Multiple apps injecting conflicting Product schemas confuse AI engines on currency, stock, and return policies."}
+                  ? "Shopify 主题自带一套 Schema，评论插件、SEO 插件又各自注入一套，互相打架；再加上开启 IP 自动跳转币种，导致美国 IP 爬虫读到的价格与 priceCurrency 冲突。"
+                  : "Themes, review apps, and SEO plugins inject competing Product schemas—combined with IP currency redirects, AI reads mismatched prices."}
               </p>
+              <div style={{ fontSize: 12, color: "#64748B", background: "#FFFBEB", padding: "8px 10px", borderRadius: 8 }}>
+                {zh ? "后果：商品被 Google Merchant Center 警告，AI 推荐权重骤降。" : "Impact: Triggers GMC warnings and drops AI shopping recommendation share."}
+              </div>
             </div>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 20 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#059669", marginBottom: 6 }}>
-                {zh ? "03. 站外引用源共识" : "03. Off-Page Citation Consensus"}
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 4px 16px rgba(15,23,42,0.03)" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#059669", marginBottom: 8 }}>
+                {zh ? "03. 站外引用源共识与政策缺失" : "03. Off-Page Citations & Missing Policies"}
               </div>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+              <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.65, color: "#334155" }}>
                 {zh
-                  ? "AI 经常优先采信第三方榜单和社区讨论。免费检测可查出 AI 引用了哪些外部链接；App 付费版支持持续监控与一键同步修复。"
-                  : "AI trusts external lists and reviews. Free check reveals cited sources; paid App plans automate monitoring and 1-click fixes."}
+                  ? "AI 回答购物问题时优先采信第三方榜单和社区口碑。免费检测可帮你查出 AI 引用了哪些外部链接；App 付费版支持全店批量同步、自动监控与每周错价告警。"
+                  : "AI trusts external lists and reviews. Free checks reveal cited sources; paid App plans automate catalog-wide sync and weekly price-error alerts."}
               </p>
+              <div style={{ fontSize: 12, color: "#065F46", background: "#ECFDF5", padding: "8px 10px", borderRadius: 8 }}>
+                {zh ? "建议：先用免费检测定位问题，再通过 App 一键修复并开启 48h 自动复测。" : "Action: Run a free check first, then enable 1-click fixes & 48h auto-rechecks."}
+              </div>
             </div>
           </div>
         </section>
@@ -309,32 +318,32 @@ export default function LandingPage() {
           <h2 style={{ margin: "0 0 18px", fontSize: 24, fontWeight: 900, color: "#0F172A" }}>
             {zh ? "修复 AI 数据后，独立站发生了什么变化" : "What changes when stores fix AI visibility"}
           </h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 18 }}>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <strong style={{ fontSize: 15, color: "#0F172A" }}>{zh ? "案例 A · 音频设备 DTC 站" : "Case A · Audio DTC Store"}</strong>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 9px", borderRadius: 999, background: "#ECFDF5", color: "#047857" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 18 }}>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 24, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <strong style={{ fontSize: 16, color: "#0F172A" }}>{zh ? "案例 A · 音频设备 DTC 独立站" : "Case A · Audio Gear DTC Store"}</strong>
+                <span style={{ fontSize: 11, fontWeight: 800, padding: "4px 10px", borderRadius: 999, background: "#ECFDF5", color: "#047857" }}>
                   {zh ? "消除 $30 错价" : "Fixed $30 Mismatch"}
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
-                {zh
-                  ? "修复前：Perplexity 引用去年黑五旧帖，把 $129 耳机报成 $159。修复后：同步服务端 Product JSON-LD 并清理冲突插件，48 小时后 AI 恢复准确报价 $129。"
-                  : "Before: Perplexity quoted $159 from an old promo post instead of $129. After: Synced server-rendered Product JSON-LD; AI quoted the live $129 price within 48h."}
-              </p>
+              <div style={{ display: "grid", gap: 8, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                <div><strong style={{ color: "#DC2626" }}>{zh ? "修复前：" : "Before: "}</strong>{zh ? "Perplexity 引用去年黑五旧测评帖，把官网现价 $129 的耳机报成 $159，导致潜在买家直接流失，客服频繁收到比价质疑。" : "Perplexity cited an outdated promo blog and quoted $159 instead of $129, driving shoppers away and causing support friction."}</div>
+                <div><strong style={{ color: "#0F172A" }}>{zh ? "修复动作：" : "Fix Applied: "}</strong>{zh ? "通过 RankPulse 定位外部过期引用源并联系更新，同时在 Shopify 服务端同步干净的 Product & Offer JSON-LD。" : "Identified the stale 3rd-party source via RankPulse, sent an outreach update, and synced clean server-rendered Product JSON-LD."}</div>
+                <div><strong style={{ color: "#059669" }}>{zh ? "48h 后结果：" : "After 48h: "}</strong>{zh ? "Perplexity 与 ChatGPT 均恢复准确报价 $129，并直接引用品牌官网作为主来源。" : "Both Perplexity & ChatGPT switched to quoting the live $129 price with the official storefront cited."}</div>
+              </div>
             </div>
-            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 22, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <strong style={{ fontSize: 15, color: "#0F172A" }}>{zh ? "案例 B · 户外服饰独立站" : "Case B · Outdoor Apparel Store"}</strong>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 9px", borderRadius: 999, background: "#EEF2FF", color: "#4338CA" }}>
-                  {zh ? "进入前 3 推荐" : "Top 3 Placement"}
+            <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 24, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <strong style={{ fontSize: 16, color: "#0F172A" }}>{zh ? "案例 B · 户外服饰独立站" : "Case B · Outdoor Apparel Store"}</strong>
+                <span style={{ fontSize: 11, fontWeight: 800, padding: "4px 10px", borderRadius: 999, background: "#EEF2FF", color: "#4338CA" }}>
+                  {zh ? "进入品类前 3 推荐" : "Top 3 Placement"}
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
-                {zh
-                  ? "修复前：前 10 推荐完全隐身，退货政策缺失导致 AI 乱编条款。修复后：补齐材质/尺码结构化规格与 /policies 端点，成功进入品类前 3 推荐。"
-                  : "Before: Missing from top 10 AI answers with thin PDP specs. After: Added structured material/size specs and clean policy endpoints, winning a Top-3 recommendation."}
-              </p>
+              <div style={{ display: "grid", gap: 8, fontSize: 13, lineHeight: 1.6, color: "#475569" }}>
+                <div><strong style={{ color: "#DC2626" }}>{zh ? "修复前：" : "Before: "}</strong>{zh ? "在品类买家提问中前 10 推荐完全隐身，且商品页缺少材质/尺码结构化字段，导致 AI 乱编退货政策。" : "Missing from Top 10 AI recommendations for category queries, with thin PDP specs causing AI to guess return rules."}</div>
+                <div><strong style={{ color: "#0F172A" }}>{zh ? "修复动作：" : "Fix Applied: "}</strong>{zh ? "补齐纯文本材质/尺码参数、规范 /policies/refund-policy 端点，并上线 /llms.txt 目录。" : "Added plain-text material/size specs, standardized /policies/refund-policy endpoints, and published /llms.txt."}</div>
+                <div><strong style={{ color: "#059669" }}>{zh ? "结果：" : "After: "}</strong>{zh ? "成功进入品类前 3 推荐位，AI 回答准确引用官方尺码与 30 天退换货政策，预期落差型退货明显下降。" : "Entered Top 3 category recommendations with accurate sizing & return policy citations, cutting expectation-gap returns."}</div>
+              </div>
             </div>
           </div>
         </section>
