@@ -163,13 +163,13 @@ export default function PublicShareableReport() {
     <div
       style={{
         fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif",
-        background: "#FAFAFA",
+        background: "linear-gradient(180deg, #EEF2FF 0%, #F8FAFC 320px, #FFFFFF 100%)",
         minHeight: "100vh",
         color: "#0F172A",
         padding: "32px 20px 72px",
       }}
     >
-      <div style={{ maxWidth: 840, margin: "0 auto" }}>
+      <div style={{ maxWidth: 920, margin: "0 auto" }}>
         <PublicView event="report" />
         {manualCopy && <input aria-label="Copy report URL" readOnly value={shareUrl} onFocus={e => e.target.select()}
           style={{ display: "block", width: "100%", maxWidth: 840, margin: "0 auto", padding: 10 }} />}
@@ -219,15 +219,15 @@ export default function PublicShareableReport() {
         </div>
 
         {/* Main Scorecard */}
-        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 28, boxShadow: "0 12px 32px rgba(15,23,42,0.06)", marginBottom: 24 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14, marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid #F1F5F9" }}>
+        <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 20, overflow: "hidden", boxShadow: "0 20px 44px rgba(15,23,42,0.08)", marginBottom: 24 }}>
+          <div style={{ background: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)", padding: "26px 28px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14 }}>
             <div>
-              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>
+              <div style={{ fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>
                 Live Observation · {report.engineLabel} · {report.createdAt.slice(0, 16).replace("T", " ")} UTC
               </div>
-              <h1 style={{ margin: "6px 0 4px", fontSize: 28, fontWeight: 900, letterSpacing: "-0.03em", color: "#0F172A" }}>{report.storeDomain}</h1>
-              <div style={{ fontSize: 14, color: "#475569" }}>
-                Buyer Query: <strong style={{ color: "#0F172A" }}>&ldquo;{report.keyword}&rdquo;</strong>
+              <h1 style={{ margin: "6px 0 6px", fontSize: 30, fontWeight: 900, letterSpacing: "-0.03em", color: "#FFFFFF" }}>{report.storeDomain}</h1>
+              <div style={{ fontSize: 14, color: "#CBD5E1" }}>
+                Buyer Query: <strong style={{ color: "#FFFFFF" }}>&ldquo;{report.keyword}&rdquo;</strong>
               </div>
             </div>
             <div
@@ -235,15 +235,16 @@ export default function PublicShareableReport() {
                 padding: "9px 18px",
                 borderRadius: 999,
                 fontWeight: 800,
-                fontSize: 14,
-                background: report.rank ? "#ECFDF5" : "#FEF2F2",
-                color: report.rank ? "#047857" : "#B91C1C",
-                border: report.rank ? "1px solid #A7F3D0" : "1px solid #FECACA",
+                fontSize: 13,
+                background: report.rank ? "rgba(16,185,129,0.18)" : "rgba(239,68,68,0.18)",
+                color: report.rank ? "#6EE7B7" : "#FCA5A5",
+                border: report.rank ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(239,68,68,0.4)",
               }}
             >
               {report.position}
             </div>
           </div>
+          <div style={{ padding: 28 }}>
 
           {/* KPI Strip */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 20 }}>
@@ -444,6 +445,8 @@ export default function PublicShareableReport() {
               <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
             </div>
           )}
+        </div>
+
         </div>
 
         {/* Conversion CTA */}
