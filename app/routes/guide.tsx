@@ -125,6 +125,69 @@ export default function GuidePage() {
             "Action plan: (1) Track Referrer site for chatgpt.com, perplexity.ai, and claude.ai in Shopify Analytics; (2) Add a 5-option post-purchase survey on your thank-you page; (3) Audit Sales channels > Agentic sync status and /policies/* endpoints; (4) Ensure robots.txt.liquid never blocks OAI-SearchBot, PerplexityBot, or ClaudeBot.",
           ],
     },
+    {
+      id: "llms-txt-empirical",
+      tag: zh ? "技术基建 · llms.txt 实战" : "Technical · llms.txt & agents.md",
+      title: zh
+        ? "Shopify 店铺的 llms.txt 到底有没有用？2026 实证数据与原生配置指南"
+        : "Does llms.txt Actually Work for Shopify? 2026 Data & Native Setup Guide",
+      readTime: zh ? "阅读约 6 分钟" : "6 min read",
+      image: "/guide/scorecard-demo.jpg",
+      imageCaption: "",
+      paragraphs: zh
+        ? [
+            "SE Ranking 对近 300,000 个域名的分析显示，全网有效 llms.txt 部署率仅 10.13%，且与 AI 引用率无显著正相关；Ahrefs 对 137,210 个域名的日志研究也指出，97% 的 llms.txt 在观测期内收到零请求，全网更有 50%–63% 返回 200 OK 的 /llms.txt 实际是软 404 或首页 HTML 重定向。",
+            "尽管如此，Shopify 已原生接管 /llms.txt、/llms-full.txt 与 /agents.md 路由，并默认输出店铺目录检索说明、Universal Commerce Protocol (/.well-known/ucp) 及服务端 MCP 接口 (/api/ucp/mcp)。一份干净的 Markdown 索引能以零成本降低轻量级采购 Agent 解析 HTML DOM 的 Token 消耗。",
+            "2026 正确配置实操：在 Themes > Edit code > Templates 下新建 agents.md.liquid，第一行必须写 {% layout none %} 彻底剥离 HTML 壳；注意该模板运行在受限 Liquid 上下文中，{{ shop }}、{{ products }} 均不可用，必须使用 {{ agents.store_name }}、{{ agents.ucp_discovery_url }}、{{ agents.mcp_endpoint_url }} 与 {{ agents.sitemap_url }}，正文仅保留一句话品牌定位、3–5 个热销系列 URL 及退换货/运费政策链接。",
+          ]
+        : [
+            "SE Ranking's 300,000-domain study found valid llms.txt adoption sits at just 10.13% with no measurable correlation to AI citation visibility. Ahrefs' 137,210-domain server-log study similarly showed 97% of published llms.txt files received zero requests, and 50%–63% of /llms.txt URLs returning 200 OK are actually soft 404s or HTML redirects.",
+            "Still, Shopify natively serves /llms.txt, /llms-full.txt, and /agents.md alongside Universal Commerce Protocol (/.well-known/ucp) and MCP endpoints (/api/ucp/mcp)—acting as zero-cost insurance so shopping agents don't have to parse bloated HTML DOM trees.",
+            "How to implement it properly: Create templates/agents.md.liquid in Shopify Theme Editor with {% layout none %} on line one. Because it runs in a restricted Liquid context, global objects like shop and products are unavailable—use {{ agents.store_name }}, {{ agents.ucp_discovery_url }}, {{ agents.mcp_endpoint_url }}, and {{ agents.sitemap_url }}, keeping the Markdown concise with 3–5 priority collections and policy URLs.",
+          ],
+    },
+    {
+      id: "robots-txt-crawlers",
+      tag: zh ? "爬虫治理 · robots.txt" : "Crawl Governance · robots.txt",
+      title: zh
+        ? "GPTBot、OAI-SearchBot、PerplexityBot 到底封谁放谁？Shopify 防误杀指南"
+        : "GPTBot vs. OAI-SearchBot vs. PerplexityBot: Controlling AI Crawlers on Shopify",
+      readTime: zh ? "阅读约 6 分钟" : "6 min read",
+      image: "/guide/price-guard.jpg",
+      imageCaption: "",
+      paragraphs: zh
+        ? [
+            "Cloudflare Radar 数据显示，全球 HTML 请求中约 60% 来自自动化机器人；已验证机器人中 AI 搜索索引爬虫（~19%）已与 AI 训练爬虫（~18%）分庭抗礼。训练爬虫（如部分批量抓取高达 1,400+ 次请求才换回 1 次引流）与实时购物代理（ChatGPT-User、Claude-User）的商业回报完全不同。",
+            "Shopify 默认并未屏蔽任何主流 AI 爬虫。建议采用精准分流策略：强烈放行实时搜索与引用爬虫（OAI-SearchBot、ChatGPT-User、PerplexityBot、Perplexity-User、Claude-SearchBot、Claude-User）；按需在 robots.txt.liquid 中屏蔽纯训练爬虫（GPTBot、ClaudeBot、Google-Extended、CCBot）。",
+            "最隐蔽的陷阱在于：即使你的 robots.txt 放行了 AI 爬虫，自 Cloudflare 2025 年 7 月推行默认拦截 AI 策略以来，前置 WAF 或安全插件可能在边缘层直接返回 403 Forbidden。建议定期用 curl -sS -o /dev/null -w \"%{http_code}\\n\" -A \"OAI-SearchBot/1.0\" https://你的域名/ 检查，确保返回 200 而非 403。",
+          ]
+        : [
+            "Cloudflare Radar telemetry shows automated bots generate ~60% of HTML requests globally, with AI search/indexing crawlers (~19%) now rivaling AI training scrapers (~18%). Bulk training bots average 1,400+ requests per referral, whereas live retrieval agents (ChatGPT-User, Claude-User) serve active shoppers.",
+            "Shopify allows all major AI bots by default. Split your policy in robots.txt.liquid: explicitly Allow search & live-retrieval bots (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, Claude-User), and optionally Disallow pure training scrapers (GPTBot, ClaudeBot, Google-Extended, CCBot).",
+            "Watch out for silent edge blocking: since Cloudflare's July 2025 default AI-blocking shift, custom WAF rules or security apps often return 403 Forbidden before requests even reach Shopify. Verify with curl -A \"OAI-SearchBot/1.0\" to confirm HTTP 200.",
+          ],
+    },
+    {
+      id: "off-site-authority",
+      tag: zh ? "站外共识 · Earned Media" : "Off-Site GEO · Earned Media",
+      title: zh
+        ? "别只卷官网详情页：如何用 Reddit、测评榜单与权威媒体让 ChatGPT 主动推荐你"
+        : "Beyond Your Storefront: Building Off-Site Authority (Reddit, Listicles & PR)",
+      readTime: zh ? "阅读约 6 分钟" : "6 min read",
+      image: "/guide/scorecard-demo.jpg",
+      imageCaption: "",
+      paragraphs: zh
+        ? [
+            "Muck Rack 对数千万条 AI 回答的研究显示，84%–85.5% 的跨模型引用来自第三方赢得媒体（Earned Media），付费软广仅占 0.3%；AirOps 同样指出高达 85% 的品牌提及源自官网之外的第三方网页。不同引擎偏好也不同：Profound 数据显示 Reddit 在 Perplexity 高频信任域名池中占 24.6%–46.7%（Google AI Overviews 占 18%–21%），而 ChatGPT 更依赖高权威媒体与近期更新过的（79%+）“Best X for Y”对比榜单。",
+            "尽管 AI 引流目前仅占独立站总会话的 0.1%–1.5%，但访客转化率比传统自然搜索高 31%–64%，AOV 高 14%–18%；且大量买家在 AI 和 Reddit 选定 3–5 个备选品牌后直接搜品牌词回站结账。",
+            "3 步实战打法：① 在垂类 Subreddit（如 r/BuyItForLife）沉淀真实耐用度与对比语料，用官方账号真诚解答材质售后；② 攻占 ChatGPT/Perplexity 提问排名前 10 的测评榜单，并推动合作媒体每 90 天内更新一次参数；③ 在 Shopify 分类页顶部加入 500–800 字导购指南与 40–60 词“引用胶囊（Citation Capsules）”打通站内外事实闭环。",
+          ]
+        : [
+            "Muck Rack's analysis of tens of millions of AI responses found 84%–85.5% of citations come from earned/third-party media (paid advertorials are just 0.3%), and AirOps confirms 85% of brand mentions happen off-site. Profound data shows Reddit accounts for 24.6%–46.7% of Perplexity's top-cited domains, while ChatGPT relies heavily on journalism and fresh 'Best X for Y' listicles (79%+ recently updated).",
+            "AI referrals represent 0.1%–1.5% of sessions today, yet convert 31%–64% higher with 14%–18% higher AOV—while driving branded search via the 'out-of-channel shortlist' effect.",
+            "3-step playbook: (1) Build authentic comparative context in niche subreddits like r/BuyItForLife via official brand replies; (2) Pitch product seeding and affiliate partnerships to the exact 'best lists' ChatGPT cites (prioritizing 90-day recency); (3) Add 40–60 word self-contained 'Citation Capsules' on key Shopify collection pages to close the on-site fact loop.",
+          ],
+    },
   ];
 
   const current = articles[activeArticle];
@@ -164,7 +227,7 @@ export default function GuidePage() {
           {/* Left Sticky Sidebar */}
           <aside className="rp-guide-nav">
             <div style={{ fontSize: 11, fontWeight: 800, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.06em", paddingLeft: 4 }}>
-              {zh ? "AI 搜索实战学院 · 5 篇深度指南" : "AI Search Academy · 5 Guides"}
+              {zh ? "AI 搜索实战学院 · 8 篇深度指南" : "AI Search Academy · 8 Guides"}
             </div>
             {articles.map((art, idx) => (
               <button
