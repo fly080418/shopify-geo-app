@@ -1,6 +1,6 @@
 import { listingUrl } from "./acquisition";
-import { siteUrl } from "./site-url";
+import { publicSiteUrl } from "./site-url";
 
 export function checkerPage() {
-  return { origin: siteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
+  return { origin: publicSiteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
 }
