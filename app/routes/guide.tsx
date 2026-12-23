@@ -130,44 +130,59 @@ export default function GuidePage() {
   const current = articles[activeArticle];
 
   return (
-    <div style={{ fontFamily: "Inter, system-ui, sans-serif", background: "#F8FAFC", minHeight: "100vh", color: "#0F172A", padding: "32px 20px 72px" }}>
-      <div style={{ maxWidth: 1020, margin: "0 auto" }}>
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28 }}>
-          <Link to="/" style={{ fontWeight: 900, fontSize: 18, color: "#0F172A", textDecoration: "none" }}>← RankPulse</Link>
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+    <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif", background: "linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 360px)", minHeight: "100vh", color: "#0F172A", padding: "28px 20px 80px" }}>
+      <style>{`
+        .rp-guide-shell { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+        .rp-guide-nav { position: sticky; top: 24px; display: grid; gap: 10px; }
+        .rp-guide-tab { text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid #E2E8F0; background: #FFFFFF; cursor: pointer; transition: all .15s ease; }
+        .rp-guide-tab:hover { border-color: #CBD5E1; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15,23,42,0.04); }
+        .rp-guide-tab[data-active="true"] { border: 2px solid #5040BC; background: #F5F3FF; box-shadow: 0 8px 20px rgba(80,64,188,0.08); }
+        @media (max-width: 860px) { .rp-guide-shell { grid-template-columns: 1fr; } .rp-guide-nav { position: static; } }
+      `}</style>
+      <div style={{ maxWidth: 1120, margin: "0 auto" }}>
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28, paddingBottom: 18, borderBottom: "1px solid #E2E8F0" }}>
+          <Link to="/" style={{ fontWeight: 900, fontSize: 18, color: "#0F172A", textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 28, height: 28, borderRadius: 8, background: "#5040BC", color: "#FFFFFF", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>R</span>
+            RankPulse
+          </Link>
+          <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+            <Link to="/" style={{ fontSize: 13, fontWeight: 600, color: "#475569", textDecoration: "none" }}>{zh ? "首页" : "Home"}</Link>
+            <Link to="/cases" style={{ fontSize: 13, fontWeight: 600, color: "#475569", textDecoration: "none" }}>{zh ? "真实案例" : "Case Studies"}</Link>
+            <Link to="/sample-report" style={{ fontSize: 13, fontWeight: 600, color: "#475569", textDecoration: "none" }}>{zh ? "示例报告" : "Sample Report"}</Link>
             <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as LandingLang)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", fontWeight: 700, fontSize: 12 }}>
               {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
                 <option key={k} value={k}>{LANG_LABELS[k]}</option>
               ))}
             </select>
-            <Link to="/cases" style={{ fontSize: 13, fontWeight: 700, color: "#334155", textDecoration: "none" }}>{zh ? "真实案例" : "Cases"}</Link>
-            <Link to="/check?mode=price" style={{ padding: "8px 16px", borderRadius: 8, background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
+            <Link to="/check?mode=price" style={{ padding: "8px 16px", borderRadius: 9, background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
               {zh ? "免费检测 →" : "Free Check →"}
             </Link>
           </div>
         </header>
 
-        {/* Article Tabs */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12, marginBottom: 24 }}>
-          {articles.map((art, idx) => (
-            <button
-              key={art.id}
-              type="button"
-              onClick={() => setActiveArticle(idx)}
-              style={{
-                textAlign: "left",
-                padding: "16px 18px",
-                borderRadius: 14,
-                border: activeArticle === idx ? "2px solid #5040BC" : "1px solid #E2E8F0",
-                background: activeArticle === idx ? "#FFFFFF" : "#F1F5F9",
-                cursor: "pointer",
-              }}
-            >
-              <div style={{ fontSize: 11, fontWeight: 800, color: "#5040BC", marginBottom: 4 }}>{art.tag}</div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A", lineHeight: 1.4 }}>{art.title}</div>
-            </button>
-          ))}
-        </div>
+        <div className="rp-guide-shell">
+          {/* Left Sticky Sidebar */}
+          <aside className="rp-guide-nav">
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.06em", paddingLeft: 4 }}>
+              {zh ? "AI 搜索实战学院 · 5 篇深度指南" : "AI Search Academy · 5 Guides"}
+            </div>
+            {articles.map((art, idx) => (
+              <button
+                key={art.id}
+                type="button"
+                className="rp-guide-tab"
+                data-active={activeArticle === idx}
+                onClick={() => setActiveArticle(idx)}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, color: "#5040BC", marginBottom: 4 }}>{art.tag}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: "#0F172A", lineHeight: 1.4 }}>{art.title}</div>
+                <div style={{ fontSize: 11, color: "#64748B", marginTop: 6 }}>{art.readTime}</div>
+              </button>
+            ))}
+          </aside>
+
+          {/* Right Reading Area */}
+          <div>
 
         {/* Full Article Body */}
         <article style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 20, padding: "32px 30px", boxShadow: "0 12px 32px rgba(15,23,42,0.05)", marginBottom: 28 }}>
@@ -237,6 +252,8 @@ export default function GuidePage() {
           <Link to="/check?mode=price" style={{ display: "inline-block", padding: "12px 24px", borderRadius: 10, background: "#10B981", color: "#064E3B", fontWeight: 800, textDecoration: "none" }}>
             {zh ? "开始免费检测 →" : "Run Free AI Audit →"}
           </Link>
+        </div>
+          </div>
         </div>
       </div>
     </div>
