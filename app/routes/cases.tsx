@@ -90,6 +90,62 @@ export default function CasesPage() {
         ? "AI 购物可见度提升 +217%，AI 助手直接指名推荐品牌产品的频次放大至修复前的 4.2 倍。"
         : "Achieved +217% AI shopping visibility and a 4.2x surge in direct product recommendations from AI assistants.",
     },
+    {
+      title: zh ? "案例 G · Omnilux（美妆光疗护肤设备 · Shopify Plus）" : "Case G · Omnilux (LED Skincare · Shopify Plus)",
+      tag: zh ? "AI 归因营收 3x" : "3x AI Revenue",
+      metrics: zh ? "AI 归因营收 3x · 占全站总营收约 3%" : "3x AI-Attributed Revenue · ~3% of Total Revenue",
+      before: zh
+        ? "面对“最佳 LED 光疗面罩”等高频提问，Shopify 站点无法直接追踪页面级 AI 爬虫访问与引用缺口，AI 营收长期处于黑盒盲区。"
+        : "For prompts like 'best LED therapy mask', native Shopify restrictions kept AI crawler visits and page-level citation gaps invisible.",
+      fix: zh
+        ? "1) 通过边缘代理层解锁服务端日志；2) 逐页追踪 AI 爬虫抓取、提示词出现频次与外部引用缺口并定向补齐。"
+        : "1) Unlocked server-level crawler logs via edge proxy; 2) Tracked page-level citations and closed prompt gaps across AI engines.",
+      after: zh
+        ? "将隐形 AI 黑盒流量转化为可量化增长渠道，AI 归因营收实现 3 倍增长，稳定贡献全站约 3% 总营收。"
+        : "Turned dark AI traffic into a measurable channel, tripling AI-attributed revenue (3x) to ~3% of total store revenue.",
+    },
+    {
+      title: zh ? "案例 H · HOTO Tools 小猴科技（3C 智能工具 · Shopify）" : "Case H · HOTO Tools (Consumer Smart Hardware · Shopify)",
+      tag: zh ? "AI 日流量 +659%" : "+659% AI Daily Traffic",
+      metrics: zh ? "AI 日引荐流量 +659% · 13 天获 8,569 次 AI 爬虫访问" : "+659% AI Daily Traffic · 8,569 Crawler Visits in 13 Days",
+      before: zh
+        ? "产品核心规格、使用场景与政策被锁定在前端 JS 组件与动态标签页中，GPTBot、PerplexityBot 难以解析完整目录。"
+        : "Core specs and policies were locked inside JS components and dynamic tabs, blocking GPTBot and PerplexityBot from parsing the catalog.",
+      fix: zh
+        ? "1) 部署机器可读的结构化数据层；2) 完善全站 Product JSON-LD 与 /llms.txt 索引。"
+        : "1) Deployed a machine-readable catalog layer; 2) Enriched Product JSON-LD and published /llms.txt for LLM crawlers.",
+      after: zh
+        ? "AI 日均引荐流量飙升 +659%，13 天触发 320 次 ChatGPT 实时检索，56 款主力产品中 49 款（87.5%）被成功解析。"
+        : "AI daily traffic jumped +659%, triggering 320 real-time ChatGPT retrievals with 87.5% (49/56) of core products parsed.",
+    },
+    {
+      title: zh ? "案例 I · 7 位数文创服饰与配饰站（Shopify）" : "Case I · 7-Figure Book Lover Apparel Store (Shopify)",
+      tag: zh ? "AI 营收放大 13x" : "13x AI Revenue",
+      metrics: zh ? "AI Overviews 引用 0 → 152 条 · AI 营收 13x · 总自然+AI 营收 +161%" : "AI Overviews 0 → 152 · AI Rev 13x · Total +161% YoY",
+      before: zh
+        ? "虽已达 7 位数营收，但 Google AI Overviews 引用数为 0，集合页文案薄弱且技术债堆积，难以承接垂类送礼搜索。"
+        : "Despite 7-figure scale, the brand had 0 Google AI Overview citations and thin collection pages missing gift-intent queries.",
+      fix: zh
+        ? "1) 完成全站技术架构清理；2) 重写所有商品集合页语义；3) 全年建设 55 条高质量外部权威引用链接。"
+        : "1) Completed technical site cleanup; 2) Rewrote collection pages with rich topical intent; 3) Built 55 authoritative external citations.",
+      after: zh
+        ? "AI Overviews 引用从 0 跃升至 152 条（覆盖 52 页），ChatGPT/Perplexity 访问增至 4.7 倍，AI 渠道营收放大 13 倍。"
+        : "Scaled AI Overviews from 0 to 152 citations (52 pages), grew AI visits 4.7x, and multiplied AI-tracked revenue 13x.",
+    },
+    {
+      title: zh ? "案例 J · 英国纯线上家具零售商（Shopify）" : "Case J · UK Online-Only Furniture Retailer (Shopify)",
+      tag: zh ? "交易连续 10 月正增长" : "10-Mo Order Growth",
+      metrics: zh ? "泛词展示 -43% 下自然订单连续 10 个月正增长 · ChatGPT 成新增营收渠道" : "10 Straight Months YoY Order Growth Despite -43% Impressions",
+      before: zh
+        ? "Google AI Overviews 分流泛词搜索导致 10 个月内自然展示量下滑 43%，传统宽泛信息词引流策略失效。"
+        : "Google AI Overviews absorbed broad queries, dropping search impressions -43% over 10 months.",
+      fix: zh
+        ? "1) 转向高购买意图商业页与大件规格/材质/库存结构化 Schema；2) 对齐目录可读性与 ChatGPT 推荐监测。"
+        : "1) Pivoted to commercial intent pages and clean Schema (dimensions, materials, stock); 2) Aligned catalog for ChatGPT discovery.",
+      after: zh
+        ? "点击率逆势提升，自然交易笔数连续 10 个月同比正增长，ChatGPT 从零成长为可稳定追踪转化的新增营收来源。"
+        : "Delivered 10 consecutive months of YoY organic order growth while ChatGPT emerged as a measurable revenue channel.",
+    },
   ];
 
   return (
@@ -162,14 +218,14 @@ export default function CasesPage() {
                 <div style={{ background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 8, padding: "8px 10px" }}>
                   <div style={{ fontSize: 10, fontWeight: 800, color: "#FCA5A5", textTransform: "uppercase" }}>Before</div>
                   <div style={{ fontSize: 13, fontWeight: 800, marginTop: 2 }}>
-                    {idx === 0 ? "$159 (Stale Blog)" : idx === 1 ? "Unlisted (PNG Specs)" : "EUR / USD Mix-up"}
+                    {idx === 0 ? "$159 (Stale Blog)" : idx === 1 ? "Unlisted (PNG Specs)" : idx === 2 ? "EUR / USD Mix-up" : idx === 3 ? "Fragmented JSON-LD" : idx === 4 ? "Dark AI / Direct" : idx === 5 ? "Missing Ingredient Schema" : idx === 6 ? "Blind Crawler Logs" : idx === 7 ? "JS-Locked Specs" : idx === 8 ? "0 AI Overview Citations" : "-43% Broad Impressions"}
                   </div>
                 </div>
                 <div style={{ fontSize: 18, fontWeight: 900, color: "#34D399" }}>→</div>
                 <div style={{ background: "rgba(16,185,129,0.14)", border: "1px solid rgba(16,185,129,0.35)", borderRadius: 8, padding: "8px 10px" }}>
                   <div style={{ fontSize: 10, fontWeight: 800, color: "#6EE7B7", textTransform: "uppercase" }}>After RankPulse</div>
                   <div style={{ fontSize: 13, fontWeight: 800, marginTop: 2 }}>
-                    {idx === 0 ? "$129 (Official Store)" : idx === 1 ? "Top 3 (#2) · HTML Specs" : "Synced per Market"}
+                    {idx === 0 ? "$129 (Official Store)" : idx === 1 ? "Top 3 (#2) · HTML Specs" : idx === 2 ? "Synced per Market" : idx === 3 ? "+238% AI Revenue" : idx === 4 ? "+349% AI Attribution" : idx === 5 ? "4.2x AI Mentions" : idx === 6 ? "3x AI Revenue (~3%)" : idx === 7 ? "+659% AI Daily Traffic" : idx === 8 ? "152 Citations · 13x Rev" : "10-Mo YoY Order Growth"}
                   </div>
                 </div>
               </div>
