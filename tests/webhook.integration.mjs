@@ -620,7 +620,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     assert.equal(report.createdAt.toISOString(), first.checkedAt);
     const chat = await db.publicReport.create({ data: { storeDomain, keyword, engineLabel: "ChatGPT", rank: 2 } });
     const publicPage = routes["routes/report.$id"].module;
-    const reportUrl = "https://test.invalid/report/" + chat.id;
+    const reportUrl = "https://rankpulsegeo.com/report/" + chat.id;
     const shared = await (await publicPage.loader({ params: { id: chat.id },
       request: new Request(reportUrl.replace("test.invalid", "alternate.invalid") + "?utm_source=scorecard&_data=routes%2Freport") })).json();
     assert.equal(shared.shareUrl, reportUrl);
