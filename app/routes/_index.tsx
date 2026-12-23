@@ -421,6 +421,103 @@ export default function LandingPage() {
             </Link>
           </div>
         </section>
+        <section
+          style={{
+            marginTop: 48,
+            marginBottom: 24,
+            background: "#191D21",
+            color: "#F8FAFC",
+            borderRadius: 20,
+            padding: "36px 32px",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 24,
+            border: "1px solid #2D333B",
+          }}
+        >
+          <div style={{ maxWidth: 600 }}>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                color: "#F59E0B",
+                marginBottom: 8,
+              }}
+            >
+              {lang === "zh" ? "04 / 先测再改 · 15 秒出结果" : lang === "ja" ? "04 / まず測定 · 15秒で診断" : lang === "de" ? "04 / ERST PRÜFEN · 15 SEK." : lang === "fr" ? "04 / TESTER D'ABORD · 15 SEC" : lang === "es" ? "04 / PRUEBA PRIMERO · 15 SEG" : "04 / TEST FIRST · 15-SECOND AUDIT"}
+            </div>
+            <h2 style={{ fontSize: 26, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.25, color: "#FFFFFF" }}>
+              {lang === "zh"
+                ? "把你的 Shopify 店铺域名放进来，先看 AI 怎么说。"
+                : lang === "ja"
+                ? "まずはShopifyストアのドメインで、AIの回答を確認しましょう。"
+                : lang === "de"
+                ? "Prüfen Sie zuerst, was KI über Ihren Shopify-Shop sagt."
+                : lang === "fr"
+                ? "Testez d'abord ce que l'IA dit de votre boutique Shopify."
+                : lang === "es"
+                ? "Comprueba primero qué dice la IA sobre tu tienda Shopify."
+                : "Put your Shopify domain in first—see what AI actually says."}
+            </h2>
+            <p style={{ fontSize: 14, color: "#94A3B8", margin: 0, lineHeight: 1.6 }}>
+              {lang === "zh"
+                ? "无需登录，先跑一次免费实测：看清 ChatGPT/Perplexity 有没有推荐你、报价准不准、缺了哪几项结构化数据。"
+                : lang === "ja"
+                ? "ログイン不要で無料診断：ChatGPT/Perplexityの推奨状況、価格の正確性、不足している構造化データを即座に確認。"
+                : lang === "de"
+                ? "Kein Login nötig: Prüfen Sie ChatGPT/Perplexity-Empfehlungen, Preisgenauigkeit und fehlende Schema-Daten."
+                : lang === "fr"
+                ? "Sans connexion : vérifiez les recommandations ChatGPT/Perplexity, l'exactitude des prix et les données Schema."
+                : lang === "es"
+                ? "Sin registro: revisa recomendaciones en ChatGPT/Perplexity, precisión de precios y datos Schema faltantes."
+                : "No login required: check live ChatGPT & Perplexity recommendations, price accuracy, and missing Schema in 15 seconds."}
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <Link
+              to="/check?utm_source=landing&utm_medium=bottom_cta"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "13px 22px",
+                borderRadius: 10,
+                background: "#BA5B2D",
+                color: "#FFFFFF",
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: "none",
+              }}
+            >
+              {t.ctaPrice}
+            </Link>
+            {listing && (
+              <a
+                href={listing}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "13px 20px",
+                  borderRadius: 10,
+                  background: "rgba(255,255,255,0.08)",
+                  color: "#F8FAFC",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  textDecoration: "none",
+                  border: "1px solid rgba(255,255,255,0.16)",
+                }}
+              >
+                {lang === "zh" ? "前往 Shopify 应用商店 ↗" : "Shopify App Store ↗"}
+              </a>
+            )}
+          </div>
+        </section>
+
         <footer className="lp-footer">
           <span>© {new Date().getFullYear()} RankPulse · AI SEO &amp; GEO for Shopify</span>
           <span>
