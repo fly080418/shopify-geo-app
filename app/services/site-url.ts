@@ -10,3 +10,13 @@ export function siteUrl(value = process.env.SHOPIFY_APP_URL): string {
   }
   return url.origin;
 }
+
+export function publicSiteUrl(value = process.env.PUBLIC_SITE_URL): string {
+  const configured = value?.trim();
+  if (!configured) return DEFAULT_SITE_URL;
+  const url = new URL(configured);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    return DEFAULT_SITE_URL;
+  }
+  return url.origin;
+}

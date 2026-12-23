@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { EXTRA_COPY, LANDING_COPY, LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
 import { freeTools } from "../services/free-tools";
-import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
+import { DEFAULT_SITE_URL, publicSiteUrl } from "../services/site-url";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
 import { Link, useLoaderData, useRouteError } from "@remix-run/react";
@@ -17,7 +17,7 @@ export const links = () => [{ rel: "stylesheet", href: discoveryStyles }];
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
-  const title = "RankPulse — AI Visibility & Price Error Guard for Shopify";
+  const title = "RankPulse �?AI Visibility & Price Error Guard for Shopify";
   const desc =
     "Check whether ChatGPT, Perplexity and Google AI recommend your Shopify store, catch wrong prices in AI answers, and fix product structured data in one click. Free audit, no login.";
   const image = `${SITE_URL}/og-image`;
@@ -43,7 +43,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (url.searchParams.has("shop") || url.searchParams.has("host")) {
     throw redirect("/app" + url.search, { headers: { "Cache-Control": "private, no-store" } });
   }
-  return { origin: siteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
+  return { origin: publicSiteUrl(), listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL) };
 };
 
 const jsonLd = (SITE_URL: string) => ({
@@ -105,33 +105,33 @@ export default function LandingPage() {
   const steps = [
     {
       n: "01",
-      title: lang === "zh" ? "运行免费检测" : "Run a free check",
+      title: lang === "zh" ? "运行免费检�? : "Run a free check",
       body: lang === "zh"
-        ? "查看 Perplexity 或 ChatGPT 对真实买家问题的回答，了解谁抢了你的推荐位，以及 AI 爬虫能否读取你的商品页。"
+        ? "查看 Perplexity �?ChatGPT 对真实买家问题的回答，了解谁抢了你的推荐位，以及 AI 爬虫能否读取你的商品页�?
         : "See what Perplexity or ChatGPT Search says about your store for a real buyer question, who gets recommended instead of you, and whether AI crawlers can read your product pages.",
     },
     {
       n: "02",
       title: lang === "zh" ? "定位 AI 读不到的盲区" : "Find the gaps AI can't read",
       body: lang === "zh"
-        ? "检查 robots.txt、No-JS 价格标记、JSON-LD、FAQ 覆盖率及缺失的商品字段，每一项都给出具体改法。"
+        ? "检�?robots.txt、No-JS 价格标记、JSON-LD、FAQ 覆盖率及缺失的商品字段，每一项都给出具体改法�?
         : "Check robots.txt, no-JS price markup, JSON-LD, FAQ coverage and missing product fields. Every gap comes with a concrete fix, not just a score.",
     },
     {
       n: "03",
       title: lang === "zh" ? "一键修复并复测验证" : "Fix once, verify again",
       body: lang === "zh"
-        ? "在 Shopify 应用内一键发布已校验的 Product + Offer + FAQPage JSON-LD，并复测确认 AI 回答已更新。"
+        ? "�?Shopify 应用内一键发布已校验�?Product + Offer + FAQPage JSON-LD，并复测确认 AI 回答已更新�?
         : "Inside Shopify, publish verified Product + Offer + FAQPage JSON-LD in one click, then re-run the same check to confirm the AI answer changed.",
     },
   ];
 
   const features = [
-    { name: lang === "zh" ? "检测错价" : "Check a price", path: "/check?mode=price&utm_source=landing", detail: lang === "zh" ? "对比 AI 报价与你商品的真实美元售价。" : "Compare an AI quote with your product’s USD price.",
+    { name: lang === "zh" ? "检测错�? : "Check a price", path: "/check?mode=price&utm_source=landing", detail: lang === "zh" ? "对比 AI 报价与你商品的真实美元售价�? : "Compare an AI quote with your product’s USD price.",
       icon: "M3 4h10l8 8-9 9-9-9Z M8 8h.01" },
-    { name: lang === "zh" ? "检测 AI 排名" : "Check your ranking", path: "/check?mode=rank&utm_source=landing", detail: lang === "zh" ? "查看买家提问时 AI 推荐了哪些品牌。" : "See which brands appear for a buyer’s question.",
+    { name: lang === "zh" ? "检�?AI 排名" : "Check your ranking", path: "/check?mode=rank&utm_source=landing", detail: lang === "zh" ? "查看买家提问�?AI 推荐了哪些品牌�? : "See which brands appear for a buyer’s question.",
       icon: "M4 20v-6h4v6m2 0V4h4v16m2 0V9h4v11M2 20h20" },
-    { name: lang === "zh" ? "查看实证样本" : "Explore the evidence", path: "/sample-report", detail: lang === "zh" ? "打开带引用来源与修复建议的示例报告。" : "Open a sample report with citations and fixes.",
+    { name: lang === "zh" ? "查看实证样本" : "Explore the evidence", path: "/sample-report", detail: lang === "zh" ? "打开带引用来源与修复建议的示例报告�? : "Open a sample report with citations and fixes.",
       icon: "M14 3H5v18h14V8Zm0 0v5h5M9 12h6m-6 4h4" },
   ];
 
@@ -189,7 +189,7 @@ export default function LandingPage() {
             <div className="lp-cta-row">
               <StoreLink
                 url={listing}
-                label={lang === "zh" ? "前往 Shopify 应用商店 ↗" : lang === "ja" ? "Shopifyアプリストアで見る ↗" : lang === "de" ? "Im Shopify App Store ansehen ↗" : lang === "fr" ? "Voir sur le Shopify App Store ↗" : lang === "es" ? "Ver en Shopify App Store ↗" : "View on Shopify App Store ↗"}
+                label={lang === "zh" ? "前往 Shopify 应用商店 �? : lang === "ja" ? "Shopifyアプリストアで見�?�? : lang === "de" ? "Im Shopify App Store ansehen �? : lang === "fr" ? "Voir sur le Shopify App Store �? : lang === "es" ? "Ver en Shopify App Store �? : "View on Shopify App Store �?}
               />
               <Link to="/check?mode=price&utm_source=landing&utm_medium=hero&utm_campaign=free_audit" className="lp-btn lp-btn-light">{t.ctaPrice}</Link>
               <Link to="/check?mode=rank&utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">{t.ctaRank}</Link>
@@ -226,7 +226,7 @@ export default function LandingPage() {
               <div className="proof-warning" data-match={rechecked} aria-live="polite">
                 <b>{rechecked ? t.proofMatch : t.proofMismatch}</b><span>{rechecked ? t.proofVerified : t.proofMismatchTag}</span>
               </div>
-              <Link to="/sample-report?utm_source=landing&utm_medium=hero">{t.proofExplore} <span>↗</span></Link>
+              <Link to="/sample-report?utm_source=landing&utm_medium=hero">{t.proofExplore} <span>�?/span></Link>
             </div>
           </div>
         </section>
@@ -326,7 +326,7 @@ export default function LandingPage() {
         <section id="tools" className="signal-tools" aria-label="Free tools">
           {features.map(f => <Link to={f.path} key={f.name}>
             <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={f.icon}/></svg>
-            <div><h2>{f.name} <span>↗</span></h2><p>{f.detail}</p></div>
+            <div><h2>{f.name} <span>�?/span></h2><p>{f.detail}</p></div>
           </Link>)}
         </section>
 
@@ -346,7 +346,7 @@ export default function LandingPage() {
 
         <div className="lp-strip">
           <p>{ex.stripText}</p>
-          {listing ? <StoreLink url={listing} label={lang === "zh" ? "前往 Shopify 应用商店 ↗" : lang === "ja" ? "Shopifyアプリストアで見る ↗" : lang === "de" ? "Im Shopify App Store ansehen ↗" : lang === "fr" ? "Voir sur le Shopify App Store ↗" : lang === "es" ? "Ver en Shopify App Store ↗" : "View on Shopify App Store ↗"} /> : <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
+          {listing ? <StoreLink url={listing} label={lang === "zh" ? "前往 Shopify 应用商店 �? : lang === "ja" ? "Shopifyアプリストアで見�?�? : lang === "de" ? "Im Shopify App Store ansehen �? : lang === "fr" ? "Voir sur le Shopify App Store �? : lang === "es" ? "Ver en Shopify App Store �? : "View on Shopify App Store �?} /> : <Link to="/check?utm_source=landing&utm_medium=strip" className="lp-btn lp-btn-brand">
             {t.ctaPrice}
           </Link>}
         </div>
@@ -371,18 +371,18 @@ export default function LandingPage() {
             const labels: Record<LandingLang, Array<[string, string]>> = {
               en: [],
               zh: [
-                ["AI 价格错价检测", "对比店铺公开美元售价与 AI 实时报价，核对币种与引用来源。"],
-                ["ChatGPT 商品可见度检测", "输入买家问题，查看 ChatGPT 推荐了哪些商品及是否出现你的域名。"],
-                ["Shopify AI 搜索体检", "同步检查爬虫可读性与实时购物回答，定位缺失商品信息。"],
-                ["AI 品牌提及统计", "统计 AI 回答中品牌被提及的次数（仅提及不代表推荐排名）。"],
-                ["Shopify 知识库核验", "对比政策页退货天数与 Agentic 知识库已发布事实是否一致。"],
+                ["AI 价格错价检�?, "对比店铺公开美元售价�?AI 实时报价，核对币种与引用来源�?],
+                ["ChatGPT 商品可见度检�?, "输入买家问题，查�?ChatGPT 推荐了哪些商品及是否出现你的域名�?],
+                ["Shopify AI 搜索体检", "同步检查爬虫可读性与实时购物回答，定位缺失商品信息�?],
+                ["AI 品牌提及统计", "统计 AI 回答中品牌被提及的次数（仅提及不代表推荐排名）�?],
+                ["Shopify 知识库核�?, "对比政策页退货天数与 Agentic 知识库已发布事实是否一致�?],
               ],
               ja: [
-                ["AI価格チェック", "公開USD価格とAIのリアルタイム提示価格を比較します。"],
-                ["ChatGPT可視性チェック", "購入者の質問で自社ドメインが表示されるか確認します。"],
-                ["Shopify AI検索監査", "クローラー対応状況とAIの回答を同時に監査します。"],
-                ["AIブランド言及チェック", "保存されたAI回答内のブランド言及回数をカウントします。"],
-                ["Shopify知識ベース確認", "ポリシーページと公開済みナレッジの整合性を比較します。"],
+                ["AI価格チェック", "公開USD価格とAIのリアルタイム提示価格を比較します�?],
+                ["ChatGPT可視性チェッ�?, "購入者の質問で自社ドメインが表示されるか確認します�?],
+                ["Shopify AI検索監査", "クローラー対応状況とAIの回答を同時に監査します�?],
+                ["AIブランド言及チェッ�?, "保存されたAI回答内のブランド言及回数をカウントします�?],
+                ["Shopify知識ベース確�?, "ポリシーページと公開済みナレッジの整合性を比較します�?],
               ],
               de: [
                 ["KI-Preis-Checker", "Vergleicht Ihren USD-Shoppreis mit einer Live-KI-Angabe."],
@@ -409,15 +409,15 @@ export default function LandingPage() {
             const tr = labels[lang]?.[idx];
             return (
               <Link className="lp-card" key={tool.slug} to={"/tools/" + tool.slug + "?utm_source=landing"}>
-                <small>{tool.mode === "policy" || tool.mode === "mention" ? (lang === "zh" ? "浏览器本地" : "IN YOUR BROWSER") : (lang === "zh" ? "实时检测" : "LIVE CHECK")}</small>
-                <h3>{tr ? tr[0] : tool.title} ↗</h3><p>{tr ? tr[1] : tool.detail}</p>
+                <small>{tool.mode === "policy" || tool.mode === "mention" ? (lang === "zh" ? "浏览器本�? : "IN YOUR BROWSER") : (lang === "zh" ? "实时检�? : "LIVE CHECK")}</small>
+                <h3>{tr ? tr[0] : tool.title} �?/h3><p>{tr ? tr[1] : tool.detail}</p>
               </Link>
             );
           })}
             <Link className="lp-card lp-example" to="/sample-report">
-              <small>{lang === "zh" ? "示例演示" : lang === "ja" ? "ウォークスルー" : lang === "de" ? "BEISPIEL" : lang === "fr" ? "EXEMPLE" : lang === "es" ? "EJEMPLO" : "WALKTHROUGH"}</small>
-              <h3>{t.proofExplore} ↗</h3>
-              <p>{lang === "zh" ? "查看如何解读 AI 回答、核对引用来源并决定修复优先级。" : lang === "ja" ? "AI回答の読み方、引用元の確認、修正ポイントの判断方法を確認できます。" : lang === "de" ? "Erfahren Sie, wie Sie KI-Antworten und Quellen vor Ihrem eigenen Check prüfen." : lang === "fr" ? "Découvrez comment lire une réponse IA et vérifier ses sources." : lang === "es" ? "Aprende a leer una respuesta IA y verificar sus fuentes." : "See how to read an AI answer, check its sources and decide what to fix before running your own check."}</p>
+              <small>{lang === "zh" ? "示例演示" : lang === "ja" ? "ウォークスル�? : lang === "de" ? "BEISPIEL" : lang === "fr" ? "EXEMPLE" : lang === "es" ? "EJEMPLO" : "WALKTHROUGH"}</small>
+              <h3>{t.proofExplore} �?/h3>
+              <p>{lang === "zh" ? "查看如何解读 AI 回答、核对引用来源并决定修复优先级�? : lang === "ja" ? "AI回答の読み方、引用元の確認、修正ポイントの判断方法を確認できます�? : lang === "de" ? "Erfahren Sie, wie Sie KI-Antworten und Quellen vor Ihrem eigenen Check prüfen." : lang === "fr" ? "Découvrez comment lire une réponse IA et vérifier ses sources." : lang === "es" ? "Aprende a leer una respuesta IA y verificar sus fuentes." : "See how to read an AI answer, check its sources and decide what to fix before running your own check."}</p>
             </Link>
           </div>
         </section>
@@ -452,9 +452,9 @@ export default function LandingPage() {
             </div>
             <h2 style={{ fontSize: 26, fontWeight: 800, margin: "0 0 10px", lineHeight: 1.25, color: "#FFFFFF" }}>
               {lang === "zh"
-                ? "把你的 Shopify 店铺域名放进来，先看 AI 怎么说。"
+                ? "把你�?Shopify 店铺域名放进来，先看 AI 怎么说�?
                 : lang === "ja"
-                ? "まずはShopifyストアのドメインで、AIの回答を確認しましょう。"
+                ? "まずはShopifyストアのドメインで、AIの回答を確認しましょう�?
                 : lang === "de"
                 ? "Prüfen Sie zuerst, was KI über Ihren Shopify-Shop sagt."
                 : lang === "fr"
@@ -465,9 +465,9 @@ export default function LandingPage() {
             </h2>
             <p style={{ fontSize: 14, color: "#94A3B8", margin: 0, lineHeight: 1.6 }}>
               {lang === "zh"
-                ? "无需登录，先跑一次免费实测：看清 ChatGPT/Perplexity 有没有推荐你、报价准不准、缺了哪几项结构化数据。"
+                ? "无需登录，先跑一次免费实测：看清 ChatGPT/Perplexity 有没有推荐你、报价准不准、缺了哪几项结构化数据�?
                 : lang === "ja"
-                ? "ログイン不要で無料診断：ChatGPT/Perplexityの推奨状況、価格の正確性、不足している構造化データを即座に確認。"
+                ? "ログイン不要で無料診断：ChatGPT/Perplexityの推奨状況、価格の正確性、不足している構造化データを即座に確認�?
                 : lang === "de"
                 ? "Kein Login nötig: Prüfen Sie ChatGPT/Perplexity-Empfehlungen, Preisgenauigkeit und fehlende Schema-Daten."
                 : lang === "fr"
@@ -512,7 +512,7 @@ export default function LandingPage() {
                   border: "1px solid rgba(255,255,255,0.16)",
                 }}
               >
-                {lang === "zh" ? "前往 Shopify 应用商店 ↗" : "Shopify App Store ↗"}
+                {lang === "zh" ? "前往 Shopify 应用商店 �? : "Shopify App Store �?}
               </a>
             )}
           </div>

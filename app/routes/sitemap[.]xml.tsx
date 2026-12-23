@@ -1,7 +1,7 @@
 import { freeTools } from "../services/free-tools";
-import { siteUrl } from "../services/site-url";
+import { publicSiteUrl } from "../services/site-url";
 export const loader = async () => {
-  const origin = siteUrl();
+  const origin = publicSiteUrl();
   const today = new Date().toISOString().slice(0, 10);
   const pages: Array<{ path: string; priority: string; changefreq: string }> = [
     { path: "/", priority: "1.0", changefreq: "weekly" },

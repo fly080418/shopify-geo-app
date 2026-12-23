@@ -1,4 +1,4 @@
-import { DEFAULT_SITE_URL, siteUrl } from "../services/site-url";
+import { DEFAULT_SITE_URL, publicSiteUrl } from "../services/site-url";
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
@@ -10,7 +10,7 @@ import { TtlCache } from "../services/ttl-cache.server";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const SITE_URL = data?.origin ?? DEFAULT_SITE_URL;
-  const title = "AI Price Error Index — Shopify Price & Currency Errors in AI Answers | RankPulse";
+  const title = "AI Price Error Index �?Shopify Price & Currency Errors in AI Answers | RankPulse";
   const desc =
     "Live anonymized statistics from RankPulse Price Error Guard: how often AI shopping answers quote a wrong price or currency versus the Shopify catalog, which engines, and how many alerts were fixed after re-audit.";
   const image = `${SITE_URL}/og-image`;
@@ -44,7 +44,7 @@ const INDEX_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   const cached = indexCache.get("index");
-  if (cached) return json({ origin: siteUrl(), stats: cached });
+  if (cached) return json({ origin: publicSiteUrl(), stats: cached });
   let stats: IndexStats = {
     total: 0,
     fixed: 0,
@@ -80,7 +80,7 @@ export const loader = async (_args: LoaderFunctionArgs) => {
     logError("price_index.load", err);
   }
   if (ok) indexCache.set("index", stats, INDEX_CACHE_TTL_MS);
-  return json({ origin: siteUrl(), stats });
+  return json({ origin: publicSiteUrl(), stats });
 };
 
 export const headers = () => publicPageHeaders({ "Cache-Control": "public, max-age=300, stale-while-revalidate=600" });
@@ -142,7 +142,7 @@ export default function AiPriceErrorIndex() {
             RankPulse
           </Link>
           <Link to="/check?utm_source=price_error_index&utm_medium=nav" className="ix-link">
-            Run a free AI audit →
+            Run a free AI audit �?
           </Link>
         </div>
 
@@ -183,7 +183,7 @@ export default function AiPriceErrorIndex() {
           <section className="ix-card">
             <h2>Alerts by AI engine</h2>
             {stats.engines.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>No alerts logged yet — the baseline is still collecting.</p>
+              <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>No alerts logged yet �?the baseline is still collecting.</p>
             ) : (
               stats.engines.map((e) => (
                 <div className="ix-bar-row" key={e.name}>
@@ -216,7 +216,7 @@ export default function AiPriceErrorIndex() {
             Every alert is created when a blind live AI answer quotes a numeric price or currency that differs from the
             verified Shopify price for the chosen product and market. Alerts are stored as <code>HallucinationAlert</code>{" "}
             records with the raw answer and cited sources. Figures on this page are a live count of anonymized,
-            aggregated events inside RankPulse — <strong>not</strong> a statistically representative sample of all
+            aggregated events inside RankPulse �?<strong>not</strong> a statistically representative sample of all
             Shopify stores or all AI answers. Counts include duplicate checks of the same product over time, and result
             volumes vary by engine availability and merchant opt-in.
           </p>
@@ -231,7 +231,7 @@ export default function AiPriceErrorIndex() {
             question, then install RankPulse to monitor the catalog.
           </p>
           <Link to="/check?utm_source=price_error_index&utm_medium=cta&utm_campaign=free_audit" className="ix-btn">
-            Run a free AI audit →
+            Run a free AI audit �?
           </Link>
         </div>
 

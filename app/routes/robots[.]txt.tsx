@@ -1,6 +1,6 @@
-import { siteUrl } from "../services/site-url";
+import { publicSiteUrl } from "../services/site-url";
 export const loader = async () => {
-  const origin = siteUrl();
+  const origin = publicSiteUrl();
   const body = `User-agent: *
 Allow: /
 Allow: /check

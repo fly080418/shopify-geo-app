@@ -1,8 +1,8 @@
-import { siteUrl } from "../services/site-url";
+import { publicSiteUrl } from "../services/site-url";
 import { listingUrl } from "../services/acquisition";
 
 export const loader = async () => {
-  const origin = siteUrl();
+  const origin = publicSiteUrl();
   const appStore = listingUrl(process.env.SHOPIFY_APP_STORE_URL);
   const body = `# RankPulse — AI Search Visibility & Price Error Guard for Shopify
 

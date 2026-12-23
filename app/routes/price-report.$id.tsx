@@ -3,7 +3,7 @@ import { json } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
 import prisma from "../db.server";
 import { publicPageHeaders } from "../services/security-headers.server";
-import { siteUrl } from "../services/site-url";
+import { publicSiteUrl } from "../services/site-url";
 import { PublicView } from "../components/PublicMetrics";
 import { priceDifference } from "../services/visibility";
 import { useState } from "react";
@@ -19,7 +19,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
   const result = price.status === "PASS" ? "Matches submitted price" :
     price.status === "PRICE_MISMATCH" ? "Price mismatch" :
     price.status === "CURRENCY_MISMATCH" ? "Currency mismatch" : "Comparison inconclusive";
-  return json({ price, result, domain: row.storeDomain, date: row.createdAt, url: siteUrl() + "/price-report/" + params.id },
+  return json({ price, result, domain: row.storeDomain, date: row.createdAt, url: publicSiteUrl() + "/price-report/" + params.id },
     { headers: publicPageHeaders() });
 }
 

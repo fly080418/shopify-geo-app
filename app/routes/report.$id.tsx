@@ -1,5 +1,5 @@
 import { rankLabel } from "../services/rank-insights";
-import { siteUrl } from "../services/site-url";
+import { publicSiteUrl } from "../services/site-url";
 import { useState } from "react";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { listingUrl } from "../services/acquisition";
@@ -99,7 +99,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 
   return json({
     found: true as const,
-    shareUrl: new URL("/report/" + row.id, siteUrl()).href,
+    shareUrl: new URL("/report/" + row.id, publicSiteUrl()).href,
     listing: listingUrl(process.env.SHOPIFY_APP_STORE_URL),
     report: {
       id: row.id,
