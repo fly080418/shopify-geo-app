@@ -48,6 +48,48 @@ export default function CasesPage() {
         ? "GMC 价格不匹配警告清零，ChatGPT 在美国和欧洲市场提问中分别准确报出 USD 与 EUR 价格。"
         : "Cleared GMC price mismatch warnings; ChatGPT now quotes accurate USD and EUR prices per regional query.",
     },
+    {
+      title: zh ? "案例 D · 厨卫五金品牌 VIGO Industries（Shopify 高客单强规格）" : "Case D · VIGO Industries (Kitchen & Bath Fixtures on Shopify)",
+      tag: zh ? "AI 营收暴涨 +238%" : "+238% AI Revenue",
+      metrics: zh ? "AI 月会话 +214%（达基线 5.3x）· AI 月营收 +238%" : "Monthly AI Sessions +214% (5.3x baseline) · AI Revenue +238%",
+      before: zh
+        ? "面对 ChatGPT 与 Perplexity 按材质、台盆尺寸、安装规格筛选的采购提问时，结构化数据碎片化且缺少 /llms.txt 索引，AI 难以核实 SKU 参数，导流贡献极低。"
+        : "In spec-heavy ChatGPT and Perplexity queries (finish, dimensions, compatibility), fragmented JSON-LD and missing /llms.txt kept AI referrals minimal.",
+      fix: zh
+        ? "1) 对全站 Shopify 商品页部署自动化 JSON-LD 修复（补齐 Product/Offer 规格与库存）；2) 上线 /llms.txt 目录并映射目录上下文。"
+        : "1) Deployed automated Product/Offer JSON-LD remediation across the Shopify catalog; 2) Added a structured /llms.txt directory for LLM crawlers.",
+      after: zh
+        ? "前两周 AI 流量跃升 +91.3%；8 个月周期内月度 AI 会话增长 +214%（达基线 5.3 倍），AI 归因营收增长 +238%。"
+        : "AI sessions jumped +91.3% in two weeks; over 8 months, monthly AI sessions grew +214% (5.3x baseline) and AI revenue grew +238%.",
+    },
+    {
+      title: zh ? "案例 E · 北美 8 位数户外离网装备站（9 个月 GEO 重构）" : "Case E · 8-Figure Outdoor & Off-Grid Gear Store",
+      tag: zh ? "AI 营收 +349%" : "+349% AI Revenue",
+      metrics: zh ? "AI 归因营收 +349% · 隐形对话/Direct 流量 +82% · 自然营收 +66%" : "AI Revenue +349% · Dark AI Direct +82% · Organic +66%",
+      before: zh
+        ? "商品页沿用通用描述，缺少机器可读的对比规格与使用场景属性；大量经过 AI 调研后复制链接成交的订单掉进 Direct，团队长期低估 AI 产出。"
+        : "Generic vendor descriptions lacked machine-readable specs, while AI-primed shoppers copying URLs fell into unattributed Direct traffic.",
+      fix: zh
+        ? "1) 将核心商品拆解为机器可读的规格参数表与对比指南；2) 补全全站 Schema 并打通未打标对话流量监测基线。"
+        : "1) Replaced thin descriptions with machine-readable spec tables and comparison guides; 2) Deployed full Schema and tracked dark-social AI lift.",
+      after: zh
+        ? "自然搜索营收增长 +66%（突破 $1M+），AI 归因营收暴增 +349%，未打标对话引荐流量增长 +82%。"
+        : "Organic revenue rose +66% (+$1M+), AI-attributed revenue surged +349%, and untagged conversational referral traffic climbed +82%.",
+    },
+    {
+      title: zh ? "案例 F · 营养补充剂 DTC 品牌（消除 Schema 缺失与成分约束隐身）" : "Case F · DTC Supplement Brand (Ingredient & Schema Fix)",
+      tag: zh ? "AI 推荐放大 4.2x" : "4.2x AI Mentions",
+      metrics: zh ? "AI 购物可见度 +217% · AI 助手直接推荐次数 4.2x" : "AI Visibility +217% · Direct AI Recommendations 4.2x",
+      before: zh
+        ? "品牌在 Google 排名稳固，但买家在 ChatGPT/Perplexity 进行无品牌品类提问（如助眠镁剂）时完全隐身，商品页缺少结构化成分、剂量与 FAQ Schema。"
+        : "Strong Google rankings, yet completely omitted in category-neutral ChatGPT/Perplexity prompts due to missing ingredient, dosage, and FAQ schemas.",
+      fix: zh
+        ? "1) 重构信息密度高的成分/剂量对比块与忌口说明；2) 统一补齐 Product、AggregateRating 与 FAQ JSON-LD。"
+        : "1) Rebuilt PDPs with structured ingredient/dosage tables; 2) Unified Product, AggregateRating, and FAQ JSON-LD across the catalog.",
+      after: zh
+        ? "AI 购物可见度提升 +217%，AI 助手直接指名推荐品牌产品的频次放大至修复前的 4.2 倍。"
+        : "Achieved +217% AI shopping visibility and a 4.2x surge in direct product recommendations from AI assistants.",
+    },
   ];
 
   return (

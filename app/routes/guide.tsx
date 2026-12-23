@@ -83,6 +83,48 @@ export default function GuidePage() {
             "Practical habit: Use Shopify's native Order Conversion Summary as your baseline. If native conversions hold steady while GA4 AI-attributed orders suddenly drop, inspect your theme embed and consent banner instead of rewriting product pages.",
           ],
     },
+    {
+      id: "jsonld-too-many-cooks",
+      tag: zh ? "工程排雷 · 结构化数据" : "Engineering · Structured Data",
+      title: zh
+        ? "JSON-LD 多插件打架与变体坍塌：为什么超 70% 的 Shopify 店铺被 AI 跳过？"
+        : "JSON-LD 'Too Many Cooks' & Variant Collapse: Why 70%+ of Shopify Stores Get Skipped",
+      readTime: zh ? "阅读约 6 分钟" : "6 min read",
+      image: "/guide/scorecard-demo.jpg",
+      imageCaption: "",
+      paragraphs: zh
+        ? [
+            "2026 年电商工程审计显示，超过 70% 的 Shopify 店铺未能在 JSON-LD 中干净映射多变体（导致 AI 无法核实特定尺码/颜色的真实价格与库存）；89% 的默认 Shopify 商品未通过基础 AI 就绪度测试。",
+            "在典型的 Shopify 店铺中，主题自带一套 Product JSON-LD，评论插件（Judge.me / Loox / Stamped）注入一套，SEO 插件再注入一套。当多个互相冲突的 @id、不同的 priceCurrency 或过期的 compare_at_price 同时出现时，AI 引擎会触发“全部不信任”机制，直接跳过该商品。",
+            "4 步实操修复：① 在商品页源码检索 \"@type\": \"Product\" 清理多头注码，关闭评论插件自带的 Product 包装只保留 AggregateRating；② 从扁平 Product 升级为 ProductGroup + hasVariant，为每个子变体输出独立 sku、Barcode(gtin) 与实时价格；③ 确保 priceCurrency 随 Shopify Markets 动态输出，促销结束立即清理过期 compare_at_price；④ 用 curl 检查原始 HTML 字节再用带约束的长尾词复测。",
+          ]
+        : [
+            "2026 engineering audits show 70%+ of Shopify stores fail to map multi-variant products cleanly in JSON-LD, and 89% of default Shopify products fail basic AI readiness checks.",
+            "In a typical store, the theme, review app (Judge.me, Loox, Stamped), and SEO plugin each inject competing Product schemas. When conflicting @id values, mismatched priceCurrency, or stale compare_at_price fields collide, AI engines trigger a 'trust none' fallback and skip your product.",
+            "4-step fix: (1) Search Page Source for \"@type\": \"Product\" and disable redundant wrappers in review/SEO apps; (2) Upgrade multi-option SKUs to ProductGroup + hasVariant with exact sku, gtin, and stock; (3) Sync Offer.priceCurrency dynamically with Shopify Markets and clear expired compare_at_price values; (4) Verify raw HTML with curl and test constrained prompts in ChatGPT/Perplexity.",
+          ],
+    },
+    {
+      id: "dark-ai-attribution",
+      tag: zh ? "行业数据 · 5 倍归因黑洞" : "Data · 5x Dark AI Attribution",
+      title: zh
+        ? "5 倍归因黑洞与 Agentic Storefronts：2026 Shopify 如何测准高转化 AI 订单？"
+        : "The 5x Dark AI Attribution Blind Spot & Agentic Storefronts on Shopify",
+      readTime: zh ? "阅读约 5 分钟" : "5 min read",
+      image: "/guide/price-guard.jpg",
+      imageCaption: "",
+      paragraphs: zh
+        ? [
+            "Adobe 2026 数据显示，AI 流量转化率已反超非 AI 流量 42%–72%，单次访问营收（RPV）高出 37%–103%。Shopify 官方数据也表明，AI 引荐买家转化率比传统自然搜索高 64%–80%，其中通过结构化 Shopify Catalog 引流而来的订单转化率是纯抓爬网页的 2 倍。",
+            "为什么后台看着占比只有 0.11%–0.2%？因为仅靠 Referrer 统计会低估高达 5 倍的 ChatGPT 真实驱动力——大量用户在桌面 App 内跳转被清空 Referrer、复制链接到微信/短信成交，或在 AI 里选完品后再去 Google 搜品牌词下单。",
+            "实操建议：① 在 Shopify Analytics 中按 Referrer site 过滤 chatgpt.com、perplexity.ai、claude.ai；② 在 Thank-you 页部署 5–6 个选项的极简后置归因问卷关联订单金额；③ 检查 Sales channels > Agentic 同步状态与 /policies 端点；④ 审计 robots.txt.liquid 确认未误封 OAI-SearchBot、PerplexityBot 与 ClaudeBot。",
+          ]
+        : [
+            "Adobe 2026 data shows AI referral conversion rates now exceed non-AI traffic by 42%–72%, with 37%–103% higher revenue per visit. Shopify data confirms AI-referred shoppers convert 64%–80% higher than organic search—and structured Catalog referrals convert at 2x the rate of scraped pages.",
+            "Why do dashboards only show 0.11%–0.2%? Referrer-only tracking undercounts ChatGPT's real influence by up to 5x due to app-to-browser stripping, dark-social link sharing, and post-AI branded searches.",
+            "Action plan: (1) Track Referrer site for chatgpt.com, perplexity.ai, and claude.ai in Shopify Analytics; (2) Add a 5-option post-purchase survey on your thank-you page; (3) Audit Sales channels > Agentic sync status and /policies/* endpoints; (4) Ensure robots.txt.liquid never blocks OAI-SearchBot, PerplexityBot, or ClaudeBot.",
+          ],
+    },
   ];
 
   const current = articles[activeArticle];
