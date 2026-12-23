@@ -93,38 +93,63 @@ export default function CasesPage() {
   ];
 
   return (
-    <div style={{ fontFamily: "Inter, system-ui, sans-serif", background: "#F8FAFC", minHeight: "100vh", color: "#0F172A", padding: "32px 20px 72px" }}>
-      <div style={{ maxWidth: 980, margin: "0 auto" }}>
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 32 }}>
-          <Link to="/" style={{ fontWeight: 900, fontSize: 18, color: "#0F172A", textDecoration: "none" }}>← RankPulse</Link>
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+    <div style={{ fontFamily: "Inter, system-ui, -apple-system, sans-serif", background: "linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 380px)", minHeight: "100vh", color: "#0F172A", padding: "28px 20px 80px" }}>
+      <style>{`
+        .rp-case-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 22px; margin-bottom: 36px; }
+        .rp-case-card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 26px; box-shadow: 0 8px 24px rgba(15,23,42,0.04); transition: transform .15s ease, box-shadow .15s ease; }
+        .rp-case-card:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(15,23,42,0.08); }
+        @media (max-width: 520px) { .rp-case-grid { grid-template-columns: 1fr; } }
+      `}</style>
+      <div style={{ maxWidth: 1120, margin: "0 auto" }}>
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 28, paddingBottom: 18, borderBottom: "1px solid #E2E8F0" }}>
+          <Link to="/" style={{ fontWeight: 900, fontSize: 18, color: "#0F172A", textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 28, height: 28, borderRadius: 8, background: "#5040BC", color: "#FFFFFF", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>R</span>
+            RankPulse
+          </Link>
+          <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+            <Link to="/" style={{ fontSize: 13, fontWeight: 600, color: "#475569", textDecoration: "none" }}>{zh ? "首页" : "Home"}</Link>
+            <Link to="/guide" style={{ fontSize: 13, fontWeight: 600, color: "#475569", textDecoration: "none" }}>{zh ? "AI 科普" : "AI Academy"}</Link>
+            <Link to="/sample-report" style={{ fontSize: 13, fontWeight: 600, color: "#475569", textDecoration: "none" }}>{zh ? "示例报告" : "Sample Report"}</Link>
             <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as LandingLang)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFFFFF", fontWeight: 700, fontSize: 12 }}>
               {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
                 <option key={k} value={k}>{LANG_LABELS[k]}</option>
               ))}
             </select>
-            <Link to="/guide" style={{ fontSize: 13, fontWeight: 700, color: "#334155", textDecoration: "none" }}>{zh ? "AI 科普" : "AI Guide"}</Link>
-            <Link to="/check?mode=price" style={{ padding: "8px 16px", borderRadius: 8, background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
+            <Link to="/check?mode=price" style={{ padding: "8px 16px", borderRadius: 9, background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
               {zh ? "免费检测 →" : "Free Check →"}
             </Link>
           </div>
         </header>
 
-        <div style={{ marginBottom: 28 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: "#5040BC", textTransform: "uppercase", marginBottom: 6 }}>
+        <div style={{ background: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)", color: "#FFFFFF", borderRadius: 20, padding: "32px 28px", marginBottom: 28 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: "#34D399", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
             {zh ? "真实案例库 · Case Studies" : "Case Studies · Before & After"}
           </div>
           <h1 style={{ margin: "0 0 10px", fontSize: 30, fontWeight: 900 }}>
             {zh ? "独立站修复 AI 数据后的真实变化" : "How Shopify Stores Fixed AI Price Errors & Won Citations"}
           </h1>
-          <p style={{ margin: 0, fontSize: 14, color: "#475569" }}>
+          <p style={{ margin: "0 0 22px", fontSize: 14, color: "#CBD5E1" }}>
             {zh ? "包含修复前症状、具体工程改造步骤与 48 小时后复测结果。" : "Detailed breakdown of pre-fix symptoms, engineering steps, and post-fix verification."}
           </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
+            <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 16px" }}>
+              <div style={{ fontSize: 22, fontWeight: 900, color: "#34D399" }}>+238%</div>
+              <div style={{ fontSize: 12, color: "#CBD5E1", marginTop: 2 }}>{zh ? "VIGO 五金 AI 营收增长" : "VIGO AI Revenue Lift"}</div>
+            </div>
+            <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 16px" }}>
+              <div style={{ fontSize: 22, fontWeight: 900, color: "#34D399" }}>+349%</div>
+              <div style={{ fontSize: 12, color: "#CBD5E1", marginTop: 2 }}>{zh ? "8 位数户外站 AI 归因增长" : "8-Figure Outdoor AI Lift"}</div>
+            </div>
+            <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 16px" }}>
+              <div style={{ fontSize: 22, fontWeight: 900, color: "#34D399" }}>4.2x</div>
+              <div style={{ fontSize: 12, color: "#CBD5E1", marginTop: 2 }}>{zh ? "营养补充剂 AI 直接推荐" : "Supplement AI Mentions"}</div>
+            </div>
+          </div>
         </div>
 
-        <div style={{ display: "grid", gap: 20, marginBottom: 32 }}>
+        <div className="rp-case-grid">
           {cases.map((cs, idx) => (
-            <div key={cs.title} style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 18, padding: 26, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
+            <div key={cs.title} className="rp-case-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
                 <strong style={{ fontSize: 18, color: "#0F172A" }}>{cs.title}</strong>
                 <span style={{ fontSize: 12, fontWeight: 800, padding: "4px 12px", borderRadius: 999, background: idx === 0 ? "#ECFDF5" : idx === 1 ? "#EEF2FF" : "#FFF7ED", color: idx === 0 ? "#047857" : idx === 1 ? "#4338CA" : "#9A3412" }}>
