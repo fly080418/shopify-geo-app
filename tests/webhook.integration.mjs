@@ -185,7 +185,7 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     const result = await page.loader({ request: alternate });
     const data = result instanceof Response ? await result.json() : result;
     const canonical = page.meta({ data }).find(tag => tag.rel === "canonical");
-    assert.equal(new URL(canonical.href).origin, "https://test.invalid", name);
+    assert.equal(new URL(canonical.href).origin, "https://rankpulsegeo.com", name);
   }
   for (const path of ["app.price-guard", "app.competitors", "app.optimizer", "app.reports"]) {
     const page = routes["routes/" + path].module;
