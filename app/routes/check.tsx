@@ -1312,13 +1312,37 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
                   padding: 20,
                 }}
               >
-                <div style={{ fontWeight: 800, fontSize: 16, color: "#0F172A", marginBottom: 6 }}>
-                  Want the full Shopify fix checklist + App Store launch alert?
+                <div style={{ fontWeight: 800, fontSize: 17, color: "#0F172A", marginBottom: 6 }}>
+                  Fix these Shopify AI &amp; price gaps in 1 click
                 </div>
                 <p style={{ fontSize: 13, color: "#475569", margin: "0 0 14px", lineHeight: 1.55 }}>
-                  Free plan available · Nothing changes in your store without your approval. Leave your email to unlock
-                  your tailored fix checklist.
+                  Free plan available · Nothing changes in your store without your approval. Install RankPulse on the
+                  Shopify App Store to publish verified Product + Offer + FAQPage JSON-LD and monitor AI price drift.
                 </p>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+                  <a
+                    href="https://apps.shopify.com/ai-search-optimizer-geo?utm_source=check_result&utm_medium=cta"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: "12px 22px",
+                      borderRadius: 10,
+                      background: "#0F172A",
+                      color: "#FFFFFF",
+                      fontWeight: 800,
+                      fontSize: 14,
+                      textDecoration: "none",
+                    }}
+                  >
+                    Install Free on Shopify App Store ↗
+                  </a>
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 8 }}>
+                  Or leave your email to unlock your tailored fix checklist:
+                </div>
                 <Form method="post" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <input type="hidden" name="intent" value="join_waitlist" />
                   <input type="hidden" name="storeDomain" value={lastChecked.storeDomain} />
