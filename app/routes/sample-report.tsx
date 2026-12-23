@@ -41,12 +41,12 @@ export default function SampleReport() {
   const [lang, setLang] = usePersistedLang();
   const zh = lang === "zh";
   const srCopy: Record<LandingLang, { back: string; note: string; cta: string }> = {
-    en: { back: "Back to Home", note: "Illustrative example (demo-trail-shop.myshopify.com). Live reports reflect real-time Perplexity/ChatGPT results.", cta: "Check my own store free �? },
-    zh: { back: "返回首页", note: "以下为示例店铺报告（demo-trail-shop.myshopify.com）。真实检测将实时拉取 Perplexity/ChatGPT 最新结果�?, cta: "免费检测我的店�?�? },
-    ja: { back: "ホームに戻る", note: "これはサンプルレポートです（demo-trail-shop.myshopify.com）。実際の診断では最新のAI検索結果を取得します�?, cta: "自社ストアを無料診断 �? },
-    de: { back: "Zurück zur Startseite", note: "Beispielbericht (demo-trail-shop.myshopify.com). Live-Checks zeigen echte Perplexity/ChatGPT-Ergebnisse.", cta: "Meinen Shop gratis prüfen �? },
-    fr: { back: "Retour à l'accueil", note: "Rapport d'exemple (demo-trail-shop.myshopify.com). Les tests en direct affichent les résultats réels.", cta: "Tester ma boutique �? },
-    es: { back: "Volver al inicio", note: "Informe de ejemplo (demo-trail-shop.myshopify.com). Las pruebas en vivo muestran resultados reales.", cta: "Probar mi tienda gratis �? },
+    en: { back: "Back to Home", note: "Illustrative example (demo-trail-shop.myshopify.com). Live reports reflect real-time Perplexity/ChatGPT results.", cta: "Check my own store free →" },
+    zh: { back: "返回首页", note: "以下为示例店铺报告（demo-trail-shop.myshopify.com）。真实检测将实时拉取 Perplexity/ChatGPT 最新结果。", cta: "免费检测我的店铺 →" },
+    ja: { back: "ホームに戻る", note: "これはサンプルレポートです（demo-trail-shop.myshopify.com）。実際の診断では最新のAI検索結果を取得します。", cta: "自社ストアを無料診断 →" },
+    de: { back: "Zurück zur Startseite", note: "Beispielbericht (demo-trail-shop.myshopify.com). Live-Checks zeigen echte Perplexity/ChatGPT-Ergebnisse.", cta: "Meinen Shop gratis prüfen →" },
+    fr: { back: "Retour à l'accueil", note: "Rapport d'exemple (demo-trail-shop.myshopify.com). Les tests en direct affichent les résultats réels.", cta: "Tester ma boutique →" },
+    es: { back: "Volver al inicio", note: "Informe de ejemplo (demo-trail-shop.myshopify.com). Las pruebas en vivo muestran resultados reales.", cta: "Probar mi tienda gratis →" },
   };
   const sc = srCopy[lang];
   return (
@@ -96,14 +96,14 @@ export default function SampleReport() {
             RankPulse <span className="sr-tag">AI Visibility Scorecard</span>
           </Link>
           <Link to="/check?utm_source=sample_report&utm_medium=nav" style={{ fontSize: 13, fontWeight: 700, color: "#5142c5", textDecoration: "none" }}>
-            Run your free check �?
+            Run your free check →
           </Link>
         </div>
 
         <div className="sr-note">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 8 }}>
             <Link to="/" style={{ fontWeight: 800, color: "#0F172A", textDecoration: "none" }}>
-              �?{sc.back}
+              ← {sc.back}
             </Link>
             <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as LandingLang)} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#FFFFFF", fontWeight: 700, fontSize: 12 }}>
               {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
@@ -124,22 +124,22 @@ export default function SampleReport() {
               </div>
             </div>
             <span className="sr-pill missed">
-              {lang === "zh" ? "�?未进入前 5 推荐" : lang === "ja" ? "�?トップ圏�? : lang === "de" ? "�?Nicht in Top 5" : lang === "fr" ? "�?Absent du Top 5" : lang === "es" ? "�?Fuera del Top 5" : "�?Not Mentioned in Top Results"}
+              {lang === "zh" ? "✕ 未进入前 5 推荐" : lang === "ja" ? "✕ トップ圏外" : lang === "de" ? "✕ Nicht in Top 5" : lang === "fr" ? "✕ Absent du Top 5" : lang === "es" ? "✕ Fuera del Top 5" : "✕ Not Mentioned in Top Results"}
             </span>
           </div>
 
           <div style={{ marginBottom: 22 }}>
             <div className="sr-sec-title">
-              {lang === "zh" ? "当前 AI 推荐的前 5 个品�? : lang === "ja" ? "現在AIが推薦するトップ5ブランド" : lang === "de" ? "Top 5 empfohlene Marken" : lang === "fr" ? "Top 5 des marques recommandées" : lang === "es" ? "Top 5 marcas recomendadas" : "Top 5 Brands Currently Recommended"}
+              {lang === "zh" ? "当前 AI 推荐的前 5 个品牌" : lang === "ja" ? "現在AIが推薦するトップ5ブランド" : lang === "de" ? "Top 5 empfohlene Marken" : lang === "fr" ? "Top 5 des marques recommandées" : lang === "es" ? "Top 5 marcas recomendadas" : "Top 5 Brands Currently Recommended"}
             </div>
             <div className="sr-rows">
               {competitors.map((b, idx) => {
                 const zhReasons = [
-                  "商品页清晰标注价格、尺码指南与 FAQ，被 AI 回答直接引用�?,
-                  "对比测评文章在纯 HTML 中写明了价格区间与配送时效�?,
-                  "具备结构�?Product + Offer 标记与可见的买家 FAQ�?,
-                  "AI 引擎引用�?Reddit 讨论帖与第三方评测页面�?,
-                  "分类页直接列出了价格区间与库存状态�?,
+                  "商品页清晰标注价格、尺码指南与 FAQ，被 AI 回答直接引用。",
+                  "对比测评文章在纯 HTML 中写明了价格区间与配送时效。",
+                  "具备结构化 Product + Offer 标记与可见的买家 FAQ。",
+                  "AI 引擎引用了 Reddit 讨论帖与第三方评测页面。",
+                  "分类页直接列出了价格区间与库存状态。",
                 ];
                 return (
                   <div className="sr-row" key={b.rank}>
@@ -156,17 +156,17 @@ export default function SampleReport() {
 
           <div style={{ marginBottom: 22 }}>
             <div className="sr-sec-title">
-              {lang === "zh" ? "Price Guard：检�?�?修复 �?复测（示例）" : lang === "ja" ? "Price Guard：検�?�?修正 �?再検�? : lang === "de" ? "Price Guard: Prüfen �?Beheben �?Verifizieren" : lang === "fr" ? "Price Guard : Détecter �?Corriger �?Revérifier" : lang === "es" ? "Price Guard: Detectar �?Corregir �?Reverificar" : "Price Guard: Detect �?Fix �?Re-audit (Sample)"}
+              {lang === "zh" ? "Price Guard：检测 → 修复 → 复测（示例）" : lang === "ja" ? "Price Guard：検知 → 修正 → 再検証" : lang === "de" ? "Price Guard: Prüfen → Beheben → Verifizieren" : lang === "fr" ? "Price Guard : Détecter → Corriger → Revérifier" : lang === "es" ? "Price Guard: Detectar → Corregir → Reverificar" : "Price Guard: Detect → Fix → Re-audit (Sample)"}
             </div>
             <div className="sr-rows">
               <div className="sr-row">
                 <span className="sr-rank" style={{ background: "#fee2e2", color: "#b91c1c" }}>1</span>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>
-                    {lang === "zh" ? "检测：AI 报价 $89.00 USD（Shopify 实价 $79.00 USD�? : lang === "ja" ? "検知：AI提示 $89.00 USD（Shopify実価�?$79.00 USD�? : lang === "de" ? "Erkannt: KI nennt $89.00 USD (Shop: $79.00 USD)" : lang === "fr" ? "Détecté : l'IA cite $89.00 USD (Boutique : $79.00 USD)" : lang === "es" ? "Detectado: la IA cita $89.00 USD (Tienda: $79.00 USD)" : "Detect: AI quoted $89.00 USD (Shopify catalog: $79.00 USD)"}
+                    {lang === "zh" ? "检测：AI 报价 $89.00 USD（Shopify 实价 $79.00 USD）" : lang === "ja" ? "検知：AI提示 $89.00 USD（Shopify実価格 $79.00 USD）" : lang === "de" ? "Erkannt: KI nennt $89.00 USD (Shop: $79.00 USD)" : lang === "fr" ? "Détecté : l'IA cite $89.00 USD (Boutique : $79.00 USD)" : lang === "es" ? "Detectado: la IA cita $89.00 USD (Tienda: $79.00 USD)" : "Detect: AI quoted $89.00 USD (Shopify catalog: $79.00 USD)"}
                   </div>
                   <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
-                    {lang === "zh" ? "盲测抓出 AI 引用过期第三方指南导致的 $10 错价�? : lang === "ja" ? "古い外部記事由来�?10価格ズレを検知�? : lang === "de" ? "$10 Abweichung durch veralteten Drittanbieter-Blog erkannt." : lang === "fr" ? "Écart de $10 détecté depuis un ancien guide externe." : lang === "es" ? "Diferencia de $10 detectada desde una guía antigua." : "Blind Perplexity check caught a stale $10 price mismatch from an outdated third-party guide."}
+                    {lang === "zh" ? "盲测抓出 AI 引用过期第三方指南导致的 $10 错价。" : lang === "ja" ? "古い外部記事由来の$10価格ズレを検知。" : lang === "de" ? "$10 Abweichung durch veralteten Drittanbieter-Blog erkannt." : lang === "fr" ? "Écart de $10 détecté depuis un ancien guide externe." : lang === "es" ? "Diferencia de $10 detectada desde una guía antigua." : "Blind Perplexity check caught a stale $10 price mismatch from an outdated third-party guide."}
                   </div>
                 </div>
               </div>
@@ -174,10 +174,10 @@ export default function SampleReport() {
                 <span className="sr-rank" style={{ background: "#e0e7ff", color: "#3730a3" }}>2</span>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>
-                    {lang === "zh" ? "修复：同步已校验�?Product + Offer JSON-LD (`$app:geo`)" : lang === "ja" ? "修正：検証済�?Product + Offer JSON-LD を同�? : lang === "de" ? "Behebung: Product + Offer JSON-LD synchronisiert" : lang === "fr" ? "Correction : Product + Offer JSON-LD synchronisé" : lang === "es" ? "Solución: Product + Offer JSON-LD sincronizado" : "Fix: Synced verified Product + Offer JSON-LD (`$app:geo`)"}
+                    {lang === "zh" ? "修复：同步已校验的 Product + Offer JSON-LD (`$app:geo`)" : lang === "ja" ? "修正：検証済み Product + Offer JSON-LD を同期" : lang === "de" ? "Behebung: Product + Offer JSON-LD synchronisiert" : lang === "fr" ? "Correction : Product + Offer JSON-LD synchronisé" : lang === "es" ? "Solución: Product + Offer JSON-LD sincronizado" : "Fix: Synced verified Product + Offer JSON-LD (`$app:geo`)"}
                   </div>
                   <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
-                    {lang === "zh" ? "更新店面结构化数据，写入精确变体价格、ISO 币种与有货状态�? : lang === "ja" ? "正確なバリアント価格、通貨、在庫状況を更新�? : lang === "de" ? "Storefront-Daten mit exaktem Variantenpreis und Währung aktualisiert." : lang === "fr" ? "Données structurées mises à jour avec prix et devise exacts." : lang === "es" ? "Datos estructurados actualizados con precio y moneda exactos." : "Updated storefront structured data with exact variant price, ISO currency, and InStock availability."}
+                    {lang === "zh" ? "更新店面结构化数据，写入精确变体价格、ISO 币种与有货状态。" : lang === "ja" ? "正確なバリアント価格、通貨、在庫状況を更新。" : lang === "de" ? "Storefront-Daten mit exaktem Variantenpreis und Währung aktualisiert." : lang === "fr" ? "Données structurées mises à jour avec prix et devise exacts." : lang === "es" ? "Datos estructurados actualizados con precio y moneda exactos." : "Updated storefront structured data with exact variant price, ISO currency, and InStock availability."}
                   </div>
                 </div>
               </div>
@@ -185,10 +185,10 @@ export default function SampleReport() {
                 <span className="sr-rank" style={{ background: "#dcfce7", color: "#15803d" }}>3</span>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>
-                    {lang === "zh" ? "复测：PASS �?已验证恢�?$79.00 USD" : lang === "ja" ? "再検証：PASS �?$79.00 USD を確�? : lang === "de" ? "Re-Audit: PASS �?$79.00 USD verifiziert" : lang === "fr" ? "Re-audit : PASS �?$79.00 USD vérifié" : lang === "es" ? "Revisión: PASS �?$79.00 USD verificado" : "Re-audit: PASS �?$79.00 USD verified"}
+                    {lang === "zh" ? "复测：PASS — 已验证恢复 $79.00 USD" : lang === "ja" ? "再検証：PASS — $79.00 USD を確認" : lang === "de" ? "Re-Audit: PASS — $79.00 USD verifiziert" : lang === "fr" ? "Re-audit : PASS — $79.00 USD vérifié" : lang === "es" ? "Revisión: PASS — $79.00 USD verificado" : "Re-audit: PASS — $79.00 USD verified"}
                   </div>
                   <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
-                    {lang === "zh" ? "同引擎复测确�?AI 报价已与 Shopify 一致，告警关闭�? : lang === "ja" ? "同一エンジンでの再検証で一致を確認しアラートを終了�? : lang === "de" ? "Erneute Prüfung bestätigt Live-Übereinstimmung mit Shopify." : lang === "fr" ? "La revérification confirme l'alignement avec Shopify." : lang === "es" ? "La revisión confirma la coincidencia con Shopify." : "Same-engine re-audit confirmed the live AI quote matches Shopify, closing the alert."}
+                    {lang === "zh" ? "同引擎复测确认 AI 报价已与 Shopify 一致，告警关闭。" : lang === "ja" ? "同一エンジンでの再検証で一致を確認しアラートを終了。" : lang === "de" ? "Erneute Prüfung bestätigt Live-Übereinstimmung mit Shopify." : lang === "fr" ? "La revérification confirme l'alignement avec Shopify." : lang === "es" ? "La revisión confirma la coincidencia con Shopify." : "Same-engine re-audit confirmed the live AI quote matches Shopify, closing the alert."}
                   </div>
                 </div>
               </div>
@@ -197,13 +197,13 @@ export default function SampleReport() {
 
           <div className="sr-gap">
             <b>
-              {lang === "zh" ? "待修复的关键信号缺失" : lang === "ja" ? "修正すべき重要シグナ�? : lang === "de" ? "Wichtige Signal-Lücke" : lang === "fr" ? "Lacune clé à corriger" : lang === "es" ? "Brecha clave a corregir" : "Key Signal Gap to Fix"}
+              {lang === "zh" ? "待修复的关键信号缺失" : lang === "ja" ? "修正すべき重要シグナル" : lang === "de" ? "Wichtige Signal-Lücke" : lang === "fr" ? "Lacune clé à corriger" : lang === "es" ? "Brecha clave a corregir" : "Key Signal Gap to Fix"}
             </b>
             <span>
               {lang === "zh"
-                ? "商品页仅在执�?JavaScript 后才渲染价格和库存，且缺�?Product / Offer JSON-LD 与买�?FAQ。AI 回答优先引用了在�?HTML 中公开价格、配送时效与评价数据的商家�?
+                ? "商品页仅在执行 JavaScript 后才渲染价格和库存，且缺少 Product / Offer JSON-LD 与买家 FAQ。AI 回答优先引用了在纯 HTML 中公开价格、配送时效与评价数据的商家。"
                 : lang === "ja"
-                  ? "商品ページがJS実行後にしか価格・在庫を表示せず、Product/Offer JSON-LDやFAQが不足しています�?
+                  ? "商品ページがJS実行後にしか価格・在庫を表示せず、Product/Offer JSON-LDやFAQが不足しています。"
                   : lang === "de"
                     ? "Produktseiten rendern Preise erst nach JavaScript und es fehlen Product / Offer JSON-LD sowie FAQs."
                     : lang === "fr"
@@ -217,13 +217,13 @@ export default function SampleReport() {
 
         <div className="sr-cta">
           <h2>
-            {lang === "zh" ? "AI 推荐的是你的 Shopify 店铺，还是你的竞品？" : lang === "ja" ? "AIが推薦しているのは自社ストアですか？競合ですか？" : lang === "de" ? "Empfiehlt KI Ihren Shopify-Shop �?oder die Konkurrenz?" : lang === "fr" ? "L'IA recommande-t-elle votre boutique ou vos concurrents ?" : lang === "es" ? "¿La IA recomienda tu tienda Shopify o a tu competencia?" : "Does AI recommend your Shopify store �?or your competitors?"}
+            {lang === "zh" ? "AI 推荐的是你的 Shopify 店铺，还是你的竞品？" : lang === "ja" ? "AIが推薦しているのは自社ストアですか？競合ですか？" : lang === "de" ? "Empfiehlt KI Ihren Shopify-Shop — oder die Konkurrenz?" : lang === "fr" ? "L'IA recommande-t-elle votre boutique ou vos concurrents ?" : lang === "es" ? "¿La IA recomienda tu tienda Shopify o a tu competencia?" : "Does AI recommend your Shopify store — or your competitors?"}
           </h2>
           <p>
             {lang === "zh"
-              ? "15 秒免费检测你的店铺：robots.txt、No-JS 价格标记、JSON-LD、实时排名与抢占位置的竞品。无需登录�?
+              ? "15 秒免费检测你的店铺：robots.txt、No-JS 价格标记、JSON-LD、实时排名与抢占位置的竞品。无需登录。"
               : lang === "ja"
-                ? "15秒で無料診断：robots.txt、No-JS価格、JSON-LD、AI順位と競合状況を確認。ログイン不要�?
+                ? "15秒で無料診断：robots.txt、No-JS価格、JSON-LD、AI順位と競合状況を確認。ログイン不要。"
                 : lang === "de"
                   ? "15-Sekunden-Gratis-Audit: robots.txt, No-JS-Preise, JSON-LD und Live-Ranking. Ohne Login."
                   : lang === "fr"
