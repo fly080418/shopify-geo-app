@@ -29,7 +29,12 @@ function TextCheck({ listing, policy, title, detail }: { listing: string | null;
   return <main className="audit-page"><div className="audit-wrap">
     <header className="audit-nav"><Link to="/">RankPulse</Link><Link to="/check?mode=rank">Live AI check →</Link><StoreLink url={listing} /></header>
     <div className="audit-intro"><div className="signal-kicker">Free · Runs in this browser</div>
-      <h1>{title}</h1><p>{detail}</p></div>
+      <h1>{title}</h1><p>{detail}</p>
+      <div style={{ marginTop: 14, padding: "12px 16px", background: "#F8FAFC", borderLeft: "3px solid #BA5B2D", borderRadius: 8, fontSize: 13, color: "#334155", lineHeight: 1.55 }}>
+        <strong>Quick Answer:</strong> {policy
+          ? "Paste your store's return policy text and your published Agentic Knowledge Base fact to verify whether AI shopping assistants quote the exact same return window."
+          : "Paste a saved ChatGPT or Perplexity answer and your brand name to count exact mentions—then run a live RankPulse check to verify your actual rank and quoted USD price."}
+      </div></div>
     <section className="audit-panel">
       <form className="audit-form" onChange={() => setResult("")} onSubmit={event => {
         event.preventDefault();

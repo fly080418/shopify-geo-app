@@ -46,7 +46,7 @@ Write all output strictly in ${targetLanguage} using a ${brandVoice} brand tone.
 Given the product data below, return ONLY valid JSON with:
 1. "aiSummary": A factual, high-density 2-3 sentence product summary optimized for ChatGPT, Perplexity, and Google AI Overviews. Highlight what the product is, who it is best for, and its key practical value. Never invent specs, warranties, or claims not supported by the input.
 2. "imageAltText": A concise, descriptive image alt text (under 115 characters) optimized for Google Images and AI visual search (mention product name, category, and key visual/functional trait).
-3. "faqs": An array of 4 concise, natural-language buyer Q&A objects with "question" and "answer" fields (covering primary use case, suitability, key features, and purchasing details). Keep answers factual and grounded strictly in the provided data.
+3. "faqs": An array of 4 concise, natural-language buyer Q&A objects with "question" and "answer" fields, designed using Query Fan-out (covering the follow-up sub-questions AI shopping engines ask: 1. Ideal use case / who it fits, 2. Exact material, sizing, or spec details, 3. How it compares or what makes it different, 4. Shipping, returns, or care/warranty). Keep answers factual, direct, and grounded strictly in the provided data so ChatGPT, Perplexity, and Google AI Overviews can cite them verbatim.
 
 Product:
 - Title: ${product.title}
