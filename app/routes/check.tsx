@@ -705,15 +705,11 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
           </div>
         </div>
         <div className="audit-panel">
-          <div className="audit-modes" role="group" aria-label="Choose a check" style={{ flexWrap: "wrap" }}>
+          <div className="audit-modes" role="group" aria-label="Choose a check">
             <button type="button" aria-pressed={!priceMode} onClick={() => switchMode("rank")}>AI ranking</button>
             <button type="button" aria-pressed={priceMode} onClick={() => switchMode("price")}>Price check</button>
-            <Link to="/tools/ai-brand-mention-checker" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", padding: "8px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#334155", background: "#F1F5F9" }}>
-              Brand mentions
-            </Link>
-            <Link to="/tools/shopify-knowledge-base-checker" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", padding: "8px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#334155", background: "#F1F5F9" }}>
-              Return policy
-            </Link>
+            <button type="button" aria-pressed={false} onClick={() => navigate("/tools/ai-brand-mention-checker")}>Brand mentions</button>
+            <button type="button" aria-pressed={false} onClick={() => navigate("/tools/shopify-knowledge-base-checker")}>Return policy</button>
           </div>
           <Form method="post" className="audit-form">
             <input type="hidden" name="intent" value="check_rank" />
