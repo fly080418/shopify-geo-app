@@ -697,54 +697,23 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
           <h1>{priceMode ? "Is AI quoting the right price?" : "Does AI recommend your store?"}</h1>
           <p>{priceMode ? "Compare a product’s USD price with the price AI gives shoppers." :
             "See which brands appear in a shopping answer and which sources it cites."}</p></>}
-          <div style={{ marginTop: 14, padding: "14px 16px", background: "rgba(255,255,255,0.08)", borderLeft: "3px solid #F59E0B", borderRadius: 10, fontSize: 13, color: "#E2E8F0", lineHeight: 1.55 }}>
-            <div>
-              <strong style={{ color: "#FFFFFF" }}>Quick Answer:</strong>{" "}
-              {priceMode
-                ? "Enter your Shopify store URL, product name, and public USD price to catch whether ChatGPT or Perplexity quotes an outdated or wrong price."
-                : "Enter your Shopify store domain and a real buyer question to see your live Perplexity/ChatGPT rank, robots.txt status, No-JS price readability, and missing JSON-LD."}
-            </div>
-            <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Link
-                to="/tools/ai-brand-mention-checker"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  padding: "7px 14px",
-                  borderRadius: 999,
-                  background: "#FFFFFF",
-                  color: "#0F172A",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  textDecoration: "none",
-                }}
-              >
-                AI Brand Mention Checker →
-              </Link>
-              <Link
-                to="/tools/shopify-knowledge-base-checker"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  padding: "7px 14px",
-                  borderRadius: 999,
-                  background: "rgba(255,255,255,0.14)",
-                  color: "#FFFFFF",
-                  border: "1px solid rgba(255,255,255,0.28)",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  textDecoration: "none",
-                }}
-              >
-                Return Policy Fact Checker →
-              </Link>
-            </div>
+          <div style={{ marginTop: 12, fontSize: 13, color: "#CBD5E1", lineHeight: 1.55 }}>
+            <strong style={{ color: "#FFFFFF" }}>Quick Answer:</strong>{" "}
+            {priceMode
+              ? "Enter your Shopify store URL, product name, and public USD price to catch whether ChatGPT or Perplexity quotes an outdated or wrong price."
+              : "Enter your Shopify store domain and a real buyer question to see your live Perplexity/ChatGPT rank, robots.txt status, No-JS price readability, and missing JSON-LD."}
           </div>
         </div>
         <div className="audit-panel">
-          <div className="audit-modes" role="group" aria-label="Choose a check">
+          <div className="audit-modes" role="group" aria-label="Choose a check" style={{ flexWrap: "wrap" }}>
             <button type="button" aria-pressed={!priceMode} onClick={() => switchMode("rank")}>AI ranking</button>
             <button type="button" aria-pressed={priceMode} onClick={() => switchMode("price")}>Price check</button>
+            <Link to="/tools/ai-brand-mention-checker" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", padding: "8px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#334155", background: "#F1F5F9" }}>
+              Brand mentions
+            </Link>
+            <Link to="/tools/shopify-knowledge-base-checker" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", padding: "8px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#334155", background: "#F1F5F9" }}>
+              Return policy
+            </Link>
           </div>
           <Form method="post" className="audit-form">
             <input type="hidden" name="intent" value="check_rank" />
