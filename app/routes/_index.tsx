@@ -195,6 +195,27 @@ export default function LandingPage() {
               <Link to="/check?mode=rank&utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-ghost">{t.ctaRank}</Link>
             </div>
             <small>{t.heroNote}</small>
+            <div style={{ marginTop: 14, padding: "12px 14px", background: "rgba(255,255,255,0.06)", borderLeft: "3px solid #BA5B2D", borderRadius: 8, fontSize: 13, color: "#E2E8F0", lineHeight: 1.55 }}>
+              <div>
+                <strong>{lang === "zh" ? "快速直答：" : lang === "ja" ? "クイック回答：" : lang === "de" ? "Kurzantwort:" : lang === "fr" ? "Réponse rapide :" : lang === "es" ? "Respuesta rápida:" : "Quick Answer:"}</strong>{" "}
+                {lang === "zh"
+                  ? "RankPulse 15 秒实测 ChatGPT 与 Perplexity 对你 Shopify 店铺的推荐排名、USD 报价准确性及 JSON-LD 缺口，无需安装或登录。"
+                  : lang === "ja"
+                  ? "RankPulseはインストール・ログイン不要で、ChatGPTとPerplexityのShopify推奨順位・価格誤差・JSON-LD不足を15秒で診断します。"
+                  : lang === "de"
+                  ? "RankPulse prüft in 15 Sekunden ohne Login, ob ChatGPT und Perplexity Ihren Shopify-Shop empfehlen, Preise korrekt angeben und JSON-LD fehlt."
+                  : lang === "fr"
+                  ? "RankPulse vérifie en 15 secondes sans connexion si ChatGPT et Perplexity recommandent votre boutique Shopify et affichent le bon prix."
+                  : lang === "es"
+                  ? "RankPulse verifica en 15 segundos sin iniciar sesión si ChatGPT y Perplexity recomiendan tu tienda Shopify y muestran el precio correcto."
+                  : "RankPulse audits in 15 seconds (no login) whether ChatGPT & Perplexity recommend your Shopify store, quote the right USD price, and flag missing JSON-LD."}
+              </div>
+              <div style={{ marginTop: 8 }}>
+                <Link to="/check?mode=rank&utm_source=landing_quick_answer" style={{ color: "#F59E0B", fontWeight: 700, fontSize: 12, textDecoration: "none" }}>
+                  {lang === "zh" ? "立即免费实测我的店铺 →" : "Run Live 15s Check →"}
+                </Link>
+              </div>
+            </div>
           </div>
           <div className="proof-shell">
             <div className="proof-card">
