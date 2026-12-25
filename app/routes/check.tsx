@@ -697,6 +697,22 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
           <h1>{priceMode ? "Is AI quoting the right price?" : "Does AI recommend your store?"}</h1>
           <p>{priceMode ? "Compare a product’s USD price with the price AI gives shoppers." :
             "See which brands appear in a shopping answer and which sources it cites."}</p></>}
+          <div style={{ marginTop: 14, padding: "12px 14px", background: "rgba(15,23,42,0.04)", borderLeft: "3px solid #BA5B2D", borderRadius: 8, fontSize: 13, color: "#334155", lineHeight: 1.55 }}>
+            <div>
+              <strong>Quick Answer:</strong>{" "}
+              {priceMode
+                ? "Enter your Shopify store URL, product name, and public USD price to catch whether ChatGPT or Perplexity quotes an outdated or wrong price."
+                : "Enter your Shopify store domain and a real buyer question to see your live Perplexity/ChatGPT rank, robots.txt status, No-JS price readability, and missing JSON-LD."}
+            </div>
+            <div style={{ marginTop: 8, display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12, fontWeight: 700 }}>
+              <Link to="/tools/ai-brand-mention-checker" style={{ color: "#BA5B2D", textDecoration: "none" }}>
+                AI Brand Mention Checker →
+              </Link>
+              <Link to="/tools/shopify-knowledge-base-checker" style={{ color: "#0F172A", textDecoration: "none" }}>
+                Return Policy Fact Checker →
+              </Link>
+            </div>
+          </div>
         </div>
         <div className="audit-panel">
           <div className="audit-modes" role="group" aria-label="Choose a check">
