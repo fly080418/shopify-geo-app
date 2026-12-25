@@ -708,8 +708,8 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
           <div className="audit-modes" role="group" aria-label="Choose a check">
             <button type="button" aria-pressed={!priceMode} onClick={() => switchMode("rank")}>AI ranking</button>
             <button type="button" aria-pressed={priceMode} onClick={() => switchMode("price")}>Price check</button>
-            <button type="button" aria-pressed={false} onClick={() => navigate("/tools/ai-brand-mention-checker")}>Brand mentions</button>
-            <button type="button" aria-pressed={false} onClick={() => navigate("/tools/shopify-knowledge-base-checker")}>Return policy</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>Brand mentions</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>Return policy</button>
           </div>
           <Form method="post" className="audit-form">
             <input type="hidden" name="intent" value="check_rank" />
