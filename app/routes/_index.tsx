@@ -287,6 +287,73 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="lp-section" id="free-tools">
+          <div className="lp-heading">{t.navTools}</div>
+          <h2 className="lp-h2">{ex.freeToolsSub}</h2>
+          <div className="lp-grid3">{freeTools.map((tool, idx) => {
+            const labels: Record<LandingLang, Array<[string, string]>> = {
+              en: [],
+              zh: [
+                ["AI 价格错价检测", "对比店铺公开美元售价与 AI 实时报价，核对币种与引用来源。"],
+                ["ChatGPT 商品可见度检测", "输入买家问题，查看 ChatGPT 推荐了哪些商品及是否出现你的域名。"],
+                ["Shopify AI 搜索体检", "同步检查爬虫可读性与实时购物回答，定位缺失商品信息。"],
+                ["AI 品牌提及统计", "统计 AI 回答中品牌被提及的次数（仅提及不代表推荐排名）。"],
+                ["Shopify 知识库核验", "对比政策页退货天数与 Agentic 知识库已发布事实是否一致。"],
+                ["Shopify 税款与 VAT 门槛自测", "开启 Shopify 收税前自查美国州税、英国 VAT 与欧盟 IOSS 门槛，避免结账突然多出税费导致弃单。"],
+              ],
+              ja: [
+                ["AI価格チェック", "公開USD価格とAIのリアルタイム提示価格を比較します。"],
+                ["ChatGPT可視性チェック", "購入者の質問で自社ドメインが表示されるか確認します。"],
+                ["Shopify AI検索監査", "クローラー対応状況とAIの回答を同時に監査します。"],
+                ["AIブランド言及チェック", "保存されたAI回答内のブランド言及回数をカウントします。"],
+                ["Shopify知識ベース確認", "ポリシーページと公開済みナレッジの整合性を比較します。"],
+                ["Shopify 税金・VAT 基準チェック", "Shopifyの税徴収を有効にする前に米国州税・英国VAT・EU IOSS基準を確認し、決済離脱を防ぎます。"],
+              ],
+              de: [
+                ["KI-Preis-Checker", "Vergleicht Ihren USD-Shoppreis mit einer Live-KI-Angabe."],
+                ["ChatGPT-Sichtbarkeit", "Prüft, ob Ihre Domain bei Käuferfragen erscheint."],
+                ["Shopify KI-Audit", "Prüft Crawler-Lesbarkeit und Live-Shopping-Antworten."],
+                ["KI-Markenerwähnungen", "Zählt exakte Markenerwähnungen in einer KI-Antwort."],
+                ["Shopify Knowledge-Check", "Vergleicht Rückgaberichtlinien mit veröffentlichten Fakten."],
+                ["Shopify Steuer- & VAT-Schwellenwert", "Prüft US-Nexus-, UK-VAT- und EU-IOSS-Grenzen vor Aktivierung der Steuererhebung im Checkout."],
+              ],
+              fr: [
+                ["Vérificateur de prix IA", "Compare votre prix USD public avec une citation IA en direct."],
+                ["Visibilité ChatGPT", "Vérifie si votre domaine apparaît dans les réponses."],
+                ["Audit Recherche IA", "Analyse la lisibilité par les robots et les réponses d'achat."],
+                ["Mentions de marque IA", "Compte les mentions exactes de votre marque par l'IA."],
+                ["Vérificateur Knowledge Base", "Compare vos politiques de retour aux faits publiés."],
+                ["Seuil Taxe & TVA Shopify", "Vérifie les seuils US Nexus, TVA UK et IOSS UE avant d'activer la collecte des taxes au paiement."],
+              ],
+              es: [
+                ["Verificador de precios IA", "Compara tu precio público en USD con una cita IA en vivo."],
+                ["Visibilidad en ChatGPT", "Comprueba si tu dominio aparece ante preguntas de compra."],
+                ["Auditoría IA de Shopify", "Revisa la legibilidad de rastreo junto con respuestas en vivo."],
+                ["Menciones de marca IA", "Cuenta menciones exactas de tu marca en respuestas IA."],
+                ["Verificador Knowledge Base", "Compara tus políticas de devolución con los hechos publicados."],
+                ["Umbral de Impuestos y VAT Shopify", "Verifica umbrales de US Nexus, VAT UK e IOSS UE antes de activar impuestos y evitar abandonos."],
+              ],
+            };
+            const tr = labels[lang]?.[idx];
+            const isBrowser = tool.mode === "policy" || tool.mode === "mention" || tool.mode === "tax";
+            const badge = isBrowser
+              ? (lang === "zh" ? "浏览器本地" : lang === "ja" ? "ブラウザ内" : lang === "de" ? "IM BROWSER" : lang === "fr" ? "DANS LE NAVIGATEUR" : lang === "es" ? "EN TU NAVEGADOR" : "IN YOUR BROWSER")
+              : (lang === "zh" ? "实时检测" : lang === "ja" ? "ライブ診断" : lang === "de" ? "LIVE-CHECK" : lang === "fr" ? "TEST EN DIRECT" : lang === "es" ? "PRUEBA EN VIVO" : "LIVE CHECK");
+            return (
+              <Link className="lp-card" key={tool.slug} to={"/tools/" + tool.slug + "?utm_source=landing"}>
+                <small>{badge}</small>
+                <h3>{tr ? tr[0] : tool.title} ↗</h3><p>{tr ? tr[1] : tool.detail}</p>
+              </Link>
+            );
+          })}
+            <Link className="lp-card lp-example" to="/sample-report">
+              <small>{lang === "zh" ? "示例演示" : lang === "ja" ? "ウォークスルー" : lang === "de" ? "BEISPIEL" : lang === "fr" ? "EXEMPLE" : lang === "es" ? "EJEMPLO" : "WALKTHROUGH"}</small>
+              <h3>{t.proofExplore} ↗</h3>
+              <p>{lang === "zh" ? "查看如何解读 AI 回答、核对引用来源并决定修复优先级。" : lang === "ja" ? "AI回答の読み方、引用元の確認、修正ポイントの判断方法を確認できます。" : lang === "de" ? "Erfahren Sie, wie Sie KI-Antworten und Quellen vor Ihrem eigenen Check prüfen." : lang === "fr" ? "Découvrez comment lire une réponse IA et vérifier ses sources." : lang === "es" ? "Aprende a leer una respuesta IA y verificar sus fuentes." : "See how to read an AI answer, check its sources and decide what to fix before running your own check."}</p>
+            </Link>
+          </div>
+        </section>
+
         {/* AI Guide / Education Section */}
         <section id="geo-guide" style={{ margin: "32px 0", padding: "28px", borderRadius: 20, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
@@ -385,63 +452,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-section" id="free-tools">
-          <div className="lp-heading">{t.navTools}</div>
-          <h2 className="lp-h2">{ex.freeToolsSub}</h2>
-          <div className="lp-grid3">{freeTools.map((tool, idx) => {
-            const labels: Record<LandingLang, Array<[string, string]>> = {
-              en: [],
-              zh: [
-                ["AI 价格错价检测", "对比店铺公开美元售价与 AI 实时报价，核对币种与引用来源。"],
-                ["ChatGPT 商品可见度检测", "输入买家问题，查看 ChatGPT 推荐了哪些商品及是否出现你的域名。"],
-                ["Shopify AI 搜索体检", "同步检查爬虫可读性与实时购物回答，定位缺失商品信息。"],
-                ["AI 品牌提及统计", "统计 AI 回答中品牌被提及的次数（仅提及不代表推荐排名）。"],
-                ["Shopify 知识库核验", "对比政策页退货天数与 Agentic 知识库已发布事实是否一致。"],
-              ],
-              ja: [
-                ["AI価格チェック", "公開USD価格とAIのリアルタイム提示価格を比較します。"],
-                ["ChatGPT可視性チェック", "購入者の質問で自社ドメインが表示されるか確認します。"],
-                ["Shopify AI検索監査", "クローラー対応状況とAIの回答を同時に監査します。"],
-                ["AIブランド言及チェック", "保存されたAI回答内のブランド言及回数をカウントします。"],
-                ["Shopify知識ベース確認", "ポリシーページと公開済みナレッジの整合性を比較します。"],
-              ],
-              de: [
-                ["KI-Preis-Checker", "Vergleicht Ihren USD-Shoppreis mit einer Live-KI-Angabe."],
-                ["ChatGPT-Sichtbarkeit", "Prüft, ob Ihre Domain bei Käuferfragen erscheint."],
-                ["Shopify KI-Audit", "Prüft Crawler-Lesbarkeit und Live-Shopping-Antworten."],
-                ["KI-Markenerwähnungen", "Zählt exakte Markenerwähnungen in einer KI-Antwort."],
-                ["Shopify Knowledge-Check", "Vergleicht Rückgaberichtlinien mit veröffentlichten Fakten."],
-              ],
-              fr: [
-                ["Vérificateur de prix IA", "Compare votre prix USD public avec une citation IA en direct."],
-                ["Visibilité ChatGPT", "Vérifie si votre domaine apparaît dans les réponses."],
-                ["Audit Recherche IA", "Analyse la lisibilité par les robots et les réponses d'achat."],
-                ["Mentions de marque IA", "Compte les mentions exactes de votre marque par l'IA."],
-                ["Vérificateur Knowledge Base", "Compare vos politiques de retour aux faits publiés."],
-              ],
-              es: [
-                ["Verificador de precios IA", "Compara tu precio público en USD con una cita IA en vivo."],
-                ["Visibilidad en ChatGPT", "Comprueba si tu dominio aparece ante preguntas de compra."],
-                ["Auditoría IA de Shopify", "Revisa la legibilidad de rastreo junto con respuestas en vivo."],
-                ["Menciones de marca IA", "Cuenta menciones exactas de tu marca en respuestas IA."],
-                ["Verificador Knowledge Base", "Compara tus políticas de devolución con los hechos publicados."],
-              ],
-            };
-            const tr = labels[lang]?.[idx];
-            return (
-              <Link className="lp-card" key={tool.slug} to={"/tools/" + tool.slug + "?utm_source=landing"}>
-                <small>{tool.mode === "policy" || tool.mode === "mention" ? (lang === "zh" ? "浏览器本地" : "IN YOUR BROWSER") : (lang === "zh" ? "实时检测" : "LIVE CHECK")}</small>
-                <h3>{tr ? tr[0] : tool.title} ↗</h3><p>{tr ? tr[1] : tool.detail}</p>
-              </Link>
-            );
-          })}
-            <Link className="lp-card lp-example" to="/sample-report">
-              <small>{lang === "zh" ? "示例演示" : lang === "ja" ? "ウォークスルー" : lang === "de" ? "BEISPIEL" : lang === "fr" ? "EXEMPLE" : lang === "es" ? "EJEMPLO" : "WALKTHROUGH"}</small>
-              <h3>{t.proofExplore} ↗</h3>
-              <p>{lang === "zh" ? "查看如何解读 AI 回答、核对引用来源并决定修复优先级。" : lang === "ja" ? "AI回答の読み方、引用元の確認、修正ポイントの判断方法を確認できます。" : lang === "de" ? "Erfahren Sie, wie Sie KI-Antworten und Quellen vor Ihrem eigenen Check prüfen." : lang === "fr" ? "Découvrez comment lire une réponse IA et vérifier ses sources." : lang === "es" ? "Aprende a leer una respuesta IA y verificar sus fuentes." : "See how to read an AI answer, check its sources and decide what to fix before running your own check."}</p>
-            </Link>
-          </div>
-        </section>
         <section
           style={{
             marginTop: 48,
