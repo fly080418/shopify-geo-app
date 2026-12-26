@@ -72,6 +72,7 @@ function TextCheck({ listing, policy, title, detail }: { listing: string | null;
             <label>
               {policy ? "Return policy excerpt" : "Brand name"}
               <input
+                type="text"
                 required
                 id="first"
                 maxLength={policy ? 2000 : 100}
@@ -86,22 +87,16 @@ function TextCheck({ listing, policy, title, detail }: { listing: string | null;
                 rows={5}
                 maxLength={20000}
                 placeholder={policy ? "Paste your published Agentic Knowledge Base fact..." : "Paste the saved ChatGPT or Perplexity answer here..."}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  padding: 12,
-                  borderRadius: 10,
-                  border: "1px solid #bac4dc",
-                  font: "inherit",
-                  boxSizing: "border-box",
-                }}
+                style={{ resize: "vertical" }}
               />
             </label>
             <button className="audit-go">{policy ? "Compare return windows" : "Count brand mentions"}</button>
             {result && (
-              <strong role="status" style={{ overflowWrap: "anywhere" }}>
-                {result}
-              </strong>
+              <div className="audit-unavailable" style={{ marginBottom: 0 }}>
+                <strong role="status" style={{ overflowWrap: "anywhere" }}>
+                  {result}
+                </strong>
+              </div>
             )}
             <p>
               {policy
