@@ -5,6 +5,8 @@ import { LiveChecker } from "./check";
 import { compareWindows, evaluateTaxThreshold, freeTools, mentionCount } from "../services/free-tools";
 import { checkerPage } from "../services/checker-page.server";
 import { StoreLink } from "../components/PublicMetrics";
+import { LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
+import { CHECK_COPY } from "../utils/check-i18n";
 export { action, links, headers } from "./check";
 
 export function loader({ params }: LoaderFunctionArgs) {
@@ -25,34 +27,46 @@ export default function FreeTool() {
   return <TextCheck listing={page.listing} key={tool.slug} policy={tool.mode === "policy"} title={tool.title} detail={tool.detail} />;
 }
 
-function TextCheck({ listing, policy, title, detail }: { listing: string | null; policy: boolean; title: string; detail: string }) {
+function TextCheck({ listing, policy }: { listing: string | null; policy: boolean; title: string; detail: string }) {
+  const [lang, setLang] = usePersistedLang();
+  const c = CHECK_COPY[lang];
   const [result, setResult] = useState("");
   return (
     <main className="audit-page">
       <div className="audit-wrap">
         <header className="audit-nav">
           <Link to="/">RankPulse</Link>
-          <Link to="/check?mode=rank">Live AI check →</Link>
-          <StoreLink url={listing} />
+          <Link to="/check?mode=rank">{c.liveCheck}</Link>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <select
+              aria-label="Language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value as LandingLang)}
+              style={{ fontSize: 12, padding: "5px 8px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.28)", background: "rgba(15,23,42,0.85)", color: "#e2e8f0", cursor: "pointer" }}
+            >
+              {(Object.keys(LANG_LABELS) as LandingLang[]).map((l) => (
+                <option key={l} value={l}>{LANG_LABELS[l]}</option>
+              ))}
+            </select>
+            <StoreLink url={listing} />
+          </div>
         </header>
         <div className="audit-intro">
-          <div className="signal-kicker">Free · Runs in this browser</div>
-          <h1>{title}</h1>
-          <p>{detail}</p>
+          <div className="signal-kicker">{c.browserKicker}</div>
+          <h1>{policy ? c.policyTitle : c.mentionTitle}</h1>
+          <p>{policy ? c.policyDesc : c.mentionDesc}</p>
           <div style={{ marginTop: 12, fontSize: 13, color: "#CBD5E1", lineHeight: 1.55 }}>
-            <strong style={{ color: "#FFFFFF" }}>Quick Answer:</strong>{" "}
-            {policy
-              ? "Paste your store's return policy text and your published Agentic Knowledge Base fact to verify whether AI shopping assistants quote the exact same return window."
-              : "Paste a saved ChatGPT or Perplexity answer and your brand name to count exact mentions—then run a live RankPulse check to verify your actual rank and quoted USD price."}
+            <strong style={{ color: "#FFFFFF" }}>{c.quickAnswerLabel}</strong>{" "}
+            {policy ? c.policyQuick : c.mentionQuick}
           </div>
         </div>
         <div className="audit-panel">
           <div className="audit-modes" role="group" aria-label="Choose a check">
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=rank")}>AI ranking</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=price")}>Price check</button>
-            <button type="button" aria-pressed={!policy} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>Brand mentions</button>
-            <button type="button" aria-pressed={policy} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>Return policy</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-tax-threshold-checker")}>Tax threshold</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=rank")}>{c.tabRank}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=price")}>{c.tabPrice}</button>
+            <button type="button" aria-pressed={!policy} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>{c.tabMention}</button>
+            <button type="button" aria-pressed={policy} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>{c.tabPolicy}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-tax-threshold-checker")}>{c.tabTax}</button>
           </div>
           <form
             className="audit-form"
@@ -72,7 +86,7 @@ function TextCheck({ listing, policy, title, detail }: { listing: string | null;
             }}
           >
             <label>
-              {policy ? "Return policy excerpt" : "Brand name"}
+              {policy ? c.policyLabel : c.brandLabel}
               <input
                 type="text"
                 required
@@ -82,17 +96,17 @@ function TextCheck({ listing, policy, title, detail }: { listing: string | null;
               />
             </label>
             <label>
-              {policy ? "Published fact" : "AI answer"}
+              {policy ? c.factLabel : c.answerLabel}
               <textarea
                 required
                 id="second"
                 rows={5}
                 maxLength={20000}
-                placeholder={policy ? "Paste your published Agentic Knowledge Base fact..." : "Paste the saved ChatGPT or Perplexity answer here..."}
+                placeholder={policy ? c.factPlaceholder : c.answerPlaceholder}
                 style={{ resize: "vertical" }}
               />
             </label>
-            <button className="audit-go">{policy ? "Compare return windows" : "Count brand mentions"}</button>
+            <button className="audit-go">{policy ? c.policyBtn : c.mentionBtn}</button>
             {result && (
               <div className="audit-unavailable" style={{ marginBottom: 0 }}>
                 <strong role="status" style={{ overflowWrap: "anywhere" }}>
@@ -100,11 +114,7 @@ function TextCheck({ listing, policy, title, detail }: { listing: string | null;
                 </strong>
               </div>
             )}
-            <p>
-              {policy
-                ? "This tool compares pasted English day counts only. It cannot access your Shopify admin."
-                : "Counts case-insensitive, whole phrases in pasted text. Run a live check to review recommendations."}
-            </p>
+            <p>{policy ? c.policyNote : c.mentionNote}</p>
           </form>
         </div>
       </div>
@@ -112,7 +122,9 @@ function TextCheck({ listing, policy, title, detail }: { listing: string | null;
   );
 }
 
-function TaxCheck({ listing, title, detail }: { listing: string | null; title: string; detail: string }) {
+function TaxCheck({ listing }: { listing: string | null; title: string; detail: string }) {
+  const [lang, setLang] = usePersistedLang();
+  const c = CHECK_COPY[lang];
   const [region, setRegion] = useState("us-standard");
   const [sales, setSales] = useState("25000");
   const [orders, setOrders] = useState("350");
@@ -123,21 +135,33 @@ function TaxCheck({ listing, title, detail }: { listing: string | null; title: s
       <div className="audit-wrap">
         <header className="audit-nav">
           <Link to="/">RankPulse</Link>
-          <Link to="/check?mode=rank">Live AI check →</Link>
-          <StoreLink url={listing} />
+          <Link to="/check?mode=rank">{c.liveCheck}</Link>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <select
+              aria-label="Language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value as LandingLang)}
+              style={{ fontSize: 12, padding: "5px 8px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.28)", background: "rgba(15,23,42,0.85)", color: "#e2e8f0", cursor: "pointer" }}
+            >
+              {(Object.keys(LANG_LABELS) as LandingLang[]).map((l) => (
+                <option key={l} value={l}>{LANG_LABELS[l]}</option>
+              ))}
+            </select>
+            <StoreLink url={listing} />
+          </div>
         </header>
         <div className="audit-intro">
-          <div className="signal-kicker">Free · Runs in this browser</div>
-          <h1>{title}</h1>
-          <p>{detail}</p>
+          <div className="signal-kicker">{c.browserKicker}</div>
+          <h1>{c.taxTitle}</h1>
+          <p>{c.taxDesc}</p>
         </div>
         <div className="audit-panel">
           <div className="audit-modes" role="group" aria-label="Choose a check">
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=rank")}>AI ranking</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=price")}>Price check</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>Brand mentions</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>Return policy</button>
-            <button type="button" aria-pressed={true} onClick={() => window.location.assign("/tools/shopify-tax-threshold-checker")}>Tax threshold</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=rank")}>{c.tabRank}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/check?mode=price")}>{c.tabPrice}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>{c.tabMention}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>{c.tabPolicy}</button>
+            <button type="button" aria-pressed={true} onClick={() => window.location.assign("/tools/shopify-tax-threshold-checker")}>{c.tabTax}</button>
           </div>
           <form
             className="audit-form"
@@ -147,7 +171,7 @@ function TaxCheck({ listing, title, detail }: { listing: string | null; title: s
             }}
           >
             <label>
-              Target market / state
+              {c.regionLabel}
               <select value={region} onChange={(e) => { setRegion(e.target.value); setRes(null); }}>
                 <option value="us-standard">US Standard States ($100k or 200 orders)</option>
                 <option value="us-ca">California ($500k sales)</option>
@@ -159,14 +183,14 @@ function TaxCheck({ listing, title, detail }: { listing: string | null; title: s
               </select>
             </label>
             <label>
-              Estimated annual sales (USD/GBP/EUR)
+              {c.salesLabel}
               <input type="number" min={0} required value={sales} onChange={(e) => { setSales(e.target.value); setRes(null); }} />
             </label>
             <label>
-              Estimated annual orders
+              {c.ordersLabel}
               <input type="number" min={0} required value={orders} onChange={(e) => { setOrders(e.target.value); setRes(null); }} />
             </label>
-            <button className="audit-go">Check tax threshold →</button>
+            <button className="audit-go">{c.taxBtn}</button>
             {res && (
               <div className="audit-unavailable" style={{ marginBottom: 0 }}>
                 <strong role="status" style={{ display: "block", marginBottom: 6, color: res.reached ? "#FDE68A" : "#6EE7B7" }}>
@@ -178,12 +202,12 @@ function TaxCheck({ listing, title, detail }: { listing: string | null; title: s
                 </div>
                 <div style={{ marginTop: 10 }}>
                   <Link to="/check?mode=price" style={{ color: "#A5B4FC", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>
-                    Check if ChatGPT quotes your tax-inclusive price right →
+                    {c.taxCta}
                   </Link>
                 </div>
               </div>
             )}
-            <p>For reference only—always confirm nexus obligations with a tax advisor.</p>
+            <p>{c.taxNote}</p>
           </form>
         </div>
       </div>
