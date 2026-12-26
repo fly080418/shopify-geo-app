@@ -2,7 +2,7 @@ import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
 import { useState } from "react";
 import { LiveChecker } from "./check";
-import { compareWindows, evaluateTaxThreshold, freeTools, mentionCount } from "../services/free-tools";
+import { compareWindows, evaluateTaxThreshold, freeTools, mentionCount, TAX_REGION_LABELS } from "../services/free-tools";
 import { checkerPage } from "../services/checker-page.server";
 import { StoreLink } from "../components/PublicMetrics";
 import { LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
@@ -167,19 +167,15 @@ function TaxCheck({ listing }: { listing: string | null; title: string; detail: 
             className="audit-form"
             onSubmit={(e) => {
               e.preventDefault();
-              setRes(evaluateTaxThreshold(region, Number(sales) || 0, Number(orders) || 0));
+              setRes(evaluateTaxThreshold(region, Number(sales) || 0, Number(orders) || 0, lang));
             }}
           >
             <label>
               {c.regionLabel}
               <select value={region} onChange={(e) => { setRegion(e.target.value); setRes(null); }}>
-                <option value="us-standard">US Standard States ($100k or 200 orders)</option>
-                <option value="us-ca">California ($500k sales)</option>
-                <option value="us-tx">Texas ($500k sales)</option>
-                <option value="us-ny">New York ($500k &amp; 100 orders)</option>
-                <option value="us-fl">Florida ($100k sales)</option>
-                <option value="uk-vat">United Kingdom (UK VAT / £135 rule)</option>
-                <option value="eu-ioss">European Union (EU IOSS / €150 rule)</option>
+                {Object.entries(TAX_REGION_LABELS[lang]).map(([k, label]) => (
+                  <option key={k} value={k}>{label}</option>
+                ))}
               </select>
             </label>
             <label>
