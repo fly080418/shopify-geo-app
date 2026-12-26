@@ -129,6 +129,8 @@ function TaxCheck({ listing }: { listing: string | null; title: string; detail: 
   const [sales, setSales] = useState("25000");
   const [orders, setOrders] = useState("350");
   const [res, setRes] = useState<ReturnType<typeof evaluateTaxThreshold> | null>(null);
+  const [copied, setCopied] = useState(false);
+  const ddpSnippet = "Taxes & Duties Included (DDP): All eligible orders ship Delivered Duty Paid—no surprise import fees or taxes at checkout.";
 
   return (
     <main className="audit-page">
@@ -195,6 +197,24 @@ function TaxCheck({ listing }: { listing: string | null; title: string; detail: 
                 <div style={{ fontSize: 13, lineHeight: 1.55, color: "#E2E8F0" }}>
                   <div>• {res.action}</div>
                   <div style={{ marginTop: 4 }}>• {res.ddpTip}</div>
+                </div>
+                <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, background: "rgba(2,6,23,0.55)", border: "1px solid rgba(148,163,184,0.22)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#A5B4FC", marginBottom: 4 }}>
+                    {lang === "zh" ? "可直接复制到 /policies/shipping-policy 的 DDP 包税声明：" : "Copy-ready DDP snippet for /policies/shipping-policy:"}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#E2E8F0", lineHeight: 1.5 }}>{ddpSnippet}</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(ddpSnippet).then(() => {
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1800);
+                      }).catch(() => {});
+                    }}
+                    style={{ marginTop: 6, fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: "1px solid rgba(148,163,184,0.3)", background: "rgba(124,58,237,0.28)", color: "#fff", cursor: "pointer" }}
+                  >
+                    {copied ? (lang === "zh" ? "已复制 ✓" : "Copied ✓") : (lang === "zh" ? "复制声明" : "Copy snippet")}
+                  </button>
                 </div>
                 <div style={{ marginTop: 10 }}>
                   <Link to="/check?mode=price" style={{ color: "#A5B4FC", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>

@@ -422,6 +422,11 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   // A. 政策事实核验（退货 / 发货政策 + 过期年份检测）
   const hasRefundPolicy = refundRes.ok && refundRes.text.length > 300;
   const hasShippingPolicy = shippingRes.ok && shippingRes.text.length > 300;
+  const hasTaxDutyClarity =
+    hasShippingPolicy &&
+    /\b(?:ddp|delivered\s+duty\s+paid|taxes?\s*(?:&|and)\s*duties?\s+included|duties?\s+included|taxes?\s+included|tax[- ]inclusive)\b/i.test(
+      shippingRes.text
+    );
   const policyText = `${refundRes.text || ""}\n${shippingRes.text || ""}`;
   const staleYearMatch = findStalePolicyYear(policyText);
   const returnDaysMatch = (refundRes.text || "").match(/\b(\d{1,3})\s*(?:-\s*day|days?)\b/i);
@@ -515,6 +520,14 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
         externalScriptCount < 18 && hasShippingPolicy
           ? `Lightweight storefront (${externalScriptCount} external JS scripts) with visible shipping policy.`
           : `Detected ${externalScriptCount} external JS scripts${!hasShippingPolicy ? " & missing shipping/tax policy page" : ""} — heavy storefront scripts and surprise checkout fees are top causes of zero-sale ad drop-offs.`,
+    },
+    {
+      label: "Tax & Duties Clarity (DDP Check)",
+      status: hasTaxDutyClarity ? "pass" : "warn",
+      effort: hasTaxDutyClarity ? "ok" : "low effort",
+      detail: hasTaxDutyClarity
+        ? "Shipping policy clearly states taxes/duties terms (DDP/tax-inclusive), reducing surprise checkout abandonment."
+        : "No clear 'Taxes & Duties Included' (DDP) wording found in /policies/shipping-policy. Surprise taxes at checkout are a top cause of cart abandonment.",
     },
   ];
 
