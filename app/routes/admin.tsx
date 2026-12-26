@@ -1,4 +1,4 @@
-import { recentPublicTotals } from "../services/acquisition.server";
+import { getUniqueCheckStats, recentPublicTotals } from "../services/acquisition.server";
 import { merchantFunnel, planCosts } from "../services/merchant-metrics";
 import { randomBytes } from "node:crypto";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
@@ -145,6 +145,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     summary: {
       prodStats,
       acquisition: await recentPublicTotals().catch(() => null),
+      uniqueCheckStats: await getUniqueCheckStats().catch(() => null),
       funnel: merchantFunnel(measured),
       costs: planCosts(measured, byShop),
       totalShops: shops.length,
@@ -466,6 +467,11 @@ export default function AdminDashboard() {
 
         <section style={{ background: "white", borderRadius: 12, padding: 16 }}>
           <h2 style={{ fontSize: 16, marginTop: 0 }}>公开页获客 · 最近 30 个 UTC 自然日</h2>
+          {summary.uniqueCheckStats && (
+            <p style={{ fontWeight: 700, color: "#0f766e", background: "#f0fdfa", border: "1px solid #99f6e4", padding: "8px 12px", borderRadius: 8, marginTop: 0 }}>
+              /check 独立访客（1 IP = 1 人，去重）：累计 {summary.uniqueCheckStats.totalUniqueIps} 人 · 今日（{summary.uniqueCheckStats.date} UTC）{summary.uniqueCheckStats.todayUniqueIps} 人
+            </p>
+          )}
           {summary.acquisition ? <div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth: 700, textAlign: "left" }}>
             <thead><tr>{["来源", "首页打开", "检测页打开", "完成检测", "新线索", "报告打开", "商店跳转"].map(label => <th key={label}>{label}</th>)}</tr></thead>
             <tbody>{summary.acquisition.map(row => <tr key={row.source}>
