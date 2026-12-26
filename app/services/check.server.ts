@@ -461,11 +461,13 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
     },
     {
       label: "Structured Data (JSON-LD)",
-      status: hasJsonLd ? "pass" : "fail",
-      effort: hasJsonLd ? "ok" : "low effort",
-      detail: hasJsonLd
-        ? `Detected ${jsonLdBlocks.length} JSON-LD block(s): ${jsonLdTypes.join(", ") || "Schema"}.`
-        : "No JSON-LD structured data detected in raw HTML. AI engines must guess your product facts.",
+      status: !hasJsonLd ? "fail" : parsedSpecNodes.productNodes > 1 ? "warn" : "pass",
+      effort: !hasJsonLd || parsedSpecNodes.productNodes > 1 ? "low effort" : "ok",
+      detail: !hasJsonLd
+        ? "No JSON-LD structured data detected in raw HTML. AI engines must guess your product facts."
+        : parsedSpecNodes.productNodes > 1
+          ? `Duplicate Product JSON-LD detected (${parsedSpecNodes.productNodes} Product nodes across ${jsonLdBlocks.length} blocks). Conflicting theme and SEO app schema can trigger Search Console errors and confuse AI crawlers.`
+          : `Detected ${jsonLdBlocks.length} JSON-LD block(s): ${jsonLdTypes.join(", ") || "Schema"}.`,
     },
     {
       label: "No-JS Price Readability",

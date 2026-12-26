@@ -539,8 +539,11 @@ export default function PublicShareableReport() {
           <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
             Want an alert if ChatGPT quotes your price wrong?
           </h2>
-          <p style={{ margin: "0 0 16px", fontSize: 14, color: "#475569" }}>
+          <p style={{ margin: "0 0 8px", fontSize: 14, color: "#475569" }}>
             Enter your email for weekly AI price-error alerts on {report.storeDomain}, or run a live check.
+          </p>
+          <p style={{ margin: "0 0 16px", fontSize: 12, color: "#64748B" }}>
+            Free evidence first—upgrade only when you want automated Price Error Guard &amp; weekly AI rank tracking. Built as a native Shopify App Embed: 0 KB storefront JS bloat and zero theme code left behind on uninstall.
           </p>
           <form
             method="post"

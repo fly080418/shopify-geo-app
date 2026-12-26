@@ -758,6 +758,17 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
               {isScanning ? "Checking…" : priceMode ? "Check price and ranking →" : "Check my AI ranking →"}
             </button>
             <p>Results may be reused for 30 minutes. Reports are accessible by link. Only enter public product details.</p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+              {[
+                "Evidence before paywall (free, no login)",
+                "Detects duplicate JSON-LD conflicts",
+                "0 KB frontend JS · zero theme remnants on uninstall",
+              ].map((badge) => (
+                <span key={badge} style={{ fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 6, background: "#F1F5F9", color: "#475569", border: "1px solid #E2E8F0" }}>
+                  ✓ {badge}
+                </span>
+              ))}
+            </div>
           </Form>
           {isScanning && (
             <div
