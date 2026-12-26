@@ -710,6 +710,7 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
             <button type="button" aria-pressed={priceMode} onClick={() => switchMode("price")}>Price check</button>
             <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>Brand mentions</button>
             <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>Return policy</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-tax-threshold-checker")}>Tax threshold</button>
           </div>
           <Form method="post" className="audit-form">
             <input type="hidden" name="intent" value="check_rank" />
