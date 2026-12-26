@@ -87,7 +87,7 @@ export const LANDING_COPY: Record<
     heroDesc: "Check what ChatGPT and Perplexity actually say about your Shopify store—whether you get recommended, if your USD price is wrong, and which sources AI cites.",
     ctaPrice: "Check a price free →",
     ctaRank: "Check AI ranking",
-    heroNote: "Free 15s check without installing · Nothing changes in your store without your approval.",
+    heroNote: "Free 15s check without installing · Detects duplicate JSON-LD conflicts · 0 KB frontend JS & zero theme remnants on uninstall.",
     proofTitle: "Price Guard",
     proofSub: "Interactive example",
     proofInit: "Initial check",
