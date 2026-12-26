@@ -9,7 +9,68 @@ export const freeTools = [
     detail: "Count exact brand mentions in a saved AI answer. A mention alone does not establish a recommendation or rank." },
   { slug: "shopify-knowledge-base-checker", title: "Shopify Knowledge Base Checker", mode: "policy",
     detail: "Compare the return window on your policy page with a published fact from Sales channels → Agentic → Knowledge base." },
+  { slug: "shopify-tax-threshold-checker", title: "Shopify Tax & VAT Threshold Checker", mode: "tax",
+    detail: "Check US state economic nexus, UK VAT, and EU IOSS thresholds before enabling Shopify tax collection—prevent surprise checkout drop-offs." },
 ] as const;
+
+export function evaluateTaxThreshold(region: string, annualSales: number, annualOrders: number) {
+  const rules: Record<string, { name: string; check: () => boolean; ruleText: string; ddp: string }> = {
+    "us-standard": {
+      name: "US Standard States (e.g. GA, IL, NC, WA)",
+      check: () => annualSales >= 100000 || annualOrders >= 200,
+      ruleText: "$100,000 sales OR 200 orders/year",
+      ddp: "Below threshold: keep tax collection OFF in Shopify Settings → Taxes to avoid scaring buyers at checkout.",
+    },
+    "us-ca": {
+      name: "California (US-CA)",
+      check: () => annualSales >= 500000,
+      ruleText: "$500,000 sales/year",
+      ddp: "Below $500k: do not collect CA sales tax yet. Keep checkout clean.",
+    },
+    "us-tx": {
+      name: "Texas (US-TX)",
+      check: () => annualSales >= 500000,
+      ruleText: "$500,000 sales/year",
+      ddp: "Below $500k: do not enable TX tax collection prematurely.",
+    },
+    "us-ny": {
+      name: "New York (US-NY)",
+      check: () => annualSales >= 500000 && annualOrders >= 100,
+      ruleText: "$500,000 sales AND 100 orders/year",
+      ddp: "Both conditions must be met; below threshold, keep NY tax collection OFF.",
+    },
+    "us-fl": {
+      name: "Florida (US-FL)",
+      check: () => annualSales >= 100000,
+      ruleText: "$100,000 sales/year (no order count trigger)",
+      ddp: "Below $100k: no FL nexus yet.",
+    },
+    "uk-vat": {
+      name: "United Kingdom (UK VAT)",
+      check: () => annualSales >= 90000,
+      ruleText: "£135 consignment rule for overseas sellers / £90k domestic threshold",
+      ddp: "For cross-border orders ≤ £135, consider DDP (Taxes & Duties Included) and state it clearly on your shipping policy.",
+    },
+    "eu-ioss": {
+      name: "European Union (EU IOSS)",
+      check: () => annualSales >= 10000,
+      ruleText: "€150 IOSS consignment rule (€10k EU-wide cross-border threshold)",
+      ddp: "Recommend DDP pricing with 'Taxes & Duties Included' in /policies/shipping-policy so AI search quotes match checkout.",
+    },
+  };
+  const r = rules[region] || rules["us-standard"];
+  const reached = r.check();
+  return {
+    reached,
+    headline: reached
+      ? `Threshold Reached (${r.name}) — Tax registration & collection likely required (${r.ruleText}).`
+      : `Below Threshold (${r.name}) — No economic nexus yet (${r.ruleText}).`,
+    action: reached
+      ? "Enable collection in Shopify Settings → Taxes and duties, and display tax-inclusive or clear tax rules before checkout."
+      : "Keep tax collection OFF for this region to prevent surprise checkout fees and cart abandonment.",
+    ddpTip: r.ddp,
+  };
+}
 
 export function compareWindows(policy: string, fact: string) {
   const days = (text: string) => [...new Set(Array.from(text.matchAll(/\b(\d{1,3})[\s-]*days?\b/gi), m => Number(m[1])))];

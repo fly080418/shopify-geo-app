@@ -431,6 +431,8 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
     /"price"\s*:\s*["']?\d+(?:\.\d{1,2})?["']?/i.test(html) ||
     /(?:\$|£|€|USD|EUR|GBP)\s?\d{1,4}(?:[.,]\d{2})/.test(html);
 
+  const externalScriptCount = (html.match(/<script\b[^>]*\bsrc\s*=/gi) || []).length;
+
   const hasAgentDiscovery =
     agentRes.ok && agentRes.text.trim().length > 30 && !/<html/i.test(agentRes.text.slice(0, 200));
 
@@ -504,6 +506,15 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
       detail: hasAgentDiscovery
         ? "Active /agents.md detected. Shopify serves this agent-facing store description natively (and /llms.txt mirrors it)."
         : "No readable /agents.md found. Shopify stores serve one automatically; custom storefronts should publish an agent-facing store description.",
+    },
+    {
+      label: "Conversion Leak & Script Bloat Check",
+      status: externalScriptCount < 18 && hasShippingPolicy ? "pass" : "warn",
+      effort: externalScriptCount < 18 && hasShippingPolicy ? "ok" : "medium effort",
+      detail:
+        externalScriptCount < 18 && hasShippingPolicy
+          ? `Lightweight storefront (${externalScriptCount} external JS scripts) with visible shipping policy.`
+          : `Detected ${externalScriptCount} external JS scripts${!hasShippingPolicy ? " & missing shipping/tax policy page" : ""} — heavy storefront scripts and surprise checkout fees are top causes of zero-sale ad drop-offs.`,
     },
   ];
 

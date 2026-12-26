@@ -38,14 +38,18 @@
 .audit-form > label { font-size: 13px; font-weight: 650; color: #e2e8f0; }
 .audit-form small { font-size: 12px; color: #94a3b8; margin-left: 5px; font-weight: 400; }
 .audit-form input[type=text],
+.audit-form input[type=number],
 .audit-form input:not([type]),
+.audit-form select,
 .audit-form textarea {
   font: inherit; font-size: 16px; font-weight: 400; margin-top: 6px; width: 100%; display: block; min-width: 0;
   border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 11px; padding: 11px 14px;
   background: rgba(2, 6, 23, 0.6); color: #f8fafc; transition: border-color .15s ease, box-shadow .15s ease;
 }
 .audit-form input[type=text]:focus,
+.audit-form input[type=number]:focus,
 .audit-form input:not([type]):focus,
+.audit-form select:focus,
 .audit-form textarea:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25); }
 .audit-form input::placeholder,
 .audit-form textarea::placeholder { color: #64748b; }
