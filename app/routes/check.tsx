@@ -1,4 +1,6 @@
 import { rankLabel } from "../services/rank-insights";
+import { LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
+import { CHECK_COPY } from "../utils/check-i18n";
 import { DEFAULT_SITE_URL } from "../services/site-url";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { countPublic } from "../services/acquisition.server";
@@ -575,6 +577,8 @@ export default function PublicAiVisibilityCheck() {
 }
 
 export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checkerPage> & { tool?: { title: string; detail: string; mode: string; slug: string } }) {
+  const [lang, setLang] = usePersistedLang();
+  const c = CHECK_COPY[lang];
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -688,35 +692,44 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
       <div className="audit-wrap">
         <header className="audit-nav">
           <Link to="/"><span>R</span>RankPulse</Link>
-          <Link to="/sample-report">Sample report ↗</Link>
-          <StoreLink url={listing} />
+          <Link to="/sample-report">{c.sampleReport}</Link>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <select
+              aria-label="Language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value as LandingLang)}
+              style={{ fontSize: 12, padding: "5px 8px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.28)", background: "rgba(15,23,42,0.85)", color: "#e2e8f0", cursor: "pointer" }}
+            >
+              {(Object.keys(LANG_LABELS) as LandingLang[]).map((l) => (
+                <option key={l} value={l}>{LANG_LABELS[l]}</option>
+              ))}
+            </select>
+            <StoreLink url={listing} />
+          </div>
         </header>
         <div className="audit-intro">
-          <div className="signal-kicker">Free Shopify check · No login</div>
+          <div className="signal-kicker">{c.kicker}</div>
           {tool && !params.has("mode") ? <><h1>{tool.title}</h1><p>{tool.detail}</p></> : <>
-          <h1>{priceMode ? "Is AI quoting the right price?" : "Does AI recommend your store?"}</h1>
-          <p>{priceMode ? "Compare a product’s USD price with the price AI gives shoppers." :
-            "See which brands appear in a shopping answer and which sources it cites."}</p></>}
+          <h1>{priceMode ? c.priceTitle : c.rankTitle}</h1>
+          <p>{priceMode ? c.priceDesc : c.rankDesc}</p></>}
           <div style={{ marginTop: 12, fontSize: 13, color: "#CBD5E1", lineHeight: 1.55 }}>
-            <strong style={{ color: "#FFFFFF" }}>Quick Answer:</strong>{" "}
-            {priceMode
-              ? "Enter your Shopify store URL, product name, and public USD price to catch whether ChatGPT or Perplexity quotes an outdated or wrong price."
-              : "Enter your Shopify store domain and a real buyer question to see your live Perplexity/ChatGPT rank, robots.txt status, No-JS price readability, and missing JSON-LD."}
+            <strong style={{ color: "#FFFFFF" }}>{c.quickAnswerLabel}</strong>{" "}
+            {priceMode ? c.quickAnswerPrice : c.quickAnswerRank}
           </div>
         </div>
         <div className="audit-panel">
           <div className="audit-modes" role="group" aria-label="Choose a check">
-            <button type="button" aria-pressed={!priceMode} onClick={() => switchMode("rank")}>AI ranking</button>
-            <button type="button" aria-pressed={priceMode} onClick={() => switchMode("price")}>Price check</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>Brand mentions</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>Return policy</button>
-            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-tax-threshold-checker")}>Tax threshold</button>
+            <button type="button" aria-pressed={!priceMode} onClick={() => switchMode("rank")}>{c.tabRank}</button>
+            <button type="button" aria-pressed={priceMode} onClick={() => switchMode("price")}>{c.tabPrice}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/ai-brand-mention-checker")}>{c.tabMention}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-knowledge-base-checker")}>{c.tabPolicy}</button>
+            <button type="button" aria-pressed={false} onClick={() => window.location.assign("/tools/shopify-tax-threshold-checker")}>{c.tabTax}</button>
           </div>
           <Form method="post" className="audit-form">
             <input type="hidden" name="intent" value="check_rank" />
             <input type="hidden" name="mode" value={priceMode ? "price" : "rank"} />
             <div className="audit-engines" role="group" aria-label="AI engine">
-              <strong>AI engine</strong>
+              <strong>{c.engineLabel}</strong>
               {(["perplexity", "chatgpt"] as const).map(eng => (
                 <label key={eng}>
                   <input type="radio" name="engine" value={eng} checked={engineInput === eng} onChange={() => setEngineInput(eng)} />
@@ -724,23 +737,23 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
                 </label>
               ))}
             </div>
-            <label>Shopify store domain
+            <label>{c.domainLabel}
               <input type="text" required name="storeDomain" maxLength={100} autoCapitalize="none" spellCheck={false}
                 value={domainInput} onChange={e => setDomainInput(e.target.value)} placeholder="yourstore.com" />
             </label>
-            {priceMode && <label>Product name and price in USD
+            {priceMode && <label>{c.productLabel}
               <input type="text" required name="sampleProduct" maxLength={100}
                 value={sampleProductInput} onChange={e => setSampleProductInput(e.target.value)} placeholder="Studio headphones $129" />
             </label>}
-            <label>Buyer question <small>Optional</small>
-              <input type="text" name="keyword" minLength={3} maxLength={80} placeholder="Leave blank to auto-detect"
+            <label>{c.questionLabel} <small>{c.optional}</small>
+              <input type="text" name="keyword" minLength={3} maxLength={80} placeholder={c.questionPlaceholder}
                 value={keywordInput} onChange={e => setKeywordInput(e.target.value)} />
             </label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: -4, marginBottom: 4 }}>
               {[
-                { label: "Best under $100", q: "best products under $100" },
-                { label: "Price & shipping check", q: "price and shipping policy" },
-                { label: "Top alternatives", q: "best alternatives and reviews" },
+                { label: c.presets[0], q: "best products under $100" },
+                { label: c.presets[1], q: "price and shipping policy" },
+                { label: c.presets[2], q: "best alternatives and reviews" },
               ].map((p) => (
                 <button
                   key={p.label}
@@ -754,17 +767,13 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
             </div>
             {!priceMode && <button type="button" className="audit-example" onClick={() => {
               setDomainInput("allbirds.com"); setKeywordInput("best merino wool running shoes");
-            }}>Try an example · allbirds.com ↗</button>}
+            }}>{c.tryExample}</button>}
             <button type="submit" className="audit-go" disabled={isSubmitting}>
-              {isScanning ? "Checking…" : priceMode ? "Check price and ranking →" : "Check my AI ranking →"}
+              {isScanning ? c.checking : priceMode ? c.submitPrice : c.submitRank}
             </button>
-            <p>Results may be reused for 30 minutes. Reports are accessible by link. Only enter public product details.</p>
+            <p>{c.footnote}</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-              {[
-                "Evidence before paywall (free, no login)",
-                "Detects duplicate JSON-LD conflicts",
-                "0 KB frontend JS · zero theme remnants on uninstall",
-              ].map((badge) => (
+              {c.badges.map((badge) => (
                 <span key={badge} style={{ fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 6, background: "#F1F5F9", color: "#475569", border: "1px solid #E2E8F0" }}>
                   ✓ {badge}
                 </span>
@@ -785,14 +794,14 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                 <span style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", display: "flex", alignItems: "center", gap: 8 }}>
                   <span className="rp-pulse-dot" style={{ width: 8, height: 8, borderRadius: 999, background: "#10B981", display: "inline-block" }} />
-                  Checking your storefront and AI results
+                  {c.scanningTitle}
                 </span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: "#047857", fontVariantNumeric: "tabular-nums" }}>
                   {scanElapsed.toFixed(1)}s
                 </span>
               </div>
               <p role="status" style={{ fontSize: 13, color: "#475569" }}>
-                Looking for a recent observation or running a new check. Results will show the engine and time.
+                {c.scanningDesc}
               </p>
             </div>
           )}
