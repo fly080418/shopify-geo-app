@@ -171,6 +171,18 @@ const REPORT_I18N: Record<
     nextBodyNoRank: string;
     nextMeta: (n: number) => string;
     comparePrice: string;
+    citedTitle: string;
+    official: string;
+    thirdParty: string;
+    outreachTitle: string;
+    outreachBody: (k: string, d: string) => string;
+    gapTitle: string;
+    ctaTitle: string;
+    ctaDesc: (d: string) => string;
+    ctaSub: string;
+    ctaBtn: string;
+    checkMyStore: string;
+    privacy: string;
   }
 > = {
   en: {
@@ -222,6 +234,18 @@ const REPORT_I18N: Record<
     nextBodyNoRank: "Review the recommended brands and compare their documented features with your catalog.",
     nextMeta: (n) => `${n} cited sources · Snapshot covers one question and engine.`,
     comparePrice: "Compare a product price →",
+    citedTitle: "Verifiable Live Observation & Cited Sources",
+    official: "✓ Official",
+    thirdParty: "⚠ 3rd-Party",
+    outreachTitle: "Off-Page Citation Outreach Template",
+    outreachBody: (k, d) => `“Hi team — we noticed AI search engines cite your guide for ‘${k}’. Could we share updated specs & live pricing for ${d} so readers get accurate info?”`,
+    gapTitle: "Key Signal Gap to Fix",
+    ctaTitle: "Want an alert if ChatGPT quotes your price wrong?",
+    ctaDesc: (d) => `Enter your email for weekly AI price-error alerts on ${d}, or run a live check.`,
+    ctaSub: "Free evidence first—upgrade only when you want automated Price Error Guard & weekly AI rank tracking. Built as a native Shopify App Embed: 0 KB storefront JS bloat and zero theme code left behind on uninstall.",
+    ctaBtn: "Send Price Alerts →",
+    checkMyStore: "Check my store →",
+    privacy: "Privacy Policy",
   },
   zh: {
     liveObs: "实时观测",
@@ -272,6 +296,18 @@ const REPORT_I18N: Record<
     nextBodyNoRank: "对比上方推荐品牌的核心卖点与自家商品页差异。",
     nextMeta: (n) => `共引用 ${n} 个来源 · 本快照仅覆盖单个提问与引擎。`,
     comparePrice: "去核验单个商品价格 →",
+    citedTitle: "可核验的实时观测与引用来源",
+    official: "✓ 官方",
+    thirdParty: "⚠ 第三方",
+    outreachTitle: "站外引用纠偏沟通模板",
+    outreachBody: (k, d) => `“你好，我们发现 AI 搜索引擎在「${k}」下引用了你们的文章。方便同步一下 ${d} 的最新商品参数与实时价格吗？方便读者看到准确信息。”`,
+    gapTitle: "核心信号缺口",
+    ctaTitle: "ChatGPT 报出错误价格时，想第一时间收到提醒？",
+    ctaDesc: (d) => `留下邮箱，接收 ${d} 的每周 AI 价格错误提醒，或立即再跑一次实时检测。`,
+    ctaSub: "先免费看证据，需要自动化价格守护与每周 AI 排名追踪时再升级。原生 Shopify App Embed：0 KB 前端 JS 负担，卸载零残留。",
+    ctaBtn: "接收价格提醒 →",
+    checkMyStore: "检测我的店铺 →",
+    privacy: "隐私政策",
   },
   ja: {
     liveObs: "リアルタイム観測",
@@ -322,6 +358,18 @@ const REPORT_I18N: Record<
     nextBodyNoRank: "推奨ブランドの特徴と自社カタログを比較してください。",
     nextMeta: (n) => `引用元 ${n} 件 · 単一クエリ・単一エンジンのスナップショット。`,
     comparePrice: "商品価格を比較する →",
+    citedTitle: "検証可能なライブ観測と引用元",
+    official: "✓ 公式",
+    thirdParty: "⚠ 外部サイト",
+    outreachTitle: "外部引用の修正依頼テンプレート",
+    outreachBody: (k, d) => `「こんにちは。AI検索が「${k}」の回答で貴サイトを参照しています。読者に正確な情報を届けるため、${d} の最新仕様と価格をご共有できますでしょうか。」`,
+    gapTitle: "修正すべき重要シグナル",
+    ctaTitle: "ChatGPT が誤った価格を提示したら通知しますか？",
+    ctaDesc: (d) => `メールアドレスを入力すると ${d} の週次 AI 価格エラー通知を受け取れます。`,
+    ctaSub: "まずは無料で証拠を確認。自動価格ガードと週次順位追跡が必要な時だけアップグレードできます。",
+    ctaBtn: "価格アラートを受け取る →",
+    checkMyStore: "自店をチェックする →",
+    privacy: "プライバシーポリシー",
   },
   de: {
     liveObs: "Live-Beobachtung",
@@ -372,6 +420,18 @@ const REPORT_I18N: Record<
     nextBodyNoRank: "Empfohlene Marken mit dem eigenen Katalog vergleichen.",
     nextMeta: (n) => `${n} zitierte Quellen · Momentaufnahme einer Anfrage.`,
     comparePrice: "Produktpreis vergleichen →",
+    citedTitle: "Nachprüfbare Live-Beobachtung & Quellen",
+    official: "✓ Offiziell",
+    thirdParty: "⚠ Drittanbieter",
+    outreachTitle: "Outreach-Vorlage für veraltete Quellen",
+    outreachBody: (k, d) => `„Hallo Team — KI-Suchmaschinen zitieren Ihren Leitfaden für ‚${k}‘. Dürfen wir aktuelle Daten & Preise für ${d} teilen?“`,
+    gapTitle: "Wichtigste Signallücke",
+    ctaTitle: "Warnung erhalten, falls ChatGPT falsche Preise nennt?",
+    ctaDesc: (d) => `E-Mail für wöchentliche AI-Preisfehler-Warnungen zu ${d} eingeben.`,
+    ctaSub: "Erst kostenlose Nachweise prüfen — Upgrade nur bei Bedarf für automatischen Price Error Guard & wöchentliches Tracking.",
+    ctaBtn: "Preiswarnungen senden →",
+    checkMyStore: "Meinen Shop prüfen →",
+    privacy: "Datenschutz",
   },
   fr: {
     liveObs: "Observation en direct",
@@ -422,6 +482,18 @@ const REPORT_I18N: Record<
     nextBodyNoRank: "Comparez les marques recommandées avec votre catalogue.",
     nextMeta: (n) => `${n} sources citées · Instantané d'une seule requête.`,
     comparePrice: "Comparer un prix produit →",
+    citedTitle: "Observation vérifiable et sources citées",
+    official: "✓ Officiel",
+    thirdParty: "⚠ Tiers",
+    outreachTitle: "Modèle de prise de contact (prix obsolète)",
+    outreachBody: (k, d) => `« Bonjour, les moteurs IA citent votre guide pour « ${k} ». Pouvons-nous vous partager les prix et fiches à jour de ${d} ? »`,
+    gapTitle: "Lacune de signal clé à corriger",
+    ctaTitle: "Être alerté si ChatGPT affiche un faux prix ?",
+    ctaDesc: (d) => `Entrez votre e-mail pour recevoir les alertes hebdomadaires sur ${d}.`,
+    ctaSub: "Preuves gratuites d'abord — passez à la version supérieure uniquement pour la surveillance automatique.",
+    ctaBtn: "Recevoir les alertes →",
+    checkMyStore: "Vérifier ma boutique →",
+    privacy: "Confidentialité",
   },
   es: {
     liveObs: "Observación en vivo",
@@ -472,6 +544,18 @@ const REPORT_I18N: Record<
     nextBodyNoRank: "Compara las marcas recomendadas con tu catálogo.",
     nextMeta: (n) => `${n} fuentes citadas · Instantánea de una sola consulta.`,
     comparePrice: "Comparar precio de producto →",
+    citedTitle: "Observación verificable y fuentes citadas",
+    official: "✓ Oficial",
+    thirdParty: "⚠ Terceros",
+    outreachTitle: "Plantilla para corregir fuentes externas",
+    outreachBody: (k, d) => `«Hola equipo: la IA cita su guía para «${k}». ¿Podemos compartir especificaciones y precios actualizados de ${d}?»`,
+    gapTitle: "Brecha de señal clave a corregir",
+    ctaTitle: "¿Recibir alertas si ChatGPT cita mal tu precio?",
+    ctaDesc: (d) => `Deja tu correo para alertas semanales de errores de precio de ${d}.`,
+    ctaSub: "Primero evidencia gratuita; actualiza solo si quieres monitoreo automático de precios y ranking IA.",
+    ctaBtn: "Enviar alertas →",
+    checkMyStore: "Revisar mi tienda →",
+    privacy: "Privacidad",
   },
 };
 
@@ -887,7 +971,7 @@ export default function PublicShareableReport() {
           {(report.summary || report.citations.length > 0) && (
             <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
-                {lang === "zh" ? "可核验的实时观测与引用来源" : "Verifiable Live Observation & Cited Sources"}
+                {r.citedTitle}
               </div>
               {report.summary && (
                 <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: report.citations.length > 0 ? 10 : 0 }}>
@@ -925,7 +1009,7 @@ export default function PublicShareableReport() {
                           gap: 5,
                         }}
                       >
-                        <span>{isOfficial ? (lang === "zh" ? "✓ 官方" : "✓ Official") : (lang === "zh" ? "⚠ 第三方" : "⚠ 3rd-Party")}</span>
+                        <span>{isOfficial ? r.official : r.thirdParty}</span>
                         <span>{host} ↗</span>
                       </a>
                     );
@@ -943,12 +1027,10 @@ export default function PublicShareableReport() {
               }) && (
                 <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 8, background: "#FFFFFF", border: "1px dashed #CBD5E1" }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: "#0F172A", marginBottom: 4 }}>
-                    {lang === "zh" ? "站外引用纠偏沟通模板" : "Off-Page Citation Outreach Template"}
+                    {r.outreachTitle}
                   </div>
                   <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.5 }}>
-                    {lang === "zh"
-                      ? `“你好，我们发现 AI 搜索引擎在「${report.keyword}」下引用了你们的文章。方便同步一下 ${report.storeDomain} 的最新商品参数与实时价格吗？方便读者看到准确信息。”`
-                      : `“Hi team — we noticed AI search engines cite your guide for ‘${report.keyword}’. Could we share updated specs & live pricing for ${report.storeDomain} so readers get accurate info?”`}
+                    {r.outreachBody(report.keyword, report.storeDomain)}
                   </div>
                 </div>
               )}
@@ -958,7 +1040,7 @@ export default function PublicShareableReport() {
           {report.gapPreview && (
             <div style={{ padding: "12px 14px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#B45309", marginBottom: 4 }}>
-                {lang === "zh" ? "核心信号缺口" : "Key Signal Gap to Fix"}
+                {r.gapTitle}
               </div>
               <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
             </div>
@@ -972,17 +1054,13 @@ export default function PublicShareableReport() {
         {/* Conversion CTA */}
         <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 26, textAlign: "center", boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
-            {lang === "zh" ? "ChatGPT 报出错误价格时，想第一时间收到提醒？" : "Want an alert if ChatGPT quotes your price wrong?"}
+            {r.ctaTitle}
           </h2>
           <p style={{ margin: "0 0 8px", fontSize: 14, color: "#475569" }}>
-            {lang === "zh"
-              ? `留下邮箱，接收 ${report.storeDomain} 的每周 AI 价格错误提醒，或立即再跑一次实时检测。`
-              : `Enter your email for weekly AI price-error alerts on ${report.storeDomain}, or run a live check.`}
+            {r.ctaDesc(report.storeDomain)}
           </p>
           <p style={{ margin: "0 0 16px", fontSize: 12, color: "#64748B" }}>
-            {lang === "zh"
-              ? "先免费看证据，需要自动化价格守护与每周 AI 排名追踪时再升级。原生 Shopify App Embed：0 KB 前端 JS 负担，卸载零残留。"
-              : "Free evidence first—upgrade only when you want automated Price Error Guard & weekly AI rank tracking. Built as a native Shopify App Embed: 0 KB storefront JS bloat and zero theme code left behind on uninstall."}
+            {r.ctaSub}
           </p>
           <form
             method="post"
@@ -1002,7 +1080,7 @@ export default function PublicShareableReport() {
               type="submit"
               style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
             >
-              {lang === "zh" ? "接收价格提醒 →" : "Send Price Alerts →"}
+              {r.ctaBtn}
             </button>
           </form>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
@@ -1010,14 +1088,14 @@ export default function PublicShareableReport() {
               to="/check?utm_source=scorecard&utm_medium=report"
               style={{ padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", fontWeight: 700, fontSize: 14, textDecoration: "none" }}
             >
-              {lang === "zh" ? "检测我的店铺 →" : "Check my store →"}
+              {r.checkMyStore}
             </Link>
             <StoreLink url={data.listing} />
             <Link
               to="/privacy"
               style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", fontWeight: 600, fontSize: 13, textDecoration: "none" }}
             >
-              {lang === "zh" ? "隐私政策" : "Privacy Policy"}
+              {r.privacy}
             </Link>
           </div>
         </div>
