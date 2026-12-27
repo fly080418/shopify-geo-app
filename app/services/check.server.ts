@@ -422,6 +422,11 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   // A. 政策事实核验（退货 / 发货政策 + 过期年份检测）
   const hasRefundPolicy = refundRes.ok && refundRes.text.length > 300;
   const hasShippingPolicy = shippingRes.ok && shippingRes.text.length > 300;
+  const hasTaxDutyClarity =
+    hasShippingPolicy &&
+    /\b(?:ddp|delivered\s+duty\s+paid|taxes?\s*(?:&|and)\s*duties?\s+included|duties?\s+included|taxes?\s+included|tax[- ]inclusive)\b/i.test(
+      shippingRes.text
+    );
   const policyText = `${refundRes.text || ""}\n${shippingRes.text || ""}`;
   const staleYearMatch = findStalePolicyYear(policyText);
   const returnDaysMatch = (refundRes.text || "").match(/\b(\d{1,3})\s*(?:-\s*day|days?)\b/i);
@@ -430,6 +435,8 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
   const hasNoJsPriceSignal =
     /"price"\s*:\s*["']?\d+(?:\.\d{1,2})?["']?/i.test(html) ||
     /(?:\$|£|€|USD|EUR|GBP)\s?\d{1,4}(?:[.,]\d{2})/.test(html);
+
+  const externalScriptCount = (html.match(/<script\b[^>]*\bsrc\s*=/gi) || []).length;
 
   const hasAgentDiscovery =
     agentRes.ok && agentRes.text.trim().length > 30 && !/<html/i.test(agentRes.text.slice(0, 200));
@@ -461,11 +468,13 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
     },
     {
       label: "Structured Data (JSON-LD)",
-      status: hasJsonLd ? "pass" : "fail",
-      effort: hasJsonLd ? "ok" : "low effort",
-      detail: hasJsonLd
-        ? `Detected ${jsonLdBlocks.length} JSON-LD block(s): ${jsonLdTypes.join(", ") || "Schema"}.`
-        : "No JSON-LD structured data detected in raw HTML. AI engines must guess your product facts.",
+      status: !hasJsonLd ? "fail" : parsedSpecNodes.productNodes > 1 ? "warn" : "pass",
+      effort: !hasJsonLd || parsedSpecNodes.productNodes > 1 ? "low effort" : "ok",
+      detail: !hasJsonLd
+        ? "No JSON-LD structured data detected in raw HTML. AI engines must guess your product facts."
+        : parsedSpecNodes.productNodes > 1
+          ? `Duplicate Product JSON-LD detected (${parsedSpecNodes.productNodes} Product nodes across ${jsonLdBlocks.length} blocks). Conflicting theme and SEO app schema can trigger Search Console errors and confuse AI crawlers.`
+          : `Detected ${jsonLdBlocks.length} JSON-LD block(s): ${jsonLdTypes.join(", ") || "Schema"}.`,
     },
     {
       label: "No-JS Price Readability",
@@ -502,6 +511,23 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
       detail: hasAgentDiscovery
         ? "Active /agents.md detected. Shopify serves this agent-facing store description natively (and /llms.txt mirrors it)."
         : "No readable /agents.md found. Shopify stores serve one automatically; custom storefronts should publish an agent-facing store description.",
+    },
+    {
+      label: "Conversion Leak & Script Bloat Check",
+      status: externalScriptCount < 18 && hasShippingPolicy ? "pass" : "warn",
+      effort: externalScriptCount < 18 && hasShippingPolicy ? "ok" : "medium effort",
+      detail:
+        externalScriptCount < 18 && hasShippingPolicy
+          ? `Lightweight storefront (${externalScriptCount} external JS scripts) with visible shipping policy.`
+          : `Detected ${externalScriptCount} external JS scripts${!hasShippingPolicy ? " & missing shipping/tax policy page" : ""} — heavy storefront scripts and surprise checkout fees are top causes of zero-sale ad drop-offs.`,
+    },
+    {
+      label: "Tax & Duties Clarity (DDP Check)",
+      status: hasTaxDutyClarity ? "pass" : "warn",
+      effort: hasTaxDutyClarity ? "ok" : "low effort",
+      detail: hasTaxDutyClarity
+        ? "Shipping policy clearly states taxes/duties terms (DDP/tax-inclusive), reducing surprise checkout abandonment."
+        : "No clear 'Taxes & Duties Included' (DDP) wording found in /policies/shipping-policy. Surprise taxes at checkout are a top cause of cart abandonment.",
     },
   ];
 
