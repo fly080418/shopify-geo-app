@@ -305,6 +305,63 @@ export default function PublicShareableReport() {
             </div>
           </div>
 
+          {/* 2-Stage Funnel Diagnosis Card */}
+          {(() => {
+            const isStageAPass = Boolean(report.rank) || report.citations.length > 0;
+            const hasPriceIssue = Boolean(report.priceAudit && report.priceAudit.status && report.priceAudit.status !== "PASS");
+            return (
+              <div
+                style={{
+                  background: "#F8FAFC",
+                  border: "1px solid #CBD5E1",
+                  borderRadius: 14,
+                  padding: "16px 18px",
+                  marginBottom: 20,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>
+                    2-Stage AI Funnel Diagnosis（两段式漏斗诊断）
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      padding: "3px 10px",
+                      borderRadius: 999,
+                      background: !isStageAPass ? "#FEE2E2" : hasPriceIssue ? "#FEF3C7" : "#DCFCE7",
+                      color: !isStageAPass ? "#991B1B" : hasPriceIssue ? "#92400E" : "#166534",
+                    }}
+                  >
+                    {!isStageAPass ? "Class A: Retrieval Gap" : hasPriceIssue ? "Class B: Citation / Price Gap" : "Funnel Healthy"}
+                  </span>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+                  <div style={{ background: "#FFFFFF", border: `1px solid ${isStageAPass ? "#A7F3D0" : "#FECACA"}`, borderRadius: 10, padding: "12px 14px" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: isStageAPass ? "#047857" : "#B91C1C" }}>
+                      Stage 1 · Retrieval Pool（检索入池）
+                    </div>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.5 }}>
+                      {isStageAPass
+                        ? "Store appears in AI results or cited sources. Retrieval pool access looks active."
+                        : "Class A issue: Not retrieved into Top 10. Don't buy PR or rewrite copy yet—check robots.txt / WAF blocks on OAI-SearchBot & PerplexityBot and raw No-JS HTML first."}
+                    </div>
+                  </div>
+                  <div style={{ background: "#FFFFFF", border: `1px solid ${!hasPriceIssue && report.rank && report.rank <= 3 ? "#A7F3D0" : "#FDE68A"}`, borderRadius: 10, padding: "12px 14px" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: !hasPriceIssue && report.rank && report.rank <= 3 ? "#047857" : "#B45309" }}>
+                      Stage 2 · Model Citation（模型引用）
+                    </div>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.5 }}>
+                      {hasPriceIssue
+                        ? `Class B issue: Price check returned ${report.priceAudit?.status}. Merge duplicate Product JSON-LD, clarify ProductGroup + hasVariant, and lock return/shipping/DDP terms.`
+                        : "Verify clean Product + Offer JSON-LD, clear variant pricing, and concise return/shipping/DDP policy facts to improve recommendation share."}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="rp-grid">
             <div>
           {/* Executive Diagnosis */}
