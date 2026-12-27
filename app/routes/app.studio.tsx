@@ -1430,7 +1430,7 @@ export default function AiImageStudioPage() {
                     ? `✓ 批量优化结果（${actionData.batchResults.length} 张主图）`
                     : `✓ Batch Results (${actionData.batchResults.length} Images)`}
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 10 }}>
                   {actionData.batchResults.map((br) => (
                     <div
                       key={br.productId}
