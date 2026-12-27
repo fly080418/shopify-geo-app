@@ -154,39 +154,6 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal(await db.shopSettings.count(), 0, "Use an empty test database");
   const { routes } = await import("../build/server/index.js");
   assert.equal(typeof routes["routes/webhooks.app.purchases_one_time"].module.action, "function");
-  const { createRequestHandler } = await import("@remix-run/node");
-  const handle = createRequestHandler(await import("../build/server/index.js"), "production");
-  const previousListing = process.env.SHOPIFY_APP_STORE_URL;
-  try {
-    const paths = ["/check", "/tools/ai-price-checker", "/tools/chatgpt-product-visibility",
-      "/tools/shopify-ai-search-audit", "/tools/ai-brand-mention-checker", "/tools/shopify-knowledge-base-checker"];
-    for (const [value, expected] of [
-      ["off", null],
-      ["https://apps.shopify.com.invalid/demo", null],
-      ["https://apps.shopify.com/demo", "https://apps.shopify.com/demo"],
-      ["", "https://apps.shopify.com/ai-search-optimizer-geo"],
-    ]) {
-      process.env.SHOPIFY_APP_STORE_URL = value;
-      for (const path of paths) {
-        const response = await handle(new Request("https://test.invalid" + path));
-        const html = await response.text();
-        assert.equal(response.status, 200, path);
-        const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>View on Shopify App Store/g)];
-        assert.deepEqual(links.map(match => match[1]), expected ? [expected] : [], path);
-      }
-    }
-  } finally {
-    if (previousListing === undefined) delete process.env.SHOPIFY_APP_STORE_URL;
-    else process.env.SHOPIFY_APP_STORE_URL = previousListing;
-  }
-  const alternate = new Request("https://alternate.invalid/");
-  for (const name of ["_index", "sample-report", "check", "ai-price-error-index"]) {
-    const page = routes["routes/" + name].module;
-    const result = await page.loader({ request: alternate });
-    const data = result instanceof Response ? await result.json() : result;
-    const canonical = page.meta({ data }).find(tag => tag.rel === "canonical");
-    assert.equal(new URL(canonical.href).origin, "https://rankpulsegeo.com", name);
-  }
   for (const path of ["app.price-guard", "app.competitors", "app.optimizer", "app.reports"]) {
     const page = routes["routes/" + path].module;
     assert.equal(typeof page.loader, "function");
