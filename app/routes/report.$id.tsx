@@ -665,7 +665,7 @@ export default function PublicShareableReport() {
 
           {/* 2-Stage Funnel Diagnosis Card */}
           {(() => {
-            const isStageAPass = Boolean(report.rank) || report.citations.length > 0;
+            const isStageAPass = Boolean(report.rank);
             const hasPriceIssue = Boolean(report.priceAudit && report.priceAudit.status && report.priceAudit.status !== "PASS");
             return (
               <div
@@ -851,8 +851,8 @@ export default function PublicShareableReport() {
             </div>
           </div>
 
-          {/* What AI Actually Told Buyers */}
-          {report.rawAnswer && (
+          {/* What AI Actually Told Buyers (only show readable prose, never raw truncated JSON) */}
+          {report.rawAnswer && !report.rawAnswer.trim().startsWith("{") && (
             <div style={{ marginBottom: 22, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
                 💬 {r.rawAnswerTitle(report.engineLabel)}
@@ -887,7 +887,7 @@ export default function PublicShareableReport() {
           {(report.summary || report.citations.length > 0) && (
             <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
-                Verifiable Live Observation &amp; Cited Sources
+                {lang === "zh" ? "可核验的实时观测与引用来源" : "Verifiable Live Observation & Cited Sources"}
               </div>
               {report.summary && (
                 <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: report.citations.length > 0 ? 10 : 0 }}>
@@ -925,7 +925,7 @@ export default function PublicShareableReport() {
                           gap: 5,
                         }}
                       >
-                        <span>{isOfficial ? "✓ Official" : "⚠ 3rd-Party"}</span>
+                        <span>{isOfficial ? (lang === "zh" ? "✓ 官方" : "✓ Official") : (lang === "zh" ? "⚠ 第三方" : "⚠ 3rd-Party")}</span>
                         <span>{host} ↗</span>
                       </a>
                     );
@@ -943,10 +943,12 @@ export default function PublicShareableReport() {
               }) && (
                 <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 8, background: "#FFFFFF", border: "1px dashed #CBD5E1" }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: "#0F172A", marginBottom: 4 }}>
-                    ✉️ Off-Page Citation Outreach Template (Pitch / Fix Stale Price)
+                    {lang === "zh" ? "站外引用纠偏沟通模板" : "Off-Page Citation Outreach Template"}
                   </div>
                   <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.5 }}>
-                    &ldquo;Hi team — we noticed AI search engines cite your guide for &lsquo;{report.keyword}&rsquo;. Could we share updated specs &amp; live pricing for {report.storeDomain} so readers get accurate info?&rdquo;
+                    {lang === "zh"
+                      ? `“你好，我们发现 AI 搜索引擎在「${report.keyword}」下引用了你们的文章。方便同步一下 ${report.storeDomain} 的最新商品参数与实时价格吗？方便读者看到准确信息。”`
+                      : `“Hi team — we noticed AI search engines cite your guide for ‘${report.keyword}’. Could we share updated specs & live pricing for ${report.storeDomain} so readers get accurate info?”`}
                   </div>
                 </div>
               )}
