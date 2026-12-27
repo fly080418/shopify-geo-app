@@ -347,7 +347,7 @@ export default function AdminDashboard() {
         style={{
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif",
           minHeight: "100vh",
-          background: "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
+          background: "radial-gradient(circle at 20% 20%, rgba(99,102,241,0.22), transparent 40%), radial-gradient(circle at 80% 80%, rgba(16,185,129,0.16), transparent 40%), #070b14",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -357,39 +357,42 @@ export default function AdminDashboard() {
         <div
           style={{
             width: "100%",
-            maxWidth: 400,
-            background: "#ffffff",
-            borderRadius: 16,
-            padding: "32px 28px",
-            boxShadow: "0 20px 50px rgba(0,0,0,0.35)",
+            maxWidth: 410,
+            background: "rgba(15, 23, 42, 0.85)",
+            border: "1px solid rgba(148, 163, 184, 0.18)",
+            borderRadius: 20,
+            padding: "34px 30px",
+            boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+            backdropFilter: "blur(12px)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
             <span
               style={{
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: "#0f172a",
+                width: 42,
+                height: 42,
+                borderRadius: 12,
+                background: "linear-gradient(135deg, #6366f1 0%, #22d3ee 100%)",
                 color: "#fff",
-                fontSize: 18,
+                fontSize: 20,
+                boxShadow: "0 0 24px rgba(99,102,241,0.45)",
               }}
             >
               🛡
             </span>
             <div>
-              <h2 style={{ margin: 0, fontSize: 18, color: "#0f172a" }}>RankPulse 管理后台</h2>
-              <div style={{ fontSize: 12, color: "#64748b" }}>风控与 AI 用量数据大盘</div>
+              <h2 style={{ margin: 0, fontSize: 19, color: "#f8fafc", letterSpacing: "-0.01em" }}>RankPulse Command</h2>
+              <div style={{ fontSize: 12, color: "#94a3b8" }}>风控与 AI 用量实时数据大盘</div>
             </div>
           </div>
-          <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.5, margin: "14px 0 18px" }}>
-            请输入服务端配置的 <code style={{ background: "#f1f5f9", padding: "2px 6px", borderRadius: 4, color: "#0f172a" }}>ADMIN_SECRET</code>（HttpOnly Cookie 鉴权，不经过 URL）。
+          <p style={{ color: "#94a3b8", fontSize: 13, lineHeight: 1.6, margin: "14px 0 20px" }}>
+            请输入服务端配置的 <code style={{ background: "rgba(99,102,241,0.18)", padding: "2px 6px", borderRadius: 5, color: "#c7d2fe" }}>ADMIN_SECRET</code>（HttpOnly Cookie 鉴权，不经过 URL）。
           </p>
           {actionData?.message && (
-            <div style={{ color: "#991b1b", background: "#fef2f2", border: "1px solid #fecaca", padding: "9px 12px", borderRadius: 8, fontSize: 12, marginBottom: 14 }}>
+            <div style={{ color: "#fca5a5", background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", padding: "10px 12px", borderRadius: 10, fontSize: 12, marginBottom: 14 }}>
               {actionData.message}
             </div>
           )}
@@ -401,9 +404,11 @@ export default function AdminDashboard() {
               placeholder="输入 ADMIN_SECRET"
               required
               style={{
-                padding: "11px 14px",
-                borderRadius: 10,
-                border: "1px solid #cbd5e1",
+                padding: "12px 14px",
+                borderRadius: 12,
+                border: "1px solid rgba(148,163,184,0.25)",
+                background: "rgba(2,6,23,0.7)",
+                color: "#f8fafc",
                 fontSize: 14,
                 outline: "none",
               }}
@@ -411,17 +416,18 @@ export default function AdminDashboard() {
             <button
               type="submit"
               style={{
-                padding: "11px 14px",
-                borderRadius: 10,
+                padding: "12px 14px",
+                borderRadius: 12,
                 border: "none",
-                background: "#0f172a",
+                background: "linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)",
                 color: "#fff",
                 fontWeight: 700,
                 fontSize: 14,
                 cursor: "pointer",
+                boxShadow: "0 8px 24px rgba(99,102,241,0.35)",
               }}
             >
-              进入数据大盘
+              进入指挥台 →
             </button>
           </Form>
         </div>
@@ -435,40 +441,44 @@ export default function AdminDashboard() {
   const numStyle: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 
   const cardStyle: React.CSSProperties = {
-    background: "#ffffff",
-    border: "1px solid #e2e8f0",
-    borderRadius: 14,
+    background: "rgba(15, 23, 42, 0.78)",
+    border: "1px solid rgba(148, 163, 184, 0.14)",
+    borderRadius: 16,
     padding: "18px 20px",
-    boxShadow: "0 1px 2px rgba(15,23,42,0.04)",
+    boxShadow: "0 8px 30px rgba(0,0,0,0.28)",
+    backdropFilter: "blur(10px)",
   };
   const sectionTitleStyle: React.CSSProperties = {
     fontSize: 15,
     fontWeight: 700,
-    color: "#0f172a",
+    color: "#f1f5f9",
     margin: 0,
+    letterSpacing: "-0.01em",
   };
   const thStyle: React.CSSProperties = {
-    padding: "10px 14px",
-    fontSize: 12,
+    padding: "11px 14px",
+    fontSize: 11,
     fontWeight: 600,
-    color: "#475569",
+    color: "#94a3b8",
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
     whiteSpace: "nowrap",
-    borderBottom: "1px solid #e2e8f0",
-    background: "#f8fafc",
+    borderBottom: "1px solid rgba(148, 163, 184, 0.14)",
+    background: "rgba(2, 6, 23, 0.45)",
   };
   const tdStyle: React.CSSProperties = {
-    padding: "11px 14px",
+    padding: "12px 14px",
     fontSize: 13,
-    color: "#0f172a",
-    borderBottom: "1px solid #f1f5f9",
+    color: "#e2e8f0",
+    borderBottom: "1px solid rgba(148, 163, 184, 0.08)",
     verticalAlign: "middle",
   };
   const planBadge = (plan: string) => {
-    const map: Record<string, { bg: string; color: string }> = {
-      SCALE: { bg: "#fef3c7", color: "#92400e" },
-      PRO: { bg: "#ede9fe", color: "#5b21b6" },
-      STARTER: { bg: "#d1fae5", color: "#065f46" },
-      FREE: { bg: "#f1f5f9", color: "#475569" },
+    const map: Record<string, { bg: string; color: string; border: string }> = {
+      SCALE: { bg: "rgba(245,158,11,0.16)", color: "#fcd34d", border: "rgba(245,158,11,0.35)" },
+      PRO: { bg: "rgba(139,92,246,0.18)", color: "#c4b5fd", border: "rgba(139,92,246,0.38)" },
+      STARTER: { bg: "rgba(16,185,129,0.16)", color: "#6ee7b7", border: "rgba(16,185,129,0.35)" },
+      FREE: { bg: "rgba(148,163,184,0.12)", color: "#cbd5e1", border: "rgba(148,163,184,0.22)" },
     };
     const st = map[plan] || map.FREE;
     return (
@@ -481,28 +491,31 @@ export default function AdminDashboard() {
           fontWeight: 700,
           background: st.bg,
           color: st.color,
+          border: `1px solid ${st.border}`,
+          letterSpacing: "0.02em",
         }}
       >
         {plan}
       </span>
     );
   };
-  const usageBar = (used: number, limit: number, color: string) => {
+  const usageBar = (used: number, limit: number, gradient: string) => {
     const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
     const danger = pct >= 90;
     return (
-      <div style={{ minWidth: 96 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4, ...numStyle }}>
-          <span style={{ fontWeight: 600, color: danger ? "#b91c1c" : "#0f172a" }}>{used}</span>
-          <span style={{ color: "#94a3b8" }}>/ {limit}</span>
+      <div style={{ minWidth: 100 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 5, ...numStyle }}>
+          <span style={{ fontWeight: 700, color: danger ? "#fca5a5" : "#f8fafc" }}>{used}</span>
+          <span style={{ color: "#64748b" }}>/ {limit}</span>
         </div>
-        <div style={{ height: 5, background: "#f1f5f9", borderRadius: 999, overflow: "hidden" }}>
+        <div style={{ height: 6, background: "rgba(148,163,184,0.14)", borderRadius: 999, overflow: "hidden" }}>
           <div
             style={{
               width: `${pct}%`,
               height: "100%",
-              background: danger ? "#ef4444" : color,
+              background: danger ? "linear-gradient(90deg, #ef4444, #f97316)" : gradient,
               borderRadius: 999,
+              boxShadow: danger ? "0 0 10px rgba(239,68,68,0.6)" : "none",
             }}
           />
         </div>
@@ -510,22 +523,36 @@ export default function AdminDashboard() {
     );
   };
 
-  const totalPlanShops = Math.max(
-    1,
-    summary.planBreakdown.FREE + summary.planBreakdown.STARTER + summary.planBreakdown.PRO + summary.planBreakdown.SCALE
-  );
+  const rawPlanTotal =
+    summary.planBreakdown.FREE + summary.planBreakdown.STARTER + summary.planBreakdown.PRO + summary.planBreakdown.SCALE;
+  const totalPlanShops = Math.max(1, rawPlanTotal);
   const planSegments = [
-    { key: "FREE", label: "Free", count: summary.planBreakdown.FREE, color: "#94a3b8" },
+    { key: "FREE", label: "Free", count: summary.planBreakdown.FREE, color: "#64748b" },
     { key: "STARTER", label: "Starter", count: summary.planBreakdown.STARTER, color: "#10b981" },
-    { key: "PRO", label: "Pro", count: summary.planBreakdown.PRO, color: "#6366f1" },
+    { key: "PRO", label: "Pro", count: summary.planBreakdown.PRO, color: "#818cf8" },
     { key: "SCALE", label: "Scale", count: summary.planBreakdown.SCALE, color: "#f59e0b" },
   ];
+
+  // 计算 SVG 环形图偏移
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  let cumulativePct = 0;
+  const donutSlices = planSegments
+    .filter((s) => s.count > 0)
+    .map((s) => {
+      const pct = s.count / totalPlanShops;
+      const dash = pct * circumference;
+      const offset = -cumulativePct * circumference;
+      cumulativePct += pct;
+      return { ...s, dash, offset };
+    });
+
   const funnelMax = Math.max(1, funnel.visits, funnel.audits, funnel.manual, funnel.subscriptions);
   const funnelSteps = [
-    { label: "打开首页", count: funnel.visits, color: "#3b82f6" },
-    { label: "完成商品诊断", count: funnel.audits, color: "#6366f1" },
-    { label: "手动优化", count: funnel.manual, color: "#8b5cf6" },
-    { label: "有效非测试订阅", count: funnel.subscriptions, color: "#10b981" },
+    { label: "打开首页", count: funnel.visits, prev: funnel.visits, gradient: "linear-gradient(90deg, #3b82f6, #22d3ee)" },
+    { label: "完成商品诊断", count: funnel.audits, prev: funnel.visits, gradient: "linear-gradient(90deg, #6366f1, #3b82f6)" },
+    { label: "手动优化", count: funnel.manual, prev: funnel.audits, gradient: "linear-gradient(90deg, #8b5cf6, #6366f1)" },
+    { label: "有效非测试订阅", count: funnel.subscriptions, prev: funnel.manual, gradient: "linear-gradient(90deg, #10b981, #34d399)" },
   ];
 
   const orBal = summary.openrouterBalance;
@@ -535,26 +562,27 @@ export default function AdminDashboard() {
     <div
       style={{
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif",
-        background: "#f1f5f9",
+        background:
+          "radial-gradient(ellipse 80% 50% at 50% -15%, rgba(99,102,241,0.22), transparent 60%), radial-gradient(ellipse 50% 40% at 95% 20%, rgba(16,185,129,0.10), transparent 55%), #070b14",
         minHeight: "100vh",
-        color: "#0f172a",
-        paddingBottom: 48,
+        color: "#e2e8f0",
+        paddingBottom: 56,
       }}
     >
-      {/* 顶部导航栏 */}
+      {/* 顶部发光导航栏 */}
       <header
         style={{
-          background: "#0f172a",
-          color: "#ffffff",
-          borderBottom: "1px solid #1e293b",
+          background: "rgba(7, 11, 20, 0.78)",
+          backdropFilter: "blur(14px)",
+          borderBottom: "1px solid rgba(148, 163, 184, 0.12)",
           position: "sticky",
           top: 0,
-          zIndex: 20,
+          zIndex: 30,
         }}
       >
         <div
           style={{
-            maxWidth: 1320,
+            maxWidth: 1360,
             margin: "0 auto",
             padding: "14px 24px",
             display: "flex",
@@ -567,24 +595,45 @@ export default function AdminDashboard() {
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: 9,
-                background: "linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)",
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background: "linear-gradient(135deg, #6366f1 0%, #22d3ee 100%)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 16,
+                fontSize: 17,
+                boxShadow: "0 0 20px rgba(99,102,241,0.45)",
               }}
             >
               🛡
             </div>
             <div>
-              <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em" }}>
-                RankPulse 数据大盘
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 16, fontWeight: 800, color: "#f8fafc", letterSpacing: "-0.02em" }}>
+                  RankPulse Command Center
+                </span>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: "#6ee7b7",
+                    background: "rgba(16,185,129,0.14)",
+                    border: "1px solid rgba(16,185,129,0.35)",
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    letterSpacing: "0.06em",
+                  }}
+                >
+                  <span style={{ width: 6, height: 6, borderRadius: 999, background: "#10b981", boxShadow: "0 0 8px #10b981" }} />
+                  LIVE
+                </span>
               </div>
-              <div style={{ fontSize: 11, color: "#94a3b8" }}>
-                站长风控 · 获客漏斗 · AI 用量与成本监控
+              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 1 }}>
+                站长风控 · 获客漏斗 · AI 算力与成本监控大盘
               </div>
             </div>
           </div>
@@ -605,9 +654,10 @@ export default function AdminDashboard() {
                   fontSize: 12,
                   fontWeight: 500,
                   textDecoration: "none",
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  background: "rgba(255,255,255,0.06)",
+                  padding: "6px 11px",
+                  borderRadius: 9,
+                  background: "rgba(148,163,184,0.08)",
+                  border: "1px solid rgba(148,163,184,0.12)",
                 }}
               >
                 {item.label}
@@ -620,11 +670,12 @@ export default function AdminDashboard() {
               style={{
                 color: "#fff",
                 fontSize: 12,
-                fontWeight: 600,
+                fontWeight: 700,
                 textDecoration: "none",
-                padding: "6px 10px",
-                borderRadius: 8,
-                background: "#4f46e5",
+                padding: "6px 12px",
+                borderRadius: 9,
+                background: "linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)",
+                boxShadow: "0 4px 14px rgba(99,102,241,0.35)",
                 marginLeft: 4,
               }}
             >
@@ -639,9 +690,10 @@ export default function AdminDashboard() {
                 fontSize: 12,
                 fontWeight: 600,
                 textDecoration: "none",
-                padding: "6px 10px",
-                borderRadius: 8,
-                border: "1px solid #334155",
+                padding: "6px 12px",
+                borderRadius: 9,
+                border: "1px solid rgba(148,163,184,0.25)",
+                background: "rgba(15,23,42,0.7)",
               }}
             >
               /agency ↗
@@ -652,9 +704,9 @@ export default function AdminDashboard() {
 
       <main
         style={{
-          maxWidth: 1320,
+          maxWidth: 1360,
           margin: "0 auto",
-          padding: "22px 24px",
+          padding: "24px 24px 0",
           display: "flex",
           flexDirection: "column",
           gap: 18,
@@ -665,9 +717,9 @@ export default function AdminDashboard() {
             style={{
               padding: "12px 16px",
               borderRadius: 12,
-              background: actionData.ok === false ? "#fef2f2" : "#ecfdf5",
-              border: `1px solid ${actionData.ok === false ? "#fecaca" : "#a7f3d0"}`,
-              color: actionData.ok === false ? "#991b1b" : "#065f46",
+              background: actionData.ok === false ? "rgba(239,68,68,0.14)" : "rgba(16,185,129,0.14)",
+              border: `1px solid ${actionData.ok === false ? "rgba(239,68,68,0.38)" : "rgba(16,185,129,0.38)"}`,
+              color: actionData.ok === false ? "#fca5a5" : "#6ee7b7",
               fontSize: 13,
               fontWeight: 600,
             }}
@@ -677,44 +729,62 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* 模型余额与算力状态栏 */}
+        {/* 模型余额与算力状态栏（顶部霓虹色条） */}
         <section
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: 12,
+            gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+            gap: 14,
           }}
         >
-          <div style={{ ...cardStyle, borderLeft: "4px solid #f59e0b", padding: "14px 16px" }}>
-            <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>近 30 天已计价成本估算</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", marginTop: 4, ...numStyle }}>
+          <div style={{ ...cardStyle, padding: "16px 18px", borderTop: "3px solid #f59e0b" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>近 30 天已计价成本估算</span>
+              <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(245,158,11,0.15)", color: "#fcd34d", fontWeight: 700 }}>USD</span>
+            </div>
+            <div style={{ fontSize: 28, fontWeight: 800, color: "#fef3c7", marginTop: 8, letterSpacing: "-0.02em", ...numStyle }}>
               ${summary.totalCost.toFixed(4)}
             </div>
-            <div style={{ fontSize: 11, color: "#92400e", marginTop: 4, ...numStyle }}>
-              未计价请求 {summary.unpriced} 次 · 日上限 {summary.dailyCap}
+            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6, ...numStyle }}>
+              未计价请求 <strong style={{ color: "#fcd34d" }}>{summary.unpriced}</strong> 次 · 日上限 {summary.dailyCap}
             </div>
           </div>
 
           <div
             style={{
               ...cardStyle,
-              borderLeft: `4px solid ${orBal ? (orLow ? "#ef4444" : "#10b981") : "#94a3b8"}`,
-              padding: "14px 16px",
+              padding: "16px 18px",
+              borderTop: `3px solid ${orBal ? (orLow ? "#ef4444" : "#10b981") : "#475569"}`,
             }}
           >
-            <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>OpenRouter 余额</div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>OpenRouter 余额</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  padding: "2px 7px",
+                  borderRadius: 999,
+                  background: orBal ? (orLow ? "rgba(239,68,68,0.18)" : "rgba(16,185,129,0.16)") : "rgba(148,163,184,0.14)",
+                  color: orBal ? (orLow ? "#fca5a5" : "#6ee7b7") : "#94a3b8",
+                  fontWeight: 700,
+                }}
+              >
+                {orBal ? (orLow ? "LOW" : "OK") : "OFF"}
+              </span>
+            </div>
             <div
               style={{
-                fontSize: 22,
+                fontSize: 28,
                 fontWeight: 800,
-                color: orBal ? (orLow ? "#b91c1c" : "#047857") : "#64748b",
-                marginTop: 4,
+                color: orBal ? (orLow ? "#fca5a5" : "#6ee7b7") : "#64748b",
+                marginTop: 8,
+                letterSpacing: "-0.02em",
                 ...numStyle,
               }}
             >
               {orBal ? `$${orBal.remainingUsd.toFixed(4)}` : "未配置"}
             </div>
-            <div style={{ fontSize: 11, color: "#64748b", marginTop: 4, ...numStyle }}>
+            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6, ...numStyle }}>
               {orBal
                 ? `已用 $${orBal.totalUsageUsd.toFixed(2)} / 总额 $${orBal.totalCreditsUsd.toFixed(2)}`
                 : "暂不可查询或未设置 KEY"}
@@ -724,17 +794,32 @@ export default function AdminDashboard() {
           <div
             style={{
               ...cardStyle,
-              borderLeft: `4px solid ${summary.deepseekBalance ? "#10b981" : "#94a3b8"}`,
-              padding: "14px 16px",
+              padding: "16px 18px",
+              borderTop: `3px solid ${summary.deepseekBalance ? "#22d3ee" : "#475569"}`,
             }}
           >
-            <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>DeepSeek 余额</div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>DeepSeek 余额</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  padding: "2px 7px",
+                  borderRadius: 999,
+                  background: summary.deepseekBalance ? "rgba(34,211,238,0.15)" : "rgba(148,163,184,0.14)",
+                  color: summary.deepseekBalance ? "#67e8f9" : "#94a3b8",
+                  fontWeight: 700,
+                }}
+              >
+                {summary.deepseekBalance ? "LIVE" : "OFF"}
+              </span>
+            </div>
             <div
               style={{
-                fontSize: 22,
+                fontSize: 28,
                 fontWeight: 800,
-                color: summary.deepseekBalance ? "#047857" : "#64748b",
-                marginTop: 4,
+                color: summary.deepseekBalance ? "#67e8f9" : "#64748b",
+                marginTop: 8,
+                letterSpacing: "-0.02em",
                 ...numStyle,
               }}
             >
@@ -742,7 +827,7 @@ export default function AdminDashboard() {
                 ? `${summary.deepseekBalance.balance} ${summary.deepseekBalance.currency}`
                 : "未配置"}
             </div>
-            <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>
+            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6 }}>
               {summary.deepseekBalance ? "API 实时返回" : "暂不可查询或未设置 KEY"}
             </div>
           </div>
@@ -750,22 +835,37 @@ export default function AdminDashboard() {
           <div
             style={{
               ...cardStyle,
-              borderLeft: `4px solid ${summary.seedreamConfigured ? "#6366f1" : "#94a3b8"}`,
-              padding: "14px 16px",
+              padding: "16px 18px",
+              borderTop: `3px solid ${summary.seedreamConfigured ? "#818cf8" : "#475569"}`,
             }}
           >
-            <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>Seedream 生图通道</div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>Seedream 生图通道</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  padding: "2px 7px",
+                  borderRadius: 999,
+                  background: summary.seedreamConfigured ? "rgba(129,140,248,0.16)" : "rgba(148,163,184,0.14)",
+                  color: summary.seedreamConfigured ? "#c7d2fe" : "#94a3b8",
+                  fontWeight: 700,
+                }}
+              >
+                {summary.seedreamConfigured ? "READY" : "OFF"}
+              </span>
+            </div>
             <div
               style={{
-                fontSize: 22,
+                fontSize: 28,
                 fontWeight: 800,
-                color: summary.seedreamConfigured ? "#4338ca" : "#64748b",
-                marginTop: 4,
+                color: summary.seedreamConfigured ? "#c7d2fe" : "#64748b",
+                marginTop: 8,
+                letterSpacing: "-0.02em",
               }}
             >
               {summary.seedreamConfigured ? "已配置" : "未配置"}
             </div>
-            <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>
+            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6 }}>
               {summary.seedreamConfigured ? "无公开余额接口，请查方舟控制台" : "未检测到 API Key"}
             </div>
           </div>
@@ -776,43 +876,59 @@ export default function AdminDashboard() {
           id="overview"
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))",
             gap: 12,
           }}
         >
           {[
-            { label: "累计店铺 / 付费订阅", value: `${summary.totalShops} / ${summary.paidShops}`, sub: `有效授权 ${summary.activeInstalls} 家` },
-            { label: "/check 独立访客", value: summary.uniqueCheckStats ? summary.uniqueCheckStats.totalUniqueIps : "—", sub: summary.uniqueCheckStats ? `今日 +${summary.uniqueCheckStats.todayUniqueIps} (${summary.uniqueCheckStats.date})` : "1 IP = 1 人去重" },
-            { label: "本期文字优化", value: summary.totalTextOps, sub: `有优化记录 ${summary.optimized} 家` },
-            { label: "本期生图积分", value: summary.totalImages, sub: `有商品记录 ${summary.checked} 家` },
-            { label: "本期 AI 联网查询", value: summary.totalQueries, sub: `AI 流量事件 ${summary.totalTraffic}` },
-            { label: "历史排名 / 幻觉告警", value: `${summary.totalRanks} / ${summary.totalAlerts}`, sub: `Waitlist 线索 ${summary.totalLeads} 条` },
+            { icon: "🏪", label: "累计店铺 / 付费订阅", value: `${summary.totalShops} / ${summary.paidShops}`, sub: `有效授权 ${summary.activeInstalls} 家`, accent: "#818cf8" },
+            { icon: "👥", label: "/check 独立访客", value: summary.uniqueCheckStats ? summary.uniqueCheckStats.totalUniqueIps : "—", sub: summary.uniqueCheckStats ? `今日 +${summary.uniqueCheckStats.todayUniqueIps} (${summary.uniqueCheckStats.date})` : "1 IP = 1 人去重", accent: "#22d3ee" },
+            { icon: "✨", label: "本期文字优化", value: summary.totalTextOps, sub: `有优化记录 ${summary.optimized} 家`, accent: "#3b82f6" },
+            { icon: "🎨", label: "本期生图积分", value: summary.totalImages, sub: `有商品记录 ${summary.checked} 家`, accent: "#a78bfa" },
+            { icon: "🌐", label: "本期 AI 联网查询", value: summary.totalQueries, sub: `AI 流量事件 ${summary.totalTraffic}`, accent: "#34d399" },
+            { icon: "🚨", label: "历史排名 / 幻觉告警", value: `${summary.totalRanks} / ${summary.totalAlerts}`, sub: `Waitlist 线索 ${summary.totalLeads} 条`, accent: "#fbbf24" },
           ].map((k) => (
-            <div key={k.label} style={{ ...cardStyle, padding: "14px 16px" }}>
-              <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>{k.label}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 6, letterSpacing: "-0.02em", ...numStyle }}>
+            <div key={k.label} style={{ ...cardStyle, padding: "15px 16px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: 8,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "rgba(148,163,184,0.1)",
+                    fontSize: 13,
+                  }}
+                >
+                  {k.icon}
+                </span>
+                <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>{k.label}</span>
+              </div>
+              <div style={{ fontSize: 25, fontWeight: 800, color: "#f8fafc", marginTop: 10, letterSpacing: "-0.02em", ...numStyle }}>
                 {k.value}
               </div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 4, ...numStyle }}>{k.sub}</div>
+              <div style={{ fontSize: 11, color: k.accent, marginTop: 5, fontWeight: 500, ...numStyle }}>{k.sub}</div>
             </div>
           ))}
         </section>
 
-        {/* 双栏核心分析：安装套餐分布 + 漏斗留存 */}
+        {/* 双栏核心可视化：SVG 环形套餐分布 + 阶梯漏斗与回访 */}
         <section
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(430px, 1fr))",
             gap: 16,
           }}
         >
-          {/* 左侧：安装与订阅概览 */}
+          {/* 左侧：安装与套餐分布 */}
           <div style={cardStyle}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <h2 style={sectionTitleStyle}>安装与套餐分布</h2>
-              <span style={{ fontSize: 12, color: "#64748b", ...numStyle }}>
+              <span style={{ fontSize: 12, color: "#94a3b8", ...numStyle }}>
                 优化店付费占比{" "}
-                <strong style={{ color: "#0f172a" }}>
+                <strong style={{ color: "#6ee7b7" }}>
                   {summary.optimized ? ((100 * summary.optimizedPaid) / summary.optimized).toFixed(1) + "%" : "暂无"}
                 </strong>
               </span>
@@ -821,95 +937,138 @@ export default function AdminDashboard() {
             {summary.prodStats && (
               <div
                 style={{
-                  background: "#eef2ff",
-                  border: "1px solid #c7d2fe",
-                  borderRadius: 10,
+                  background: "rgba(99,102,241,0.12)",
+                  border: "1px solid rgba(99,102,241,0.3)",
+                  borderRadius: 12,
                   padding: "10px 12px",
                   fontSize: 12,
-                  color: "#3730a3",
-                  marginBottom: 14,
+                  color: "#c7d2fe",
+                  marginBottom: 16,
                   ...numStyle,
                 }}
               >
-                <strong>生产库（main）</strong>：累计 {summary.prodStats.totalShops} 家 · 有效授权{" "}
+                <strong style={{ color: "#fff" }}>生产库（main）</strong>：累计 {summary.prodStats.totalShops} 家 · 有效授权{" "}
                 {summary.prodStats.activeInstalls} 家 · 付费 {summary.prodStats.paidShops} 家（Starter{" "}
                 {summary.prodStats.planBreakdown.STARTER} · Pro {summary.prodStats.planBreakdown.PRO} · Scale{" "}
                 {summary.prodStats.planBreakdown.SCALE} · Free {summary.prodStats.planBreakdown.FREE}）
               </div>
             )}
 
-            {/* 堆叠分布条 */}
-            <div style={{ display: "flex", height: 14, borderRadius: 999, overflow: "hidden", background: "#f1f5f9", marginBottom: 14 }}>
-              {planSegments.map((seg) =>
-                seg.count > 0 ? (
-                  <div
-                    key={seg.key}
-                    title={`${seg.label}: ${seg.count}`}
-                    style={{
-                      width: `${(seg.count / totalPlanShops) * 100}%`,
-                      background: seg.color,
-                    }}
+            <div style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap", marginBottom: 14 }}>
+              {/* SVG 环形图 */}
+              <div style={{ position: "relative", width: 136, height: 136, flexShrink: 0 }}>
+                <svg width="136" height="136" viewBox="0 0 136 136">
+                  <circle
+                    cx="68"
+                    cy="68"
+                    r={radius}
+                    fill="none"
+                    stroke="rgba(148,163,184,0.12)"
+                    strokeWidth="16"
                   />
-                ) : null
-              )}
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
-              {planSegments.map((seg) => (
+                  {donutSlices.map((s) => (
+                    <circle
+                      key={s.key}
+                      cx="68"
+                      cy="68"
+                      r={radius}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth="16"
+                      strokeDasharray={`${s.dash} ${circumference}`}
+                      strokeDashoffset={s.offset}
+                      transform="rotate(-90 68 68)"
+                    />
+                  ))}
+                </svg>
                 <div
-                  key={seg.key}
                   style={{
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    borderRadius: 10,
-                    padding: "8px 10px",
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#64748b" }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 999, background: seg.color }} />
-                    {seg.label}
-                  </div>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: "#0f172a", marginTop: 4, ...numStyle }}>
-                    {seg.count}
-                  </div>
+                  <span style={{ fontSize: 24, fontWeight: 800, color: "#f8fafc", ...numStyle }}>{rawPlanTotal}</span>
+                  <span style={{ fontSize: 10, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>Shops</span>
                 </div>
-              ))}
+              </div>
+
+              {/* 右侧图例与占比 */}
+              <div style={{ flex: 1, minWidth: 200, display: "flex", flexDirection: "column", gap: 10 }}>
+                {planSegments.map((seg) => {
+                  const pct = rawPlanTotal > 0 ? Math.round((seg.count / rawPlanTotal) * 100) : 0;
+                  return (
+                    <div key={seg.key}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#e2e8f0", fontWeight: 500 }}>
+                          <span style={{ width: 9, height: 9, borderRadius: 999, background: seg.color }} />
+                          {seg.label}
+                        </span>
+                        <span style={{ ...numStyle, color: "#f8fafc", fontWeight: 700 }}>
+                          {seg.count} <span style={{ color: "#64748b", fontWeight: 400 }}>({pct}%)</span>
+                        </span>
+                      </div>
+                      <div style={{ height: 5, background: "rgba(148,163,184,0.12)", borderRadius: 999, overflow: "hidden" }}>
+                        <div style={{ width: `${pct}%`, height: "100%", background: seg.color, borderRadius: 999 }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            <div style={{ display: "flex", gap: 16, fontSize: 12, color: "#475569", flexWrap: "wrap", ...numStyle }}>
-              <span>有商品记录：<strong>{summary.checked}</strong> 家</span>
-              <span>有优化记录：<strong>{summary.optimized}</strong> 家</span>
-              <span>其中当前付费：<strong>{summary.optimizedPaid}</strong> 家</span>
-            </div>
-            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 10, lineHeight: 1.5 }}>
-              按保留的商品记录和当前套餐统计，含自动优化及测试店，无法据此判断付费先后顺序。
+            <div style={{ display: "flex", gap: 16, fontSize: 12, color: "#94a3b8", flexWrap: "wrap", ...numStyle }}>
+              <span>有商品记录：<strong style={{ color: "#f8fafc" }}>{summary.checked}</strong> 家</span>
+              <span>有优化记录：<strong style={{ color: "#f8fafc" }}>{summary.optimized}</strong> 家</span>
+              <span>其中当前付费：<strong style={{ color: "#6ee7b7" }}>{summary.optimizedPaid}</strong> 家</span>
             </div>
           </div>
 
           {/* 右侧：首次观测漏斗与回访 */}
           <div style={cardStyle}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <h2 style={sectionTitleStyle}>首次观测漏斗与回访</h2>
-              <span style={{ fontSize: 11, color: "#64748b", ...numStyle }}>
-                首页→订阅 <strong style={{ color: "#0f172a" }}>{percent(funnel.subscriptions, funnel.visits)}</strong>
+              <span
+                style={{
+                  fontSize: 11,
+                  padding: "3px 9px",
+                  borderRadius: 999,
+                  background: "rgba(16,185,129,0.14)",
+                  border: "1px solid rgba(16,185,129,0.3)",
+                  color: "#6ee7b7",
+                  fontWeight: 700,
+                  ...numStyle,
+                }}
+              >
+                首页→订阅 {percent(funnel.subscriptions, funnel.visits)}
               </span>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
-              {funnelSteps.map((step) => {
-                const widthPct = Math.max(2, Math.round((step.count / funnelMax) * 100));
+            <div style={{ display: "flex", flexDirection: "column", gap: 13, marginBottom: 16 }}>
+              {funnelSteps.map((step, idx) => {
+                const widthPct = step.count > 0 ? Math.max(4, Math.round((step.count / funnelMax) * 100)) : 0;
+                const conv = idx === 0 ? "100%" : step.prev > 0 ? ((100 * step.count) / step.prev).toFixed(1) + "%" : "—";
                 return (
                   <div key={step.label}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
-                      <span style={{ color: "#334155", fontWeight: 500 }}>{step.label}</span>
-                      <span style={{ fontWeight: 700, color: "#0f172a", ...numStyle }}>{step.count}</span>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 5 }}>
+                      <span style={{ color: "#e2e8f0", fontWeight: 500 }}>
+                        <span style={{ color: "#64748b", marginRight: 6 }}>0{idx + 1}</span>
+                        {step.label}
+                      </span>
+                      <span style={{ ...numStyle }}>
+                        <strong style={{ color: "#f8fafc", marginRight: 8 }}>{step.count}</strong>
+                        <span style={{ fontSize: 11, color: "#94a3b8" }}>较上步 {conv}</span>
+                      </span>
                     </div>
-                    <div style={{ height: 10, background: "#f1f5f9", borderRadius: 999, overflow: "hidden" }}>
+                    <div style={{ height: 12, background: "rgba(148,163,184,0.12)", borderRadius: 999, overflow: "hidden" }}>
                       <div
                         style={{
-                          width: `${step.count > 0 ? widthPct : 0}%`,
+                          width: `${widthPct}%`,
                           height: "100%",
-                          background: step.color,
+                          background: step.gradient,
                           borderRadius: 999,
                         }}
                       />
@@ -920,7 +1079,17 @@ export default function AdminDashboard() {
             </div>
 
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-              <div style={{ fontSize: 12, background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", padding: "5px 10px", borderRadius: 8, ...numStyle }}>
+              <div
+                style={{
+                  fontSize: 12,
+                  background: "rgba(16,185,129,0.12)",
+                  border: "1px solid rgba(16,185,129,0.3)",
+                  color: "#6ee7b7",
+                  padding: "5px 10px",
+                  borderRadius: 9,
+                  ...numStyle,
+                }}
+              >
                 手动优化→订阅：<strong>{percent(funnel.subscriptions, funnel.manual)}</strong>
               </div>
               {funnel.retention.map((r) => (
@@ -928,19 +1097,19 @@ export default function AdminDashboard() {
                   key={r.day}
                   style={{
                     fontSize: 12,
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    color: "#334155",
+                    background: "rgba(148,163,184,0.08)",
+                    border: "1px solid rgba(148,163,184,0.16)",
+                    color: "#cbd5e1",
                     padding: "5px 10px",
-                    borderRadius: 8,
+                    borderRadius: 9,
                     ...numStyle,
                   }}
                 >
-                  D{r.day} 回访：<strong>{r.returned}/{r.eligible}</strong>（{percent(r.returned, r.eligible)}）
+                  D{r.day} 回访：<strong style={{ color: "#f8fafc" }}>{r.returned}/{r.eligible}</strong>（{percent(r.returned, r.eligible)}）
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 11, color: "#94a3b8", lineHeight: 1.5 }}>
+            <div style={{ fontSize: 11, color: "#64748b", lineHeight: 1.5 }}>
               仅按上线后首次观测时间顺序统计，含已有店铺；订阅以 Shopify 返回的有效状态为准，回访按 UTC 自然日统计。
             </div>
           </div>
@@ -956,7 +1125,7 @@ export default function AdminDashboard() {
           }}
         >
           <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
-            <div style={{ padding: "14px 18px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ padding: "15px 20px", borderBottom: "1px solid rgba(148,163,184,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h2 style={sectionTitleStyle}>公开页获客 · 近 30 UTC 日</h2>
               <span style={{ fontSize: 11, color: "#64748b" }}>按 utm_source 分组</span>
             </div>
@@ -973,11 +1142,11 @@ export default function AdminDashboard() {
                   <tbody>
                     {summary.acquisition.map((row) => (
                       <tr key={row.source}>
-                        <td style={{ ...tdStyle, fontWeight: 600 }}>{row.source}</td>
+                        <td style={{ ...tdStyle, fontWeight: 600, color: "#f8fafc" }}>{row.source}</td>
                         <td style={{ ...tdStyle, ...numStyle }}>{row.landing}</td>
                         <td style={{ ...tdStyle, ...numStyle }}>{row.checker}</td>
                         <td style={{ ...tdStyle, ...numStyle }}>{row.completed}</td>
-                        <td style={{ ...tdStyle, fontWeight: 700, color: row.leads > 0 ? "#047857" : "#0f172a", ...numStyle }}>{row.leads}</td>
+                        <td style={{ ...tdStyle, fontWeight: 700, color: row.leads > 0 ? "#6ee7b7" : "#94a3b8", ...numStyle }}>{row.leads}</td>
                         <td style={{ ...tdStyle, ...numStyle }}>{row.report}</td>
                         <td style={{ ...tdStyle, ...numStyle }}>{row.storeClicks}</td>
                       </tr>
@@ -986,12 +1155,12 @@ export default function AdminDashboard() {
                 </table>
               </div>
             ) : (
-              <div style={{ padding: 18, fontSize: 13, color: "#64748b" }}>统计暂不可用</div>
+              <div style={{ padding: 20, fontSize: 13, color: "#64748b" }}>统计暂不可用</div>
             )}
           </div>
 
           <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
-            <div style={{ padding: "14px 18px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ padding: "15px 20px", borderBottom: "1px solid rgba(148,163,184,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h2 style={sectionTitleStyle}>按套餐估算 AI 成本（USD）</h2>
               <span style={{ fontSize: 11, color: "#64748b" }}>排除白名单测试店</span>
             </div>
@@ -1012,7 +1181,7 @@ export default function AdminDashboard() {
                       <td style={{ ...tdStyle, ...numStyle }}>${row.list}</td>
                       <td style={{ ...tdStyle, ...numStyle }}>${row.cost.toFixed(4)}</td>
                       <td style={{ ...tdStyle, ...numStyle }}>{row.unpriced}</td>
-                      <td style={{ ...tdStyle, fontWeight: 700, color: row.unpriced ? "#b45309" : "#047857", ...numStyle }}>
+                      <td style={{ ...tdStyle, fontWeight: 700, color: row.unpriced ? "#fcd34d" : "#6ee7b7", ...numStyle }}>
                         {row.unpriced ? "成本不完整" : `$${(row.list - row.cost).toFixed(4)}`}
                       </td>
                     </tr>
@@ -1025,10 +1194,10 @@ export default function AdminDashboard() {
 
         {/* 商家监控与风控表 */}
         <section id="shops" style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
-          <div style={{ padding: "14px 18px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <div style={{ padding: "15px 20px", borderBottom: "1px solid rgba(148,163,184,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <div>
               <h2 style={sectionTitleStyle}>商家监控与风控</h2>
-              <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>共 {shops.length} 家有效活跃商家（已过滤测试店）</div>
+              <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>共 {shops.length} 家有效活跃商家（已过滤测试店）</div>
             </div>
           </div>
           <div style={{ overflowX: "auto" }}>
@@ -1040,7 +1209,7 @@ export default function AdminDashboard() {
                   <th style={thStyle}>文字优化</th>
                   <th style={thStyle}>生图积分</th>
                   <th style={thStyle}>联网查询</th>
-                  <th style={thStyle}>加购余额</th>
+                  <th style={thStyle}>加购</th>
                   <th style={thStyle}>30 天请求 / 失败</th>
                   <th style={thStyle}>估算成本 / 未计价</th>
                   <th style={thStyle}>队列 / 失败</th>
@@ -1050,22 +1219,22 @@ export default function AdminDashboard() {
               <tbody>
                 {shops.length === 0 ? (
                   <tr>
-                    <td colSpan={10} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8", padding: 28 }}>
+                    <td colSpan={10} style={{ ...tdStyle, textAlign: "center", color: "#64748b", padding: 30 }}>
                       暂无活跃商家记录
                     </td>
                   </tr>
                 ) : (
                   shops.map((s) => (
                     <tr key={s.shop}>
-                      <td style={{ ...tdStyle, fontWeight: 600, whiteSpace: "nowrap" }}>{s.shop}</td>
+                      <td style={{ ...tdStyle, fontWeight: 600, color: "#f8fafc", whiteSpace: "nowrap" }}>{s.shop}</td>
                       <td style={tdStyle}>{planBadge(s.plan)}</td>
-                      <td style={tdStyle}>{usageBar(s.optimizedCount, s.optimizedLimit, "#3b82f6")}</td>
-                      <td style={tdStyle}>{usageBar(s.imageGenCount, s.imageGenLimit, "#8b5cf6")}</td>
-                      <td style={tdStyle}>{usageBar(s.aiQueryCount, s.aiQueryLimit, "#10b981")}</td>
+                      <td style={tdStyle}>{usageBar(s.optimizedCount, s.optimizedLimit, "linear-gradient(90deg, #3b82f6, #22d3ee)")}</td>
+                      <td style={tdStyle}>{usageBar(s.imageGenCount, s.imageGenLimit, "linear-gradient(90deg, #8b5cf6, #c084fc)")}</td>
+                      <td style={tdStyle}>{usageBar(s.aiQueryCount, s.aiQueryLimit, "linear-gradient(90deg, #10b981, #34d399)")}</td>
                       <td style={{ ...tdStyle, ...numStyle }}>{s.extraImageCredits}</td>
                       <td style={{ ...tdStyle, whiteSpace: "nowrap", ...numStyle }}>
-                        {s.apiCalls} <span style={{ color: "#94a3b8", fontSize: 11 }}>(今 {s.todayCalls})</span> /{" "}
-                        <span style={{ color: s.apiFailures > 0 ? "#dc2626" : "#64748b", fontWeight: s.apiFailures > 0 ? 700 : 400 }}>
+                        {s.apiCalls} <span style={{ color: "#64748b", fontSize: 11 }}>(今 {s.todayCalls})</span> /{" "}
+                        <span style={{ color: s.apiFailures > 0 ? "#fca5a5" : "#64748b", fontWeight: s.apiFailures > 0 ? 700 : 400 }}>
                           {s.apiFailures}
                         </span>
                       </td>
@@ -1074,7 +1243,7 @@ export default function AdminDashboard() {
                       </td>
                       <td style={{ ...tdStyle, whiteSpace: "nowrap", ...numStyle }}>
                         {s.backlog} /{" "}
-                        <span style={{ color: s.failedJobs > 0 ? "#dc2626" : "#64748b", fontWeight: s.failedJobs > 0 ? 700 : 400 }}>
+                        <span style={{ color: s.failedJobs > 0 ? "#fca5a5" : "#64748b", fontWeight: s.failedJobs > 0 ? 700 : 400 }}>
                           {s.failedJobs}
                         </span>
                       </td>
@@ -1086,13 +1255,13 @@ export default function AdminDashboard() {
                             <button
                               type="submit"
                               style={{
-                                padding: "4px 9px",
+                                padding: "5px 10px",
                                 fontSize: 11,
                                 fontWeight: 600,
-                                borderRadius: 6,
-                                border: "1px solid #cbd5e1",
-                                background: "#fff",
-                                color: "#334155",
+                                borderRadius: 7,
+                                border: "1px solid rgba(148,163,184,0.28)",
+                                background: "rgba(30,41,59,0.8)",
+                                color: "#e2e8f0",
                                 cursor: "pointer",
                               }}
                             >
@@ -1105,13 +1274,13 @@ export default function AdminDashboard() {
                             <button
                               type="submit"
                               style={{
-                                padding: "4px 9px",
+                                padding: "5px 10px",
                                 fontSize: 11,
                                 fontWeight: 600,
-                                borderRadius: 6,
-                                border: "1px solid #fecaca",
-                                background: "#fef2f2",
-                                color: "#991b1b",
+                                borderRadius: 7,
+                                border: "1px solid rgba(239,68,68,0.4)",
+                                background: "rgba(239,68,68,0.14)",
+                                color: "#fca5a5",
                                 cursor: "pointer",
                               }}
                             >
@@ -1130,15 +1299,15 @@ export default function AdminDashboard() {
 
         {/* Waitlist 线索邮箱 */}
         <section id="leads" style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
-          <div style={{ padding: "14px 18px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ padding: "15px 20px", borderBottom: "1px solid rgba(148,163,184,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h2 style={sectionTitleStyle}>📬 公网体检 (/check) 线索邮箱（最新 50 条）</h2>
-            <a href="/check" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+            <a href="/check" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#818cf8", fontWeight: 600, textDecoration: "none" }}>
               打开体检落地页 ↗
             </a>
           </div>
           {leads.length === 0 ? (
-            <div style={{ padding: "24px 18px", fontSize: 13, color: "#64748b" }}>
-              暂无 Waitlist 邮箱线索。把 <code>/check</code> 链接分享出去后，留邮箱的商家会实时出现在这里。
+            <div style={{ padding: "24px 20px", fontSize: 13, color: "#94a3b8" }}>
+              暂无 Waitlist 邮箱线索。把 <code style={{ color: "#c7d2fe" }}>/check</code> 链接分享出去后，留邮箱的商家会实时出现在这里。
             </div>
           ) : (
             <div style={{ overflowX: "auto" }}>
@@ -1155,16 +1324,16 @@ export default function AdminDashboard() {
                 <tbody>
                   {leads.map((l) => (
                     <tr key={l.id}>
-                      <td style={{ ...tdStyle, fontWeight: 600 }}>{l.email}</td>
+                      <td style={{ ...tdStyle, fontWeight: 600, color: "#f8fafc" }}>{l.email}</td>
                       <td style={tdStyle}>{l.storeDomain}</td>
-                      <td style={{ ...tdStyle, color: "#475569" }}>{l.keyword}</td>
+                      <td style={{ ...tdStyle, color: "#94a3b8" }}>{l.keyword}</td>
                       <td style={tdStyle}>
                         {l.lastRank ? (
-                          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "#d1fae5", color: "#065f46", ...numStyle }}>
+                          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(16,185,129,0.16)", border: "1px solid rgba(16,185,129,0.35)", color: "#6ee7b7", ...numStyle }}>
                             #{l.lastRank}
                           </span>
                         ) : (
-                          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "#fef2f2", color: "#991b1b" }}>
+                          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", color: "#fca5a5" }}>
                             未上榜
                           </span>
                         )}
@@ -1184,7 +1353,7 @@ export default function AdminDashboard() {
         <section id="agencies" style={cardStyle}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <h2 style={sectionTitleStyle}>🏢 Agency 代理商账号开通与分配</h2>
-            <a href="/agency" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+            <a href="/agency" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#818cf8", fontWeight: 600, textDecoration: "none" }}>
               打开 Agency 面板 ↗
             </a>
           </div>
@@ -1195,9 +1364,9 @@ export default function AdminDashboard() {
               gap: 10,
               flexWrap: "wrap",
               alignItems: "center",
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
-              borderRadius: 10,
+              background: "rgba(2, 6, 23, 0.45)",
+              border: "1px solid rgba(148,163,184,0.14)",
+              borderRadius: 12,
               padding: 12,
               marginBottom: agencies.length > 0 ? 14 : 0,
             }}
@@ -1208,19 +1377,19 @@ export default function AdminDashboard() {
               name="agencyName"
               placeholder="代理商名称（如 Acme Commerce Agency）"
               required
-              style={{ flex: "1 1 200px", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+              style={{ flex: "1 1 200px", padding: "9px 12px", borderRadius: 9, border: "1px solid rgba(148,163,184,0.22)", fontSize: 13, background: "rgba(15,23,42,0.85)", color: "#f8fafc", outline: "none" }}
             />
             <input
               type="text"
               name="agencyShops"
               placeholder="绑定店铺域名（逗号分隔，如 store1.myshopify.com）"
               required
-              style={{ flex: "2 1 300px", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+              style={{ flex: "2 1 300px", padding: "9px 12px", borderRadius: 9, border: "1px solid rgba(148,163,184,0.22)", fontSize: 13, background: "rgba(15,23,42,0.85)", color: "#f8fafc", outline: "none" }}
             />
             <select
               name="agencyTier"
               defaultValue="STARTER"
-              style={{ padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+              style={{ padding: "9px 12px", borderRadius: 9, border: "1px solid rgba(148,163,184,0.22)", fontSize: 13, background: "rgba(15,23,42,0.85)", color: "#f8fafc" }}
             >
               <option value="STARTER">Starter ($99/mo · 5 店)</option>
               <option value="GROWTH">Growth ($199/mo · 15 店)</option>
@@ -1230,13 +1399,14 @@ export default function AdminDashboard() {
               type="submit"
               style={{
                 padding: "9px 16px",
-                borderRadius: 8,
+                borderRadius: 9,
                 border: "none",
-                background: "#0f172a",
+                background: "linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)",
                 color: "#fff",
                 fontWeight: 700,
                 fontSize: 13,
                 cursor: "pointer",
+                boxShadow: "0 4px 14px rgba(99,102,241,0.35)",
               }}
             >
               + 生成 Agency Key
@@ -1244,7 +1414,7 @@ export default function AdminDashboard() {
           </Form>
 
           {agencies.length > 0 && (
-            <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 10 }}>
+            <div style={{ overflowX: "auto", border: "1px solid rgba(148,163,184,0.14)", borderRadius: 12 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
                 <thead>
                   <tr>
@@ -1258,9 +1428,9 @@ export default function AdminDashboard() {
                 <tbody>
                   {agencies.map((a) => (
                     <tr key={a.id}>
-                      <td style={{ ...tdStyle, fontWeight: 600 }}>{a.name}</td>
-                      <td style={{ ...tdStyle, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 }}>{a.apiKeyMasked}</td>
-                      <td style={{ ...tdStyle, color: "#475569", fontSize: 12 }}>{a.shopsJson}</td>
+                      <td style={{ ...tdStyle, fontWeight: 600, color: "#f8fafc" }}>{a.name}</td>
+                      <td style={{ ...tdStyle, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12, color: "#c7d2fe" }}>{a.apiKeyMasked}</td>
+                      <td style={{ ...tdStyle, color: "#94a3b8", fontSize: 12 }}>{a.shopsJson}</td>
                       <td style={{ ...tdStyle, color: "#64748b", fontSize: 12, ...numStyle }}>{a.createdAt.slice(0, 10)}</td>
                       <td style={tdStyle}>
                         <Form
@@ -1276,13 +1446,13 @@ export default function AdminDashboard() {
                           <button
                             type="submit"
                             style={{
-                              padding: "4px 10px",
+                              padding: "5px 10px",
                               fontSize: 11,
                               fontWeight: 600,
-                              borderRadius: 6,
-                              border: "1px solid #fecaca",
-                              background: "#fef2f2",
-                              color: "#991b1b",
+                              borderRadius: 7,
+                              border: "1px solid rgba(239,68,68,0.4)",
+                              background: "rgba(239,68,68,0.14)",
+                              color: "#fca5a5",
                               cursor: "pointer",
                             }}
                           >
