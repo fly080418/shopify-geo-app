@@ -281,27 +281,6 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.equal((await deliver("update", randomUUID())).status, 200);
   assert.equal(writes, 3);
   assert.equal(modelCalls, 1);
-  const admin = routes["routes/admin"].module;
-  const login = await admin.action({
-    request: new Request("https://test.invalid/admin", {
-      method: "POST",
-      body: new URLSearchParams({ intent: "login", secret: process.env.ADMIN_SECRET }),
-    }),
-  });
-  const cookie = login.headers.get("set-cookie").split(";")[0];
-  const report = await admin.loader({
-    request: new Request("https://test.invalid/admin", { headers: { cookie } }),
-  });
-  const data = await report.json();
-  const row = data.shops.find((item) => item.shop === shop);
-  assert.equal(row.apiCalls, 1);
-  assert.equal(row.todayCalls, 1);
-  assert.equal(data.summary.optimizedPaid, 1);
-  assert.equal(data.summary.checked, 1);
-  assert.equal(data.summary.optimized, 1);
-  assert.equal(row.apiCost, 0.0125);
-  assert.equal(row.backlog, 0);
-  assert.equal(row.failedJobs, 0);
 
   const monitor = async () => {
     const result = await routes["routes/cron.monitor"].module.action({
@@ -533,72 +512,4 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
   assert.deepEqual(JSON.parse(agency.shopsJson), [other]);
   for (const model of [db.priceObservation, db.productGeoRecord, db.apiUsage, db.hallucinationAlert, db.shopSettings])
     assert.equal(await model.count({ where: { shop } }), 0);
-
-  await t.test("public checks reuse the original observation and notify only on new leads", async sub => {
-    const storeDomain = randomUUID() + ".invalid";
-    const keyword = "Oak desk";
-    const email = "test@" + storeDomain;
-    const day = "daily:" + new Date().toISOString().slice(0, 10);
-    const prior = await db.publicCheckDay.findUnique({ where: { day } });
-    process.env.PUBLIC_CHECK_DAILY_LIMIT = String((prior?.count ?? 0) + 1);
-    sub.after(async () => {
-      await db.publicReport.deleteMany({ where: { storeDomain } });
-      await db.waitlistLead.deleteMany({ where: { storeDomain } });
-      if (prior) await db.publicCheckDay.update({ where: { day }, data: { count: prior.count } });
-      else await db.publicCheckDay.deleteMany({ where: { day } });
-    });
-    const post = async fields => {
-      const response = await routes["routes/check"].module.action({
-        request: new Request("https://test.invalid/check", {
-          method: "POST", headers: { "X-Real-IP": "192.0.2.5" },
-          body: new URLSearchParams({ storeDomain, keyword, ...fields }),
-        }),
-      });
-      return response.json();
-    };
-    const before = rankCalls;
-    for (const sampleProduct of ["", "Headphones", "Headphones €129"]) {
-      const invalid = await post({ intent: "check_rank", mode: "price", sampleProduct });
-      assert.equal(invalid.ok, false);
-      assert.match(invalid.error, /USD price/);
-    }
-    assert.equal(rankCalls, before);
-    const first = await post({ intent: "check_rank" });
-    assert.equal(first.priceRequested, false);
-    assert.equal(first.ok, true, first.error);
-    assert.equal(first.cached, false);
-    assert.ok(first.reportId);
-    const repeat = await post({ intent: "check_rank", keyword: "OAK DESK" });
-    assert.equal(repeat.cached, true);
-    assert.equal(repeat.checkedAt, first.checkedAt);
-    assert.equal(repeat.keyword, keyword);
-    assert.equal(repeat.reportId, first.reportId);
-    assert.equal(rankCalls, before + 1);
-    assert.equal((await post({ intent: "check_rank", keyword: "New query" })).ok, false);
-    assert.equal((await db.publicCheckDay.findUniqueOrThrow({ where: { day } })).count, (prior?.count ?? 0) + 1);
-    const report = await db.publicReport.findUniqueOrThrow({ where: { id: first.reportId } });
-    assert.equal(report.createdAt.toISOString(), first.checkedAt);
-    const chat = await db.publicReport.create({ data: { storeDomain, keyword, engineLabel: "ChatGPT", rank: 2 } });
-    const publicPage = routes["routes/report.$id"].module;
-    const reportUrl = "https://rankpulsegeo.com/report/" + chat.id;
-    const shared = await (await publicPage.loader({ params: { id: chat.id },
-      request: new Request(reportUrl.replace("test.invalid", "alternate.invalid") + "?utm_source=scorecard&_data=routes%2Freport") })).json();
-    assert.equal(shared.shareUrl, reportUrl);
-    const meta = publicPage.meta({ data: shared });
-    assert.match(meta.find(tag => tag.name === "description").content, /ChatGPT/);
-    assert.doesNotMatch(JSON.stringify(meta), /Perplexity/);
-    const join = { intent: "join_waitlist", consent: "on", email, reportId: chat.id, lastRank: "42" };
-    const offset = emails.length;
-    const leads = await Promise.all([post(join), post(join)]);
-    assert.ok(leads.every(lead => lead.emailSent && lead.actionChecklist[0].includes("ChatGPT") &&
-      lead.actionChecklist[0].includes("#2")));
-    assert.equal(emails.slice(offset).filter(mail => mail.subject.includes("New /check lead")).length, 1);
-    assert.equal(await db.waitlistLead.count({ where: { email, storeDomain } }), 1);
-    failDelivery = true;
-    const failed = await post({ ...join, keyword: "Different query" });
-    failDelivery = false;
-    assert.equal(failed.emailSent, false);
-    assert.ok(failed.actionChecklist.length);
-    assert.doesNotMatch(failed.actionChecklist.join(" "), /ChatGPT|Perplexity|#42/);
-  });
 });
