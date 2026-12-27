@@ -529,6 +529,55 @@ export async function crawlStoreAiReadiness(domain: string): Promise<StoreCrawlR
         ? "Shipping policy clearly states taxes/duties terms (DDP/tax-inclusive), reducing surprise checkout abandonment."
         : "No clear 'Taxes & Duties Included' (DDP) wording found in /policies/shipping-policy. Surprise taxes at checkout are a top cause of cart abandonment.",
     },
+    (() => {
+      const snippet = `${metaDesc} ${html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 400)}`.slice(0, 220);
+      const hasDefPattern = /\b(is a|is an|are|designed for|built for|made for|made of|crafted from|helps you|for [a-z]+|used for|provides|includes)\b/i.test(snippet) || /(是一款|是一种|专为|适用于|采用|材质|用于)/.test(snippet);
+      return {
+        label: "Definition Opening (Cross-Encoder Signal)",
+        status: hasDefPattern && snippet.length >= 60 ? "pass" as const : "warn" as const,
+        effort: hasDefPattern && snippet.length >= 60 ? "ok" as const : "low effort" as const,
+        detail: hasDefPattern && snippet.length >= 60
+          ? "Opening text contains clear entity/use-case wording that AI cross-encoders can extract cleanly."
+          : "Opening copy lacks a clear entity/use-case sentence (first ~200 chars). Replace pure slogans with a direct 'what it is + who it is for' summary.",
+      };
+    })(),
+    (() => {
+      const anchorCount = (html.match(/<a[^>]+href=["']#[a-zA-Z0-9_-]+["']/gi) || []).length;
+      const hasTocNav = /<nav[^>]*aria-label=["'][^"']*(toc|table of contents|contents)[^"']*["']/i.test(html) || anchorCount >= 2;
+      return {
+        label: "TOC Anchor Navigation",
+        status: hasTocNav ? "pass" as const : "warn" as const,
+        effort: hasTocNav ? "ok" as const : "low effort" as const,
+        detail: hasTocNav
+          ? `Detected in-page anchor navigation (${anchorCount} anchor link(s)), helping AI jump to specs and FAQ sections.`
+          : "No in-page #anchor TOC detected. Adding jump links for specs, sizing, shipping, and FAQ improves chunk retrieval on long pages.",
+      };
+    })(),
+    (() => {
+      const hasDateModified = /"dateModified"\s*:\s*"20\d{2}/i.test(html) || /article:modified_time/i.test(html) || /\bupdated\s+(on|in)?\s*202[5-9]\b/i.test(html) || /\b202[6-9]\b/.test(html);
+      return {
+        label: "Freshness Timestamp (dateModified)",
+        status: hasDateModified ? "pass" as const : "warn" as const,
+        effort: hasDateModified ? "ok" as const : "low effort" as const,
+        detail: hasDateModified
+          ? "Detected freshness signal (dateModified / modified_time / current year reference) in HTML or JSON-LD."
+          : "No dateModified or visible current-year freshness marker found. Add dateModified in JSON-LD to avoid AI treating pages as stale.",
+      };
+    })(),
+    (() => {
+      const rawLower = html.toLowerCase();
+      const fanoutTerms = ["size", "shipping", "return", "warranty", "material"];
+      const matched = fanoutTerms.filter((t) => new RegExp(`\\b${t}\\b`, "i").test(rawLower));
+      const missing = fanoutTerms.filter((t) => !matched.includes(t));
+      return {
+        label: "Query Fan-out Attribute Coverage",
+        status: missing.length <= 1 ? "pass" as const : "warn" as const,
+        effort: missing.length <= 1 ? "ok" as const : "medium effort" as const,
+        detail: missing.length === 0
+          ? "Raw HTML covers all core buyer follow-up terms (size, shipping, return, warranty, material)."
+          : `Missing buyer follow-up attribute term(s) in raw HTML: ${missing.join(", ")} (matched: ${matched.join(", ") || "none"}).`,
+      };
+    })(),
   ];
 
   return {

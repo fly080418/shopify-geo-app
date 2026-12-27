@@ -23,44 +23,55 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return json({ authorized: false as const }, { status: 403 });
   }
 
+  const prodUrl = process.env.PROD_DATABASE_URL?.trim();
+  const shopDb = prodUrl
+    ? new PrismaClient({ datasources: { db: { url: prodUrl } } })
+    : prisma;
+
   const isTestShop = (shop: string) => /geo-test-store|staging|test-store/i.test(shop);
-  const [allShops, activeSessions] = await Promise.all([
-    prisma.shopSettings.findMany({ orderBy: { updatedAt: "desc" } }),
-    prisma.session.findMany({ select: { shop: true }, distinct: ["shop"] }).catch(() => []),
-  ]);
+  let allShops, activeSessions, totalRanks, totalTraffic, totalAlerts, totalLeads, activeInstalls, leads, agencies, products, today, usage, jobs;
+  try {
+    [allShops, activeSessions] = await Promise.all([
+      shopDb.shopSettings.findMany({ orderBy: { updatedAt: "desc" } }),
+      shopDb.session.findMany({ select: { shop: true }, distinct: ["shop"] }).catch(() => []),
+    ]);
+
+    [totalRanks, totalTraffic, totalAlerts, totalLeads, activeInstalls, leads, agencies] = await Promise.all([
+      shopDb.rankHistory.count().catch(() => 0),
+      shopDb.aiTrafficEvent.count().catch(() => 0),
+      shopDb.hallucinationAlert.count().catch(() => 0),
+      prisma.waitlistLead.count().catch(() => 0),
+      shopDb.session.count({ where: { isOnline: false } }).catch(() => 0),
+      prisma.waitlistLead.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      }).catch(() => []),
+      prisma.agencyAccount.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      }).catch(() => []),
+    ]);
+
+    const since = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+    [products, today, usage, jobs] = await Promise.all([
+      shopDb.productGeoRecord.groupBy({ by: ["shop"], _max: { lastOptimizedAt: true } }),
+      shopDb.apiUsage.groupBy({ by: ["shop"], where: { day: new Date().toISOString().slice(0, 10) },
+        _sum: { calls: true } }),
+      shopDb.apiUsage.groupBy({ by: ["shop"], where: { day: { gte: since } },
+        _sum: { calls: true, costMicros: true, failures: true, unpriced: true } }),
+      shopDb.productJob.groupBy({ by: ["shop", "state"], where: { state: { not: "done" } }, _count: true }),
+    ]);
+  } finally {
+    if (prodUrl) await shopDb.$disconnect().catch(() => {});
+  }
+
   const activeShopSet = new Set(activeSessions.map((s) => s.shop).filter((s) => !isTestShop(s)));
   const shops = allShops.filter((s) => activeShopSet.has(s.shop));
-
-  const [totalRanks, totalTraffic, totalAlerts, totalLeads, activeInstalls, leads, agencies] = await Promise.all([
-    prisma.rankHistory.count().catch(() => 0),
-    prisma.aiTrafficEvent.count().catch(() => 0),
-    prisma.hallucinationAlert.count().catch(() => 0),
-    prisma.waitlistLead.count().catch(() => 0),
-    prisma.session.count({ where: { isOnline: false } }).catch(() => 0),
-    prisma.waitlistLead.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    }).catch(() => []),
-    prisma.agencyAccount.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    }).catch(() => []),
-  ]);
 
   const totalTextOps = shops.reduce((s, x) => s + x.optimizedCount, 0);
   const totalImages = shops.reduce((s, x) => s + x.imageGenCount, 0);
   const totalQueries = shops.reduce((s, x) => s + x.aiQueryCount, 0);
   const paidShops = shops.filter((s) => s.plan !== "FREE").length;
-
-  const since = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
-  const [products, today, usage, jobs] = await Promise.all([
-    prisma.productGeoRecord.groupBy({ by: ["shop"], _max: { lastOptimizedAt: true } }),
-    prisma.apiUsage.groupBy({ by: ["shop"], where: { day: new Date().toISOString().slice(0, 10) },
-      _sum: { calls: true } }),
-    prisma.apiUsage.groupBy({ by: ["shop"], where: { day: { gte: since } },
-      _sum: { calls: true, costMicros: true, failures: true, unpriced: true } }),
-    prisma.productJob.groupBy({ by: ["shop", "state"], where: { state: { not: "done" } }, _count: true }),
-  ]);
   const checked = new Set(products.map(row => row.shop));
   const optimized = new Set(products.filter(row => row._max.lastOptimizedAt).map(row => row.shop));
   const todayCalls = new Map(today.map(row => [row.shop, row._sum.calls ?? 0]));
@@ -115,7 +126,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const unpriced = usage.reduce((v, row) => v + (row._sum.unpriced ?? 0), 0);
   const jobCounts = new Map(jobs.map(row => [row.shop + ":" + row.state, row._count]));
 
-  const prodUrl = process.env.PROD_DATABASE_URL?.trim();
   let prodStats: { totalShops: number; activeInstalls: number; paidShops: number; planBreakdown: Record<string, number> } | null = null;
   if (prodUrl) {
     const prodPrisma = new PrismaClient({ datasources: { db: { url: prodUrl } } });

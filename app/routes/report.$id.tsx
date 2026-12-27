@@ -1,6 +1,7 @@
 import { rankLabel } from "../services/rank-insights";
 import { publicSiteUrl } from "../services/site-url";
 import { useState } from "react";
+import { LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { listingUrl } from "../services/acquisition";
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -119,10 +120,451 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   });
 };
 
+const REPORT_I18N: Record<
+  LandingLang,
+  {
+    liveObs: string;
+    buyerQuery: string;
+    aiRank: string;
+    topCompetitor: string;
+    citedSources: string;
+    notInTop10: string;
+    noneDetected: string;
+    sourceWord: string;
+    sourcesWord: string;
+    funnelTitle: string;
+    classA: string;
+    classB: string;
+    healthy: string;
+    stage1Title: string;
+    stage1Pass: string;
+    stage1Fail: string;
+    stage2Title: string;
+    stage2Pass: string;
+    stage2FailPrefix: string;
+    stage2FailSuffix: string;
+    findingInvisibleTitle: string;
+    findingLowRankTitle: (r: number) => string;
+    findingTopTitle: (r: number) => string;
+    findingInvisibleBody: (e: string, k: string, d: string, c: string) => string;
+    findingLowRankBody: (e: string, k: string, d: string, c: string) => string;
+    findingTopBody: (k: string, d: string) => string;
+    priceTitle: string;
+    priceMismatch: string;
+    priceVerified: string;
+    yourPrice: string;
+    aiQuoted: (e: string) => string;
+    notStated: string;
+    answerExcerpt: string;
+    currencyNote: string;
+    top5Title: string;
+    rawAnswerTitle: (e: string) => string;
+    fixPlanTitle: (d: string) => string;
+    fix1Title: string;
+    fix1Body: string;
+    fix2Title: string;
+    fix2Body: string;
+    fix3Title: string;
+    fix3Body: string;
+    nextTitle: string;
+    nextBodyRank: string;
+    nextBodyNoRank: string;
+    nextMeta: (n: number) => string;
+    comparePrice: string;
+    citedTitle: string;
+    official: string;
+    thirdParty: string;
+    outreachTitle: string;
+    outreachBody: (k: string, d: string) => string;
+    gapTitle: string;
+    ctaTitle: string;
+    ctaDesc: (d: string) => string;
+    ctaSub: string;
+    ctaBtn: string;
+    checkMyStore: string;
+    privacy: string;
+  }
+> = {
+  en: {
+    liveObs: "Live Observation",
+    buyerQuery: "Buyer Query",
+    aiRank: "AI Rank",
+    topCompetitor: "Top Competitor",
+    citedSources: "Cited Sources",
+    notInTop10: "Not in Top 10",
+    noneDetected: "None detected",
+    sourceWord: "source",
+    sourcesWord: "sources",
+    funnelTitle: "2-Stage AI Funnel Diagnosis",
+    classA: "Class A: Retrieval Gap",
+    classB: "Class B: Citation / Price Gap",
+    healthy: "Funnel Healthy",
+    stage1Title: "Stage 1 · Retrieval Pool",
+    stage1Pass: "Store appears in AI results or cited sources. Retrieval pool access looks active.",
+    stage1Fail: "Class A issue: Not retrieved into Top 10. Don't buy PR or rewrite copy yet—check robots.txt / WAF blocks on OAI-SearchBot & PerplexityBot and raw No-JS HTML first.",
+    stage2Title: "Stage 2 · Model Citation",
+    stage2Pass: "Verify clean Product + Offer JSON-LD, clear variant pricing, and concise return/shipping/DDP policy facts to improve recommendation share.",
+    stage2FailPrefix: "Class B issue: Price check returned ",
+    stage2FailSuffix: ". Merge duplicate Product JSON-LD, clarify ProductGroup + hasVariant, and lock return/shipping/DDP terms.",
+    findingInvisibleTitle: "Key Finding: Invisible in Top 10 AI Recommendations",
+    findingLowRankTitle: (r) => `Key Finding: Ranked #${r} — Losing Top-3 AI Buyer Clicks`,
+    findingTopTitle: (r) => `Key Finding: Strong Placement (#${r}) — Guard Price & Policy Accuracy`,
+    findingInvisibleBody: (e, k, d, c) => `When shoppers ask ${e} "${k}", ${d} does not appear in the top 10. High-intent buyers are routed to ${c} instead.`,
+    findingLowRankBody: (_e, k, d, c) => `Most AI shoppers click only the top 3 answers. ${c} currently sits above ${d} for "${k}".`,
+    findingTopBody: (k, d) => `${d} is visible in the top 3 for "${k}". The main risk now is price or policy drift from stale third-party sources.`,
+    priceTitle: "AI Price Accuracy Evidence",
+    priceMismatch: "PRICE MISMATCH DETECTED",
+    priceVerified: "PRICE VERIFIED",
+    yourPrice: "Your Live Store Price",
+    aiQuoted: (e) => `What ${e} Quoted`,
+    notStated: "Not clearly stated",
+    answerExcerpt: "AI Answer Excerpt:",
+    currencyNote: "Checked against default store currency. Verify regional market pricing if using Shopify Markets.",
+    top5Title: "Top 5 Brands Currently Recommended",
+    rawAnswerTitle: (e) => `What ${e} Actually Told Buyers`,
+    fixPlanTitle: (d) => `3-Step Fix Plan for ${d}`,
+    fix1Title: "1. Expose Live No-JS Price:",
+    fix1Body: "Render product price and currency in raw HTML so AI crawlers never fall back to stale blogs.",
+    fix2Title: "2. Sync Product & Offer JSON-LD:",
+    fix2Body: "Match schema.org price, availability, and specs 1:1 with your live storefront.",
+    fix3Title: "3. Publish Clean Policy Endpoints:",
+    fix3Body: "Keep /policies/refund-policy and /policies/shipping-policy readable to prevent policy hallucinations.",
+    nextTitle: "What to check next",
+    nextBodyRank: "Review the wording and product facts in this answer before making changes.",
+    nextBodyNoRank: "Review the recommended brands and compare their documented features with your catalog.",
+    nextMeta: (n) => `${n} cited sources · Snapshot covers one question and engine.`,
+    comparePrice: "Compare a product price →",
+    citedTitle: "Verifiable Live Observation & Cited Sources",
+    official: "✓ Official",
+    thirdParty: "⚠ 3rd-Party",
+    outreachTitle: "Off-Page Citation Outreach Template",
+    outreachBody: (k, d) => `“Hi team — we noticed AI search engines cite your guide for ‘${k}’. Could we share updated specs & live pricing for ${d} so readers get accurate info?”`,
+    gapTitle: "Key Signal Gap to Fix",
+    ctaTitle: "Want an alert if ChatGPT quotes your price wrong?",
+    ctaDesc: (d) => `Enter your email for weekly AI price-error alerts on ${d}, or run a live check.`,
+    ctaSub: "Free evidence first—upgrade only when you want automated Price Error Guard & weekly AI rank tracking. Built as a native Shopify App Embed: 0 KB storefront JS bloat and zero theme code left behind on uninstall.",
+    ctaBtn: "Send Price Alerts →",
+    checkMyStore: "Check my store →",
+    privacy: "Privacy Policy",
+  },
+  zh: {
+    liveObs: "实时观测",
+    buyerQuery: "买家提问词",
+    aiRank: "AI 排名",
+    topCompetitor: "头部竞品",
+    citedSources: "引用来源",
+    notInTop10: "未进前 10",
+    noneDetected: "暂未检出",
+    sourceWord: "个来源",
+    sourcesWord: "个来源",
+    funnelTitle: "两段式 AI 漏斗诊断",
+    classA: "A 类问题：未进候选池",
+    classB: "B 类问题：引用 / 报价异常",
+    healthy: "漏斗健康",
+    stage1Title: "阶段 1 · 检索入池（能不能被抓到）",
+    stage1Pass: "店铺已出现在 AI 结果或引用来源中，检索入池通道正常。",
+    stage1Fail: "判定为 A 类问题：先别改文案/发软文，优先排查 robots.txt / Cloudflare WAF 是否拦截 OAI-SearchBot & PerplexityBot，以及无 JS 初始 HTML 里有没有商品正文和价格。",
+    stage2Title: "阶段 2 · 模型引用（抓到了愿不愿意推你）",
+    stage2Pass: "建议保持 Product + Offer 结构化数据干净唯一，写清退货/运费/DDP 政策与多变体价格，提升模型推荐权重。",
+    stage2FailPrefix: "判定为 B 类问题：AI 价格校验状态为 ",
+    stage2FailSuffix: "。说明页面已被抓到，但结构化数据打架或信息模糊，请合并重复 Schema、补齐 ProductGroup + hasVariant 并写清价格与政策。",
+    findingInvisibleTitle: "核心结论：未进入 AI 推荐前 10",
+    findingLowRankTitle: (r) => `核心结论：排名第 #${r}，错失前 3 高意向点击`,
+    findingTopTitle: (r) => `核心结论：位居前 3（#${r}），重点守住价格与政策准确性`,
+    findingInvisibleBody: (e, k, d, c) => `当买家向 ${e} 询问「${k}」时，${d} 未进入前 10，高意向流量正在流向 ${c}。常见原因是爬虫被拦、JS 渲染或缺失干净的 Product JSON-LD。`,
+    findingLowRankBody: (_e, k, d, c) => `绝大多数 AI 买家只点前 3 名推荐。目前在「${k}」上 ${c} 排在 ${d} 之前。`,
+    findingTopBody: (k, d) => `${d} 在「${k}」下已进入前 3。当前最大风险是第三方旧网页导致 AI 报出错误价格或过期退货政策。`,
+    priceTitle: "AI 价格准确性核验",
+    priceMismatch: "发现价格不一致",
+    priceVerified: "价格核验通过",
+    yourPrice: "你的店铺实时价格",
+    aiQuoted: (e) => `${e} 报出的价格`,
+    notStated: "未明确提及",
+    answerExcerpt: "AI 原始回答摘录：",
+    currencyNote: "按店铺默认币种比对；如开启 Shopify Markets 多币种，请同步核查各地区价格。",
+    top5Title: "当前 AI 推荐的前 5 个品牌",
+    rawAnswerTitle: (e) => `${e} 对买家的真实回答`,
+    fixPlanTitle: (d) => `${d} 的 3 步修复清单`,
+    fix1Title: "1. 暴露无 JS 实时价格：",
+    fix1Body: "确保商品价格和币种在原始 HTML 中直接输出，防止 AI 抓取过期第三方博客。",
+    fix2Title: "2. 统一 Product & Offer JSON-LD：",
+    fix2Body: "确保 schema.org 的价格、库存、材质/尺码参数与前端页面 1:1 一致。",
+    fix3Title: "3. 公开清晰的政策页：",
+    fix3Body: "保持 /policies/refund-policy 和 /policies/shipping-policy 可被爬虫读取，避免政策幻觉。",
+    nextTitle: "下一步建议",
+    nextBodyRank: "调整前先核对本次回答中的表述和商品参数。",
+    nextBodyNoRank: "对比上方推荐品牌的核心卖点与自家商品页差异。",
+    nextMeta: (n) => `共引用 ${n} 个来源 · 本快照仅覆盖单个提问与引擎。`,
+    comparePrice: "去核验单个商品价格 →",
+    citedTitle: "可核验的实时观测与引用来源",
+    official: "✓ 官方",
+    thirdParty: "⚠ 第三方",
+    outreachTitle: "站外引用纠偏沟通模板",
+    outreachBody: (k, d) => `“你好，我们发现 AI 搜索引擎在「${k}」下引用了你们的文章。方便同步一下 ${d} 的最新商品参数与实时价格吗？方便读者看到准确信息。”`,
+    gapTitle: "核心信号缺口",
+    ctaTitle: "ChatGPT 报出错误价格时，想第一时间收到提醒？",
+    ctaDesc: (d) => `留下邮箱，接收 ${d} 的每周 AI 价格错误提醒，或立即再跑一次实时检测。`,
+    ctaSub: "先免费看证据，需要自动化价格守护与每周 AI 排名追踪时再升级。原生 Shopify App Embed：0 KB 前端 JS 负担，卸载零残留。",
+    ctaBtn: "接收价格提醒 →",
+    checkMyStore: "检测我的店铺 →",
+    privacy: "隐私政策",
+  },
+  ja: {
+    liveObs: "リアルタイム観測",
+    buyerQuery: "検索クエリ",
+    aiRank: "AI 順位",
+    topCompetitor: "主要競合",
+    citedSources: "引用元",
+    notInTop10: "Top 10 圏外",
+    noneDetected: "検出なし",
+    sourceWord: "件",
+    sourcesWord: "件",
+    funnelTitle: "2段階 AI ファネル診断",
+    classA: "分類 A：取得漏れ",
+    classB: "分類 B：引用 / 価格不一致",
+    healthy: "ファネル正常",
+    stage1Title: "ステージ 1 · 検索プール取得",
+    stage1Pass: "AI の回答または引用元に表示されており、取得状態は良好です。",
+    stage1Fail: "分類 A：PR や文章修正より先に、robots.txt / WAF による遮断や JS 無効 HTML を確認してください。",
+    stage2Title: "ステージ 2 · モデル引用",
+    stage2Pass: "重複しない Product + Offer JSON-LD と明確な返品・配送・DDP ポリシーを維持しましょう。",
+    stage2FailPrefix: "分類 B：価格チェック結果は ",
+    stage2FailSuffix: " です。重複 Schema を統合し、ProductGroup + hasVariant とポリシーを明確化してください。",
+    findingInvisibleTitle: "主な診断結果：Top 10 圏外",
+    findingLowRankTitle: (r) => `主な診断結果：${r}位（上位3枠のクリックを損失）`,
+    findingTopTitle: (r) => `主な診断結果：上位3枠（#${r}）を維持`,
+    findingInvisibleBody: (e, k, d, c) => `${e} で「${k}」と質問した際、${d} は Top 10 に表示されず ${c} が推奨されています。`,
+    findingLowRankBody: (_e, k, d, c) => `多くの購入者は上位3件のみをクリックします。「${k}」では ${c} が ${d} より上位です。`,
+    findingTopBody: (k, d) => `${d} は「${k}」で上位3件に表示されています。今後は誤価格や古いポリシー情報の混入に注意してください。`,
+    priceTitle: "AI 価格精度エビデンス",
+    priceMismatch: "価格不一致を検出",
+    priceVerified: "価格一致を確認",
+    yourPrice: "ストアの現在価格",
+    aiQuoted: (e) => `${e} の提示価格`,
+    notStated: "明示なし",
+    answerExcerpt: "AI 回答の抜粋：",
+    currencyNote: "デフォルト通貨で検証しています。Shopify Markets 利用時は各地域の価格も確認してください。",
+    top5Title: "現在推奨されている Top 5 ブランド",
+    rawAnswerTitle: (e) => `${e} の実際の回答`,
+    fixPlanTitle: (d) => `${d} の 3 ステップ改善プラン`,
+    fix1Title: "1. 非JSでの価格表示：",
+    fix1Body: "生 HTML に価格と通貨を出力し、古い外部ブログの参照を防ぎます。",
+    fix2Title: "2. Product & Offer JSON-LD の統一：",
+    fix2Body: "価格・在庫・仕様をストア表示と 1:1 で一致させます。",
+    fix3Title: "3. ポリシーページの明確化：",
+    fix3Body: "/policies/refund-policy と /policies/shipping-policy を読み取り可能に保ちます。",
+    nextTitle: "次に確認すること",
+    nextBodyRank: "変更前にこの回答の表現と商品情報を見直してください。",
+    nextBodyNoRank: "推奨ブランドの特徴と自社カタログを比較してください。",
+    nextMeta: (n) => `引用元 ${n} 件 · 単一クエリ・単一エンジンのスナップショット。`,
+    comparePrice: "商品価格を比較する →",
+    citedTitle: "検証可能なライブ観測と引用元",
+    official: "✓ 公式",
+    thirdParty: "⚠ 外部サイト",
+    outreachTitle: "外部引用の修正依頼テンプレート",
+    outreachBody: (k, d) => `「こんにちは。AI検索が「${k}」の回答で貴サイトを参照しています。読者に正確な情報を届けるため、${d} の最新仕様と価格をご共有できますでしょうか。」`,
+    gapTitle: "修正すべき重要シグナル",
+    ctaTitle: "ChatGPT が誤った価格を提示したら通知しますか？",
+    ctaDesc: (d) => `メールアドレスを入力すると ${d} の週次 AI 価格エラー通知を受け取れます。`,
+    ctaSub: "まずは無料で証拠を確認。自動価格ガードと週次順位追跡が必要な時だけアップグレードできます。",
+    ctaBtn: "価格アラートを受け取る →",
+    checkMyStore: "自店をチェックする →",
+    privacy: "プライバシーポリシー",
+  },
+  de: {
+    liveObs: "Live-Beobachtung",
+    buyerQuery: "Käuferanfrage",
+    aiRank: "AI-Rang",
+    topCompetitor: "Top-Wettbewerber",
+    citedSources: "Zitierte Quellen",
+    notInTop10: "Nicht in Top 10",
+    noneDetected: "Keine erkannt",
+    sourceWord: "Quelle",
+    sourcesWord: "Quellen",
+    funnelTitle: "2-Stufen-AI-Funnel-Diagnose",
+    classA: "Klasse A: Abruf-Lücke",
+    classB: "Klasse B: Zitat- / Preislücke",
+    healthy: "Funnel gesund",
+    stage1Title: "Stufe 1 · Retrieval-Pool",
+    stage1Pass: "Der Shop erscheint in AI-Antworten oder zitierten Quellen.",
+    stage1Fail: "Klasse A: Erst robots.txt / WAF-Blockaden sowie Raw-HTML ohne JS prüfen.",
+    stage2Title: "Stufe 2 · Modell-Zitierung",
+    stage2Pass: "Sauberes Product + Offer JSON-LD sowie klare Richtlinien beibehalten.",
+    stage2FailPrefix: "Klasse B: Preisprüfung ergab ",
+    stage2FailSuffix: ". Doppeltes Product JSON-LD zusammenführen und Richtlinien klären.",
+    findingInvisibleTitle: "Ergebnis: Nicht in den Top-10-AI-Empfehlungen",
+    findingLowRankTitle: (r) => `Ergebnis: Rang #${r} — verliert Top-3-Klicks`,
+    findingTopTitle: (r) => `Ergebnis: Top-3-Platzierung (#${r})`,
+    findingInvisibleBody: (e, k, d, c) => `Bei „${k}“ auf ${e} erscheint ${d} nicht in den Top 10. Käufer gehen stattdessen zu ${c}.`,
+    findingLowRankBody: (_e, k, d, c) => `Die meisten Käufer klicken nur auf die Top 3. ${c} liegt bei „${k}“ vor ${d}.`,
+    findingTopBody: (k, d) => `${d} ist bei „${k}“ in den Top 3 sichtbar. Achten Sie auf Preis- und Richtlinienfehler.`,
+    priceTitle: "AI-Preisgenauigkeit",
+    priceMismatch: "PREISABWEICHUNG ERKANNT",
+    priceVerified: "PREIS BESTÄTIGT",
+    yourPrice: "Live-Shop-Preis",
+    aiQuoted: (e) => `Zitat von ${e}`,
+    notStated: "Nicht klar genannt",
+    answerExcerpt: "AI-Antwortauszug:",
+    currencyNote: "Geprüft in der Standardwährung. Bei Shopify Markets auch regionale Preise prüfen.",
+    top5Title: "Top 5 empfohlene Marken",
+    rawAnswerTitle: (e) => `Was ${e} Käufern geantwortet hat`,
+    fixPlanTitle: (d) => `3-Schritte-Plan für ${d}`,
+    fix1Title: "1. Preis ohne JS ausgeben:",
+    fix1Body: "Preis und Währung im Raw-HTML rendern.",
+    fix2Title: "2. Product & Offer JSON-LD angleichen:",
+    fix2Body: "Schema-Daten 1:1 mit dem Live-Shop abgleichen.",
+    fix3Title: "3. Klare Richtlinienseiten:",
+    fix3Body: "Rückgabe- und Versandrichtlinien für Crawler lesbar halten.",
+    nextTitle: "Nächste Schritte",
+    nextBodyRank: "Wortlaut und Produktdaten vor Änderungen prüfen.",
+    nextBodyNoRank: "Empfohlene Marken mit dem eigenen Katalog vergleichen.",
+    nextMeta: (n) => `${n} zitierte Quellen · Momentaufnahme einer Anfrage.`,
+    comparePrice: "Produktpreis vergleichen →",
+    citedTitle: "Nachprüfbare Live-Beobachtung & Quellen",
+    official: "✓ Offiziell",
+    thirdParty: "⚠ Drittanbieter",
+    outreachTitle: "Outreach-Vorlage für veraltete Quellen",
+    outreachBody: (k, d) => `„Hallo Team — KI-Suchmaschinen zitieren Ihren Leitfaden für ‚${k}‘. Dürfen wir aktuelle Daten & Preise für ${d} teilen?“`,
+    gapTitle: "Wichtigste Signallücke",
+    ctaTitle: "Warnung erhalten, falls ChatGPT falsche Preise nennt?",
+    ctaDesc: (d) => `E-Mail für wöchentliche AI-Preisfehler-Warnungen zu ${d} eingeben.`,
+    ctaSub: "Erst kostenlose Nachweise prüfen — Upgrade nur bei Bedarf für automatischen Price Error Guard & wöchentliches Tracking.",
+    ctaBtn: "Preiswarnungen senden →",
+    checkMyStore: "Meinen Shop prüfen →",
+    privacy: "Datenschutz",
+  },
+  fr: {
+    liveObs: "Observation en direct",
+    buyerQuery: "Requête acheteur",
+    aiRank: "Rang IA",
+    topCompetitor: "Concurrent principal",
+    citedSources: "Sources citées",
+    notInTop10: "Hors Top 10",
+    noneDetected: "Aucune détectée",
+    sourceWord: "source",
+    sourcesWord: "sources",
+    funnelTitle: "Diagnostic d'entonnoir IA en 2 étapes",
+    classA: "Classe A : Échec d'indexation",
+    classB: "Classe B : Citation / Prix",
+    healthy: "Entonnoir sain",
+    stage1Title: "Étape 1 · Pool de recherche",
+    stage1Pass: "La boutique apparaît dans les réponses ou les sources citées.",
+    stage1Fail: "Classe A : Vérifiez d'abord robots.txt / WAF et le HTML brut sans JS.",
+    stage2Title: "Étape 2 · Citation du modèle",
+    stage2Pass: "Maintenez un JSON-LD Product + Offer propre et des politiques claires.",
+    stage2FailPrefix: "Classe B : Vérification prix ",
+    stage2FailSuffix: ". Fusionnez les schémas en double et clarifiez les politiques.",
+    findingInvisibleTitle: "Constat : Absent du Top 10 IA",
+    findingLowRankTitle: (r) => `Constat : Classé #${r} — perte de clics Top 3`,
+    findingTopTitle: (r) => `Constat : Top 3 (#${r}) — protégez vos prix`,
+    findingInvisibleBody: (e, k, d, c) => `Pour « ${k} » sur ${e}, ${d} n'apparaît pas dans le Top 10; le trafic va vers ${c}.`,
+    findingLowRankBody: (_e, k, d, c) => `La plupart des acheteurs cliquent sur le Top 3. ${c} devance ${d} pour « ${k} ».`,
+    findingTopBody: (k, d) => `${d} est dans le Top 3 pour « ${k} ». Surveillez les écarts de prix ou de politiques.`,
+    priceTitle: "Preuve de précision des prix IA",
+    priceMismatch: "ÉCART DE PRIX DÉTECTÉ",
+    priceVerified: "PRIX VÉRIFIÉ",
+    yourPrice: "Votre prix en direct",
+    aiQuoted: (e) => `Prix cité par ${e}`,
+    notStated: "Non précisé",
+    answerExcerpt: "Extrait de réponse IA :",
+    currencyNote: "Vérifié dans la devise par défaut. Vérifiez aussi vos marchés régionaux.",
+    top5Title: "Top 5 des marques recommandées",
+    rawAnswerTitle: (e) => `Ce que ${e} a répondu aux acheteurs`,
+    fixPlanTitle: (d) => `Plan en 3 étapes pour ${d}`,
+    fix1Title: "1. Exposer le prix sans JS :",
+    fix1Body: "Afficher le prix et la devise dans le HTML brut.",
+    fix2Title: "2. Synchroniser Product & Offer JSON-LD :",
+    fix2Body: "Aligner le schema.org 1:1 avec votre boutique.",
+    fix3Title: "3. Publier des politiques claires :",
+    fix3Body: "Garder /policies/refund-policy et /policies/shipping-policy lisibles.",
+    nextTitle: "À vérifier ensuite",
+    nextBodyRank: "Relisez les détails produits avant toute modification.",
+    nextBodyNoRank: "Comparez les marques recommandées avec votre catalogue.",
+    nextMeta: (n) => `${n} sources citées · Instantané d'une seule requête.`,
+    comparePrice: "Comparer un prix produit →",
+    citedTitle: "Observation vérifiable et sources citées",
+    official: "✓ Officiel",
+    thirdParty: "⚠ Tiers",
+    outreachTitle: "Modèle de prise de contact (prix obsolète)",
+    outreachBody: (k, d) => `« Bonjour, les moteurs IA citent votre guide pour « ${k} ». Pouvons-nous vous partager les prix et fiches à jour de ${d} ? »`,
+    gapTitle: "Lacune de signal clé à corriger",
+    ctaTitle: "Être alerté si ChatGPT affiche un faux prix ?",
+    ctaDesc: (d) => `Entrez votre e-mail pour recevoir les alertes hebdomadaires sur ${d}.`,
+    ctaSub: "Preuves gratuites d'abord — passez à la version supérieure uniquement pour la surveillance automatique.",
+    ctaBtn: "Recevoir les alertes →",
+    checkMyStore: "Vérifier ma boutique →",
+    privacy: "Confidentialité",
+  },
+  es: {
+    liveObs: "Observación en vivo",
+    buyerQuery: "Consulta del comprador",
+    aiRank: "Ranking IA",
+    topCompetitor: "Competidor principal",
+    citedSources: "Fuentes citadas",
+    notInTop10: "Fuera del Top 10",
+    noneDetected: "Ninguno detectado",
+    sourceWord: "fuente",
+    sourcesWord: "fuentes",
+    funnelTitle: "Diagnóstico de embudo IA en 2 etapas",
+    classA: "Clase A: Brecha de rastreo",
+    classB: "Clase B: Cita / Precio",
+    healthy: "Embudo saludable",
+    stage1Title: "Etapa 1 · Pool de recuperación",
+    stage1Pass: "La tienda aparece en las respuestas IA o en las fuentes citadas.",
+    stage1Fail: "Clase A: Revisa primero bloqueos robots.txt / WAF y el HTML sin JS.",
+    stage2Title: "Etapa 2 · Citación del modelo",
+    stage2Pass: "Mantén un JSON-LD Product + Offer limpio y políticas claras.",
+    stage2FailPrefix: "Clase B: Verificación de precio ",
+    stage2FailSuffix: ". Fusiona los schemas duplicados y aclara las políticas.",
+    findingInvisibleTitle: "Hallazgo: Fuera del Top 10 de IA",
+    findingLowRankTitle: (r) => `Hallazgo: Puesto #${r} — perdiendo clics del Top 3`,
+    findingTopTitle: (r) => `Hallazgo: Top 3 (#${r}) — protege tus precios`,
+    findingInvisibleBody: (e, k, d, c) => `Para "${k}" en ${e}, ${d} no aparece en el Top 10 y el tráfico va a ${c}.`,
+    findingLowRankBody: (_e, k, d, c) => `La mayoría hace clic en el Top 3. ${c} supera a ${d} en "${k}".`,
+    findingTopBody: (k, d) => `${d} está en el Top 3 para "${k}". Vigila posibles errores de precio o políticas.`,
+    priceTitle: "Evidencia de precisión de precios IA",
+    priceMismatch: "DESAJUSTE DE PRECIO",
+    priceVerified: "PRECIO VERIFICADO",
+    yourPrice: "Tu precio actual",
+    aiQuoted: (e) => `Precio citado por ${e}`,
+    notStated: "No indicado",
+    answerExcerpt: "Extracto de la respuesta IA:",
+    currencyNote: "Verificado en la moneda predeterminada. Revisa también Shopify Markets.",
+    top5Title: "Top 5 marcas recomendadas",
+    rawAnswerTitle: (e) => `Qué dijo ${e} a los compradores`,
+    fixPlanTitle: (d) => `Plan de 3 pasos para ${d}`,
+    fix1Title: "1. Exponer precio sin JS:",
+    fix1Body: "Renderiza precio y moneda en el HTML sin JavaScript.",
+    fix2Title: "2. Sincronizar Product & Offer JSON-LD:",
+    fix2Body: "Alinea el schema.org 1:1 con tu tienda.",
+    fix3Title: "3. Publicar políticas claras:",
+    fix3Body: "Mantén legibles /policies/refund-policy y /policies/shipping-policy.",
+    nextTitle: "Qué revisar ahora",
+    nextBodyRank: "Revisa el texto y los datos del producto antes de editar.",
+    nextBodyNoRank: "Compara las marcas recomendadas con tu catálogo.",
+    nextMeta: (n) => `${n} fuentes citadas · Instantánea de una sola consulta.`,
+    comparePrice: "Comparar precio de producto →",
+    citedTitle: "Observación verificable y fuentes citadas",
+    official: "✓ Oficial",
+    thirdParty: "⚠ Terceros",
+    outreachTitle: "Plantilla para corregir fuentes externas",
+    outreachBody: (k, d) => `«Hola equipo: la IA cita su guía para «${k}». ¿Podemos compartir especificaciones y precios actualizados de ${d}?»`,
+    gapTitle: "Brecha de señal clave a corregir",
+    ctaTitle: "¿Recibir alertas si ChatGPT cita mal tu precio?",
+    ctaDesc: (d) => `Deja tu correo para alertas semanales de errores de precio de ${d}.`,
+    ctaSub: "Primero evidencia gratuita; actualiza solo si quieres monitoreo automático de precios y ranking IA.",
+    ctaBtn: "Enviar alertas →",
+    checkMyStore: "Revisar mi tienda →",
+    privacy: "Privacidad",
+  },
+};
+
 export default function PublicShareableReport() {
   const data = useLoaderData<typeof loader>();
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
+  const [lang, setLang] = usePersistedLang();
+  const r = REPORT_I18N[lang];
 
   if (!data.found) {
     return (
@@ -229,11 +671,11 @@ export default function PublicShareableReport() {
           <div style={{ background: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)", padding: "26px 28px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14 }}>
             <div>
               <div style={{ fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>
-                Live Observation · {report.engineLabel} · {report.createdAt.slice(0, 16).replace("T", " ")} UTC
+                {r.liveObs} · {report.engineLabel} · {report.createdAt.slice(0, 16).replace("T", " ")} UTC
               </div>
               <h1 style={{ margin: "6px 0 6px", fontSize: 30, fontWeight: 900, letterSpacing: "-0.03em", color: "#FFFFFF" }}>{report.storeDomain}</h1>
               <div style={{ fontSize: 14, color: "#CBD5E1" }}>
-                Buyer Query: <strong style={{ color: "#FFFFFF" }}>&ldquo;{report.keyword}&rdquo;</strong>
+                {r.buyerQuery}: <strong style={{ color: "#FFFFFF" }}>&ldquo;{report.keyword}&rdquo;</strong>
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
@@ -286,24 +728,100 @@ export default function PublicShareableReport() {
           {/* KPI Strip */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 20 }}>
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>AI Rank</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>{r.aiRank}</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: report.rank ? "#047857" : "#DC2626", marginTop: 4 }}>
-                {report.rank ? `#${report.rank} in Top 10` : "Not in Top 10"}
+                {report.rank ? `#${report.rank} / Top 10` : r.notInTop10}
               </div>
             </div>
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Top Competitor</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>{r.topCompetitor}</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: "#0F172A", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {report.top3[0]?.brand || "None detected"}
+                {report.top3[0]?.brand || r.noneDetected}
               </div>
             </div>
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Cited Sources</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>{r.citedSources}</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>
-                {report.citations.length} {report.citations.length === 1 ? "source" : "sources"}
+                {report.citations.length} {report.citations.length === 1 ? r.sourceWord : r.sourcesWord}
               </div>
             </div>
           </div>
+
+          {/* 2-Stage Funnel Diagnosis Card */}
+          {(() => {
+            const isStageAPass = Boolean(report.rank);
+            const hasPriceIssue = Boolean(report.priceAudit && report.priceAudit.status && report.priceAudit.status !== "PASS");
+            return (
+              <div
+                style={{
+                  background: "#F8FAFC",
+                  border: "1px solid #CBD5E1",
+                  borderRadius: 14,
+                  padding: "16px 18px",
+                  marginBottom: 20,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>{r.funnelTitle}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <select
+                      value={lang}
+                      onChange={(e) => setLang(e.target.value as LandingLang)}
+                      aria-label="Language"
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: "3px 8px",
+                        borderRadius: 8,
+                        border: "1px solid #CBD5E1",
+                        background: "#FFFFFF",
+                        color: "#334155",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
+                        <option key={k} value={k}>
+                          {LANG_LABELS[k]}
+                        </option>
+                      ))}
+                    </select>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        padding: "3px 10px",
+                        borderRadius: 999,
+                        background: !isStageAPass ? "#FEE2E2" : hasPriceIssue ? "#FEF3C7" : "#DCFCE7",
+                        color: !isStageAPass ? "#991B1B" : hasPriceIssue ? "#92400E" : "#166534",
+                      }}
+                    >
+                      {!isStageAPass ? r.classA : hasPriceIssue ? r.classB : r.healthy}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+                  <div style={{ background: "#FFFFFF", border: `1px solid ${isStageAPass ? "#A7F3D0" : "#FECACA"}`, borderRadius: 10, padding: "12px 14px" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: isStageAPass ? "#047857" : "#B91C1C" }}>
+                      {r.stage1Title}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.55 }}>
+                      {isStageAPass ? r.stage1Pass : r.stage1Fail}
+                    </div>
+                  </div>
+                  <div style={{ background: "#FFFFFF", border: `1px solid ${!hasPriceIssue && report.rank && report.rank <= 3 ? "#A7F3D0" : "#FDE68A"}`, borderRadius: 10, padding: "12px 14px" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: !hasPriceIssue && report.rank && report.rank <= 3 ? "#047857" : "#B45309" }}>
+                      {r.stage2Title}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.55 }}>
+                      {hasPriceIssue
+                        ? `${r.stage2FailPrefix}${report.priceAudit?.status}${r.stage2FailSuffix}`
+                        : r.stage2Pass}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="rp-grid">
             <div>
@@ -326,10 +844,10 @@ export default function PublicShareableReport() {
               }}
             >
               {!report.rank
-                ? "🚨 Key Finding: Invisible in Top 10 AI Recommendations"
+                ? `🚨 ${r.findingInvisibleTitle}`
                 : report.rank > 3
-                  ? `⚠️ Key Finding: Ranked #${report.rank} — Losing Top-3 AI Buyer Clicks`
-                  : `✓ Key Finding: Strong Placement (#${report.rank}) — Guard Price & Policy Accuracy`}
+                  ? `⚠️ ${r.findingLowRankTitle(report.rank)}`
+                  : `✓ ${r.findingTopTitle(report.rank)}`}
             </div>
             <div
               style={{
@@ -339,10 +857,10 @@ export default function PublicShareableReport() {
               }}
             >
               {!report.rank
-                ? `When shoppers ask ${report.engineLabel} "${report.keyword}", ${report.storeDomain} does not appear in the top 10. High-intent buyers are being routed directly to ${report.top3[0]?.brand || "competitors"} instead—often because AI crawlers miss JS-rendered prices, lack clean Product JSON-LD, or rely on outdated third-party reviews.`
+                ? r.findingInvisibleBody(report.engineLabel, report.keyword, report.storeDomain, report.top3[0]?.brand || "competitors")
                 : report.rank > 3
-                  ? `Most AI shoppers click only the top 3 answers. Right now ${report.top3[0]?.brand || "competitors"} sit above ${report.storeDomain} for "${report.keyword}", capturing high-intent traffic before buyers ever reach your store.`
-                  : `${report.storeDomain} is visible in the top 3 for "${report.keyword}". The main risk now is price or policy drift—if AI crawlers read stale third-party blogs instead of your live Shopify Product JSON-LD, shoppers may see wrong prices or return rules.`}
+                  ? r.findingLowRankBody(report.engineLabel, report.keyword, report.storeDomain, report.top3[0]?.brand || "competitors")
+                  : r.findingTopBody(report.keyword, report.storeDomain)}
             </div>
           </div>
 
@@ -359,7 +877,7 @@ export default function PublicShareableReport() {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                 <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>
-                  🛡️ AI Price Accuracy Evidence · {report.priceAudit.product}
+                  🛡️ {r.priceTitle} · {report.priceAudit.product}
                 </div>
                 <span
                   style={{
@@ -371,28 +889,28 @@ export default function PublicShareableReport() {
                     color: "#FFFFFF",
                   }}
                 >
-                  {report.priceAudit.status === "PRICE_MISMATCH" ? "PRICE MISMATCH DETECTED" : "PRICE VERIFIED"}
+                  {report.priceAudit.status === "PRICE_MISMATCH" ? r.priceMismatch : r.priceVerified}
                 </span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, marginBottom: 10 }}>
                 <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "10px 12px" }}>
-                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>Your Live Store Price</div>
+                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>{r.yourPrice}</div>
                   <div style={{ fontSize: 18, fontWeight: 900, color: "#0F172A", marginTop: 2 }}>{report.priceAudit.input}</div>
                 </div>
                 <div style={{ background: "#FFFFFF", border: report.priceAudit.status === "PRICE_MISMATCH" ? "1px solid #FCA5A5" : "1px solid #E2E8F0", borderRadius: 8, padding: "10px 12px" }}>
-                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>What {report.priceAudit.engine} Quoted</div>
+                  <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>{r.aiQuoted(report.priceAudit.engine)}</div>
                   <div style={{ fontSize: 18, fontWeight: 900, color: report.priceAudit.status === "PRICE_MISMATCH" ? "#DC2626" : "#059669", marginTop: 2 }}>
-                    {report.priceAudit.quote || "Not clearly stated"}
+                    {report.priceAudit.quote || r.notStated}
                   </div>
                 </div>
               </div>
               {report.priceAudit.answer && (
                 <div style={{ fontSize: 12, color: "#334155", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", lineHeight: 1.5, marginBottom: 8 }}>
-                  <strong>AI Answer Excerpt:</strong> &ldquo;{report.priceAudit.answer}&rdquo;
+                  <strong>{r.answerExcerpt}</strong> &ldquo;{report.priceAudit.answer}&rdquo;
                 </div>
               )}
               <div style={{ fontSize: 11, color: "#64748B" }}>
-                ℹ️ Checked against default store currency. If you use Shopify Markets (multi-currency), verify regional market pricing too.
+                ℹ️ {r.currencyNote}
               </div>
             </div>
           )}
@@ -400,7 +918,7 @@ export default function PublicShareableReport() {
           {/* Top 5 Competitors */}
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 10 }}>
-              Top 5 Brands Currently Recommended
+              {r.top5Title}
             </div>
             <div style={{ display: "grid", gap: 8 }}>
               {report.top3.map((b) => (
@@ -417,11 +935,11 @@ export default function PublicShareableReport() {
             </div>
           </div>
 
-          {/* What AI Actually Told Buyers */}
-          {report.rawAnswer && (
+          {/* What AI Actually Told Buyers (only show readable prose, never raw truncated JSON) */}
+          {report.rawAnswer && !report.rawAnswer.trim().startsWith("{") && (
             <div style={{ marginBottom: 22, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
-                💬 What {report.engineLabel} Actually Told Buyers
+                💬 {r.rawAnswerTitle(report.engineLabel)}
               </div>
               <div style={{ fontSize: 12, color: "#334155", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
                 {report.rawAnswer}{report.rawAnswer.length >= 650 ? "…" : ""}
@@ -434,27 +952,26 @@ export default function PublicShareableReport() {
           {/* 3-Step Fix Plan */}
           <div style={{ marginBottom: 22, padding: "16px 18px", borderRadius: 12, background: "#0F172A", color: "#F8FAFC" }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#34D399", marginBottom: 10 }}>
-              ⚡ 3-Step Fix Plan for {report.storeDomain}
+              ⚡ {r.fixPlanTitle(report.storeDomain)}
             </div>
             <div style={{ display: "grid", gap: 8, fontSize: 12, lineHeight: 1.5, color: "#CBD5E1" }}>
-              <div><strong style={{ color: "#FFFFFF" }}>1. Expose Live No-JS Price:</strong> Ensure product price and currency render in raw HTML so AI crawlers never fall back to outdated third-party blogs.</div>
-              <div><strong style={{ color: "#FFFFFF" }}>2. Sync Product &amp; Offer JSON-LD:</strong> Match schema.org price, availability, and material/size specs 1:1 with your live storefront.</div>
-              <div><strong style={{ color: "#FFFFFF" }}>3. Publish Clean Policy Endpoints:</strong> Keep <code>/policies/refund-policy</code> and <code>/policies/shipping-policy</code> readable to prevent AI return-policy hallucinations.</div>
+              <div><strong style={{ color: "#FFFFFF" }}>{r.fix1Title}</strong> {r.fix1Body}</div>
+              <div><strong style={{ color: "#FFFFFF" }}>{r.fix2Title}</strong> {r.fix2Body}</div>
+              <div><strong style={{ color: "#FFFFFF" }}>{r.fix3Title}</strong> {r.fix3Body}</div>
             </div>
           </div>
 
           {/* Evidence & Citations */}
           <section style={{ padding: 18, marginBottom: 22, background: "#f2f0ff", borderRadius: 14 }}>
-            <strong>What to check next</strong>
-            <p>{report.rank ? "Review the wording and product facts in this answer before making changes." :
-              "Review the recommended brands and compare their documented features with your catalog."}</p>
-            <p>{report.citations.length} cited sources · This snapshot covers one question and engine. It does not verify an individual product’s price.</p>
-            <Link to="/check?mode=price&utm_source=scorecard">Compare a product price →</Link>
+            <strong>{r.nextTitle}</strong>
+            <p>{report.rank ? r.nextBodyRank : r.nextBodyNoRank}</p>
+            <p>{r.nextMeta(report.citations.length)}</p>
+            <Link to="/check?mode=price&utm_source=scorecard">{r.comparePrice}</Link>
           </section>
           {(report.summary || report.citations.length > 0) && (
             <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#0F172A", marginBottom: 6 }}>
-                Verifiable Live Observation &amp; Cited Sources
+                {r.citedTitle}
               </div>
               {report.summary && (
                 <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.65, marginBottom: report.citations.length > 0 ? 10 : 0 }}>
@@ -492,7 +1009,7 @@ export default function PublicShareableReport() {
                           gap: 5,
                         }}
                       >
-                        <span>{isOfficial ? "✓ Official" : "⚠ 3rd-Party"}</span>
+                        <span>{isOfficial ? r.official : r.thirdParty}</span>
                         <span>{host} ↗</span>
                       </a>
                     );
@@ -510,10 +1027,10 @@ export default function PublicShareableReport() {
               }) && (
                 <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 8, background: "#FFFFFF", border: "1px dashed #CBD5E1" }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: "#0F172A", marginBottom: 4 }}>
-                    ✉️ Off-Page Citation Outreach Template (Pitch / Fix Stale Price)
+                    {r.outreachTitle}
                   </div>
                   <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.5 }}>
-                    &ldquo;Hi team — we noticed AI search engines cite your guide for &lsquo;{report.keyword}&rsquo;. Could we share updated specs &amp; live pricing for {report.storeDomain} so readers get accurate info?&rdquo;
+                    {r.outreachBody(report.keyword, report.storeDomain)}
                   </div>
                 </div>
               )}
@@ -523,7 +1040,7 @@ export default function PublicShareableReport() {
           {report.gapPreview && (
             <div style={{ padding: "12px 14px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#B45309", marginBottom: 4 }}>
-                Key Signal Gap to Fix
+                {r.gapTitle}
               </div>
               <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
             </div>
@@ -537,13 +1054,13 @@ export default function PublicShareableReport() {
         {/* Conversion CTA */}
         <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 26, textAlign: "center", boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
-            Want an alert if ChatGPT quotes your price wrong?
+            {r.ctaTitle}
           </h2>
           <p style={{ margin: "0 0 8px", fontSize: 14, color: "#475569" }}>
-            Enter your email for weekly AI price-error alerts on {report.storeDomain}, or run a live check.
+            {r.ctaDesc(report.storeDomain)}
           </p>
           <p style={{ margin: "0 0 16px", fontSize: 12, color: "#64748B" }}>
-            Free evidence first—upgrade only when you want automated Price Error Guard &amp; weekly AI rank tracking. Built as a native Shopify App Embed: 0 KB storefront JS bloat and zero theme code left behind on uninstall.
+            {r.ctaSub}
           </p>
           <form
             method="post"
@@ -563,7 +1080,7 @@ export default function PublicShareableReport() {
               type="submit"
               style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
             >
-              Send Price Alerts →
+              {r.ctaBtn}
             </button>
           </form>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
@@ -571,14 +1088,14 @@ export default function PublicShareableReport() {
               to="/check?utm_source=scorecard&utm_medium=report"
               style={{ padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", fontWeight: 700, fontSize: 14, textDecoration: "none" }}
             >
-              Check my store →
+              {r.checkMyStore}
             </Link>
             <StoreLink url={data.listing} />
             <Link
               to="/privacy"
               style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", fontWeight: 600, fontSize: 13, textDecoration: "none" }}
             >
-              Privacy Policy
+              {r.privacy}
             </Link>
           </div>
         </div>
