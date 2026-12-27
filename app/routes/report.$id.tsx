@@ -1,6 +1,7 @@
 import { rankLabel } from "../services/rank-insights";
 import { publicSiteUrl } from "../services/site-url";
 import { useState } from "react";
+import { LANG_LABELS, usePersistedLang, type LandingLang } from "../utils/landing-i18n";
 import { PublicView, StoreLink } from "../components/PublicMetrics";
 import { listingUrl } from "../services/acquisition";
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
@@ -119,10 +120,157 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   });
 };
 
+const REPORT_I18N: Record<
+  LandingLang,
+  {
+    aiRank: string;
+    topCompetitor: string;
+    citedSources: string;
+    notInTop10: string;
+    noneDetected: string;
+    sourceWord: string;
+    sourcesWord: string;
+    funnelTitle: string;
+    classA: string;
+    classB: string;
+    healthy: string;
+    stage1Title: string;
+    stage1Pass: string;
+    stage1Fail: string;
+    stage2Title: string;
+    stage2Pass: string;
+    stage2FailPrefix: string;
+    stage2FailSuffix: string;
+  }
+> = {
+  en: {
+    aiRank: "AI Rank",
+    topCompetitor: "Top Competitor",
+    citedSources: "Cited Sources",
+    notInTop10: "Not in Top 10",
+    noneDetected: "None detected",
+    sourceWord: "source",
+    sourcesWord: "sources",
+    funnelTitle: "2-Stage AI Funnel Diagnosis",
+    classA: "Class A: Retrieval Gap",
+    classB: "Class B: Citation / Price Gap",
+    healthy: "Funnel Healthy",
+    stage1Title: "Stage 1 · Retrieval Pool",
+    stage1Pass: "Store appears in AI results or cited sources. Retrieval pool access looks active.",
+    stage1Fail: "Class A issue: Not retrieved into Top 10. Don't buy PR or rewrite copy yet—check robots.txt / WAF blocks on OAI-SearchBot & PerplexityBot and raw No-JS HTML first.",
+    stage2Title: "Stage 2 · Model Citation",
+    stage2Pass: "Verify clean Product + Offer JSON-LD, clear variant pricing, and concise return/shipping/DDP policy facts to improve recommendation share.",
+    stage2FailPrefix: "Class B issue: Price check returned ",
+    stage2FailSuffix: ". Merge duplicate Product JSON-LD, clarify ProductGroup + hasVariant, and lock return/shipping/DDP terms.",
+  },
+  zh: {
+    aiRank: "AI 排名",
+    topCompetitor: "头部竞品",
+    citedSources: "引用来源",
+    notInTop10: "未进前 10",
+    noneDetected: "暂未检出",
+    sourceWord: "个来源",
+    sourcesWord: "个来源",
+    funnelTitle: "两段式 AI 漏斗诊断",
+    classA: "A 类问题：未进候选池",
+    classB: "B 类问题：引用 / 报价异常",
+    healthy: "漏斗健康",
+    stage1Title: "阶段 1 · 检索入池（能不能被抓到）",
+    stage1Pass: "店铺已出现在 AI 结果或引用来源中，检索入池通道正常。",
+    stage1Fail: "判定为 A 类问题：先别改文案/发软文，优先排查 robots.txt / Cloudflare WAF 是否拦截 OAI-SearchBot & PerplexityBot，以及无 JS 初始 HTML 里有没有商品正文和价格。",
+    stage2Title: "阶段 2 · 模型引用（抓到了愿不愿意推你）",
+    stage2Pass: "建议保持 Product + Offer 结构化数据干净唯一，写清退货/运费/DDP 政策与多变体价格，提升模型推荐权重。",
+    stage2FailPrefix: "判定为 B 类问题：AI 价格校验状态为 ",
+    stage2FailSuffix: "。说明页面已被抓到，但结构化数据打架或信息模糊，请合并重复 Schema、补齐 ProductGroup + hasVariant 并写清价格与政策。",
+  },
+  ja: {
+    aiRank: "AI 順位",
+    topCompetitor: "主要競合",
+    citedSources: "引用元",
+    notInTop10: "Top 10 圏外",
+    noneDetected: "検出なし",
+    sourceWord: "件",
+    sourcesWord: "件",
+    funnelTitle: "2段階 AI ファネル診断",
+    classA: "分類 A：取得漏れ",
+    classB: "分類 B：引用 / 価格不一致",
+    healthy: "ファネル正常",
+    stage1Title: "ステージ 1 · 検索プール取得",
+    stage1Pass: "AI の回答または引用元に表示されており、取得状態は良好です。",
+    stage1Fail: "分類 A：PR や文章修正より先に、robots.txt / WAF による OAI-SearchBot・PerplexityBot の遮断や、JS 無効 HTML に価格・本文があるか確認してください。",
+    stage2Title: "ステージ 2 · モデル引用",
+    stage2Pass: "重複しない Product + Offer JSON-LD、明確な返品・配送・DDP ポリシーを維持して推奨率を高めましょう。",
+    stage2FailPrefix: "分類 B：価格チェック結果は ",
+    stage2FailSuffix: " です。重複 Schema を統合し、ProductGroup + hasVariant と価格・ポリシーを明確化してください。",
+  },
+  de: {
+    aiRank: "AI-Rang",
+    topCompetitor: "Top-Wettbewerber",
+    citedSources: "Zitierte Quellen",
+    notInTop10: "Nicht in Top 10",
+    noneDetected: "Keine erkannt",
+    sourceWord: "Quelle",
+    sourcesWord: "Quellen",
+    funnelTitle: "2-Stufen-AI-Funnel-Diagnose",
+    classA: "Klasse A: Abruf-Lücke",
+    classB: "Klasse B: Zitat- / Preislücke",
+    healthy: "Funnel gesund",
+    stage1Title: "Stufe 1 · Retrieval-Pool",
+    stage1Pass: "Der Shop erscheint in AI-Antworten oder zitierten Quellen.",
+    stage1Fail: "Klasse A: Erst robots.txt / WAF-Blockaden für OAI-SearchBot & PerplexityBot sowie Raw-HTML ohne JS prüfen.",
+    stage2Title: "Stufe 2 · Modell-Zitierung",
+    stage2Pass: "Sauberes Product + Offer JSON-LD sowie klare Rückgabe-/Versand-/DDP-Richtlinien beibehalten.",
+    stage2FailPrefix: "Klasse B: Preisprüfung ergab ",
+    stage2FailSuffix: ". Doppeltes Product JSON-LD zusammenführen und ProductGroup + hasVariant sowie Richtlinien klären.",
+  },
+  fr: {
+    aiRank: "Rang IA",
+    topCompetitor: "Concurrent principal",
+    citedSources: "Sources citées",
+    notInTop10: "Hors Top 10",
+    noneDetected: "Aucune détectée",
+    sourceWord: "source",
+    sourcesWord: "sources",
+    funnelTitle: "Diagnostic d'entonnoir IA en 2 étapes",
+    classA: "Classe A : Échec d'indexation",
+    classB: "Classe B : Citation / Prix",
+    healthy: "Entonnoir sain",
+    stage1Title: "Étape 1 · Pool de recherche",
+    stage1Pass: "La boutique apparaît dans les réponses ou les sources citées.",
+    stage1Fail: "Classe A : Vérifiez d'abord robots.txt / WAF (OAI-SearchBot, PerplexityBot) et le HTML brut sans JS.",
+    stage2Title: "Étape 2 · Citation du modèle",
+    stage2Pass: "Maintenez un JSON-LD Product + Offer propre et des politiques retour/livraison/DDP claires.",
+    stage2FailPrefix: "Classe B : Vérification prix ",
+    stage2FailSuffix: ". Fusionnez les schémas en double et clarifiez ProductGroup + hasVariant ainsi que les politiques.",
+  },
+  es: {
+    aiRank: "Ranking IA",
+    topCompetitor: "Competidor principal",
+    citedSources: "Fuentes citadas",
+    notInTop10: "Fuera del Top 10",
+    noneDetected: "Ninguno detectado",
+    sourceWord: "fuente",
+    sourcesWord: "fuentes",
+    funnelTitle: "Diagnóstico de embudo IA en 2 etapas",
+    classA: "Clase A: Brecha de rastreo",
+    classB: "Clase B: Cita / Precio",
+    healthy: "Embudo saludable",
+    stage1Title: "Etapa 1 · Pool de recuperación",
+    stage1Pass: "La tienda aparece en las respuestas IA o en las fuentes citadas.",
+    stage1Fail: "Clase A: Revisa primero bloqueos robots.txt / WAF (OAI-SearchBot, PerplexityBot) y el HTML sin JS.",
+    stage2Title: "Etapa 2 · Citación del modelo",
+    stage2Pass: "Mantén un JSON-LD Product + Offer limpio y políticas claras de envío/devolución/DDP.",
+    stage2FailPrefix: "Clase B: Verificación de precio ",
+    stage2FailSuffix: ". Fusiona los schemas duplicados y aclara ProductGroup + hasVariant y las políticas.",
+  },
+};
+
 export default function PublicShareableReport() {
   const data = useLoaderData<typeof loader>();
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
+  const [lang, setLang] = usePersistedLang();
+  const r = REPORT_I18N[lang];
 
   if (!data.found) {
     return (
@@ -286,21 +434,21 @@ export default function PublicShareableReport() {
           {/* KPI Strip */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 20 }}>
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>AI Rank</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>{r.aiRank}</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: report.rank ? "#047857" : "#DC2626", marginTop: 4 }}>
-                {report.rank ? `#${report.rank} in Top 10` : "Not in Top 10"}
+                {report.rank ? `#${report.rank} / Top 10` : r.notInTop10}
               </div>
             </div>
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Top Competitor</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>{r.topCompetitor}</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: "#0F172A", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {report.top3[0]?.brand || "None detected"}
+                {report.top3[0]?.brand || r.noneDetected}
               </div>
             </div>
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "12px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>Cited Sources</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.04em" }}>{r.citedSources}</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>
-                {report.citations.length} {report.citations.length === 1 ? "source" : "sources"}
+                {report.citations.length} {report.citations.length === 1 ? r.sourceWord : r.sourcesWord}
               </div>
             </div>
           </div>
@@ -320,41 +468,60 @@ export default function PublicShareableReport() {
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>
-                    2-Stage AI Funnel Diagnosis（两段式漏斗诊断）
+                  <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>{r.funnelTitle}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <select
+                      value={lang}
+                      onChange={(e) => setLang(e.target.value as LandingLang)}
+                      aria-label="Language"
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: "3px 8px",
+                        borderRadius: 8,
+                        border: "1px solid #CBD5E1",
+                        background: "#FFFFFF",
+                        color: "#334155",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {(Object.keys(LANG_LABELS) as LandingLang[]).map((k) => (
+                        <option key={k} value={k}>
+                          {LANG_LABELS[k]}
+                        </option>
+                      ))}
+                    </select>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        padding: "3px 10px",
+                        borderRadius: 999,
+                        background: !isStageAPass ? "#FEE2E2" : hasPriceIssue ? "#FEF3C7" : "#DCFCE7",
+                        color: !isStageAPass ? "#991B1B" : hasPriceIssue ? "#92400E" : "#166534",
+                      }}
+                    >
+                      {!isStageAPass ? r.classA : hasPriceIssue ? r.classB : r.healthy}
+                    </span>
                   </div>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 800,
-                      padding: "3px 10px",
-                      borderRadius: 999,
-                      background: !isStageAPass ? "#FEE2E2" : hasPriceIssue ? "#FEF3C7" : "#DCFCE7",
-                      color: !isStageAPass ? "#991B1B" : hasPriceIssue ? "#92400E" : "#166534",
-                    }}
-                  >
-                    {!isStageAPass ? "Class A: Retrieval Gap" : hasPriceIssue ? "Class B: Citation / Price Gap" : "Funnel Healthy"}
-                  </span>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
                   <div style={{ background: "#FFFFFF", border: `1px solid ${isStageAPass ? "#A7F3D0" : "#FECACA"}`, borderRadius: 10, padding: "12px 14px" }}>
                     <div style={{ fontSize: 12, fontWeight: 800, color: isStageAPass ? "#047857" : "#B91C1C" }}>
-                      Stage 1 · Retrieval Pool（检索入池）
+                      {r.stage1Title}
                     </div>
-                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.5 }}>
-                      {isStageAPass
-                        ? "Store appears in AI results or cited sources. Retrieval pool access looks active."
-                        : "Class A issue: Not retrieved into Top 10. Don't buy PR or rewrite copy yet—check robots.txt / WAF blocks on OAI-SearchBot & PerplexityBot and raw No-JS HTML first."}
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.55 }}>
+                      {isStageAPass ? r.stage1Pass : r.stage1Fail}
                     </div>
                   </div>
                   <div style={{ background: "#FFFFFF", border: `1px solid ${!hasPriceIssue && report.rank && report.rank <= 3 ? "#A7F3D0" : "#FDE68A"}`, borderRadius: 10, padding: "12px 14px" }}>
                     <div style={{ fontSize: 12, fontWeight: 800, color: !hasPriceIssue && report.rank && report.rank <= 3 ? "#047857" : "#B45309" }}>
-                      Stage 2 · Model Citation（模型引用）
+                      {r.stage2Title}
                     </div>
-                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, lineHeight: 1.55 }}>
                       {hasPriceIssue
-                        ? `Class B issue: Price check returned ${report.priceAudit?.status}. Merge duplicate Product JSON-LD, clarify ProductGroup + hasVariant, and lock return/shipping/DDP terms.`
-                        : "Verify clean Product + Offer JSON-LD, clear variant pricing, and concise return/shipping/DDP policy facts to improve recommendation share."}
+                        ? `${r.stage2FailPrefix}${report.priceAudit?.status}${r.stage2FailSuffix}`
+                        : r.stage2Pass}
                     </div>
                   </div>
                 </div>

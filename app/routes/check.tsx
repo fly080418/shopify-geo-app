@@ -9,7 +9,7 @@ import { samplePrice } from "../services/price-evidence";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { Form, Link, useLoaderData, useSearchParams, useActionData, useNavigation } from "@remix-run/react";
+import { Form, Link, useLoaderData, useNavigate, useSearchParams, useActionData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
 import discoveryStyles from "../styles/discovery.css?url";
 import checkStyles from "../styles/public-check.css?url";
@@ -581,8 +581,15 @@ export function LiveChecker({ tool, origin, listing }: ReturnType<typeof checker
   const c = CHECK_COPY[lang];
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
+  const navigate = useNavigate();
   const isSubmitting = navigation.state === "submitting";
   const submittingIntent = navigation.formData?.get("intent");
+
+  useEffect(() => {
+    if (actionData && actionData.ok && actionData.step === "checked" && "reportId" in actionData && actionData.reportId) {
+      navigate(`/report/${actionData.reportId}`);
+    }
+  }, [actionData, navigate]);
 
   const [domainInput, setDomainInput] = useState("");
   const [keywordInput, setKeywordInput] = useState("");
