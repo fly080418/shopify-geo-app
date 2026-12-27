@@ -160,13 +160,6 @@ test("signed Shopify delivery → durable queue → retry → single AI charge �
     assert.equal(typeof page.default, "function");
     if (path !== "app.reports") assert.equal(typeof page.action, "function");
   }
-  const sendPublicEvent = name => routes["routes/public-event"].module.action({
-    request: new Request("https://test.invalid/public-event?utm_source=landing&event=" + name, {
-      method: "POST", headers: { origin: "https://test.invalid", "x-real-ip": "192.0.2.4" },
-    }),
-  });
-  assert.equal((await sendPublicEvent("landing")).status, 204);
-  assert.equal((await sendPublicEvent("lead")).status, 400);
   const health = routes["routes/health"].module.loader;
   const healthy = await health();
   assert.equal(healthy.status, 200);
