@@ -958,7 +958,7 @@ export default function PublicShareableReport() {
           {report.gapPreview && (
             <div style={{ padding: "12px 14px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A" }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: "#B45309", marginBottom: 4 }}>
-                Key Signal Gap to Fix
+                {lang === "zh" ? "核心信号缺口" : "Key Signal Gap to Fix"}
               </div>
               <div style={{ fontSize: 13, color: "#92400E" }}>{report.gapPreview}</div>
             </div>
@@ -972,13 +972,17 @@ export default function PublicShareableReport() {
         {/* Conversion CTA */}
         <div style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 16, padding: 26, textAlign: "center", boxShadow: "0 8px 24px rgba(15,23,42,0.04)" }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 900, color: "#0F172A" }}>
-            Want an alert if ChatGPT quotes your price wrong?
+            {lang === "zh" ? "ChatGPT 报出错误价格时，想第一时间收到提醒？" : "Want an alert if ChatGPT quotes your price wrong?"}
           </h2>
           <p style={{ margin: "0 0 8px", fontSize: 14, color: "#475569" }}>
-            Enter your email for weekly AI price-error alerts on {report.storeDomain}, or run a live check.
+            {lang === "zh"
+              ? `留下邮箱，接收 ${report.storeDomain} 的每周 AI 价格错误提醒，或立即再跑一次实时检测。`
+              : `Enter your email for weekly AI price-error alerts on ${report.storeDomain}, or run a live check.`}
           </p>
           <p style={{ margin: "0 0 16px", fontSize: 12, color: "#64748B" }}>
-            Free evidence first—upgrade only when you want automated Price Error Guard &amp; weekly AI rank tracking. Built as a native Shopify App Embed: 0 KB storefront JS bloat and zero theme code left behind on uninstall.
+            {lang === "zh"
+              ? "先免费看证据，需要自动化价格守护与每周 AI 排名追踪时再升级。原生 Shopify App Embed：0 KB 前端 JS 负担，卸载零残留。"
+              : "Free evidence first—upgrade only when you want automated Price Error Guard & weekly AI rank tracking. Built as a native Shopify App Embed: 0 KB storefront JS bloat and zero theme code left behind on uninstall."}
           </p>
           <form
             method="post"
@@ -998,7 +1002,7 @@ export default function PublicShareableReport() {
               type="submit"
               style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: "#5040BC", color: "#FFFFFF", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
             >
-              Send Price Alerts →
+              {lang === "zh" ? "接收价格提醒 →" : "Send Price Alerts →"}
             </button>
           </form>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
@@ -1006,14 +1010,14 @@ export default function PublicShareableReport() {
               to="/check?utm_source=scorecard&utm_medium=report"
               style={{ padding: "11px 22px", borderRadius: 10, background: "#0F172A", color: "#FFFFFF", fontWeight: 700, fontSize: 14, textDecoration: "none" }}
             >
-              Check my store →
+              {lang === "zh" ? "检测我的店铺 →" : "Check my store →"}
             </Link>
             <StoreLink url={data.listing} />
             <Link
               to="/privacy"
               style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", fontWeight: 600, fontSize: 13, textDecoration: "none" }}
             >
-              Privacy Policy
+              {lang === "zh" ? "隐私政策" : "Privacy Policy"}
             </Link>
           </div>
         </div>
