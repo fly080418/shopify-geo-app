@@ -225,6 +225,7 @@ export default function LandingPage() {
           <nav className="lp-links" aria-label="Main">
             <a href="#pipeline">{zh ? "全流程" : "Workflow"}</a>
             <Link to="/build" reloadDocument>{zh ? "建站方案" : "Store Setup"}</Link>
+            <Link to="/skills" reloadDocument>{zh ? "GEO 工具库" : "GEO Skills"}</Link>
             <a href="#free-tools">{t.navTools}</a>
             <Link to="/guide" reloadDocument>{t.navGuide}</Link>
             <Link to="/cases" reloadDocument>{t.navCases}</Link>
@@ -695,6 +696,8 @@ export default function LandingPage() {
           <span>© {new Date().getFullYear()} RankPulse · Independent Store Build, Tax Compliance &amp; GEO</span>
           <span>
             <Link to="/build">Store Setup</Link>
+            <Link to="/skills">GEO Skills</Link>
+            <Link to="/compare">Compare</Link>
             <Link to="/tools/shopify-policy-tax-generator">Policy &amp; Tax Generator</Link>
             <Link to="/check?utm_source=landing">Free AI checker</Link>
             <Link to="/sample-report">Sample report</Link>
