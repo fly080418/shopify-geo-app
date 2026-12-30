@@ -8,6 +8,7 @@ export interface CheckCopy {
   tabMention: string;
   tabPolicy: string;
   tabTax: string;
+  tabCompliance: string;
   kicker: string;
   rankTitle: string;
   rankDesc: string;
@@ -67,6 +68,7 @@ export const CHECK_COPY: Record<LandingLang, CheckCopy> = {
     tabMention: "Brand mentions",
     tabPolicy: "Return policy",
     tabTax: "Tax threshold",
+    tabCompliance: "Policy & Tax Generator",
     kicker: "Free Shopify check · No login",
     rankTitle: "Does AI recommend your store?",
     rankDesc: "See which brands appear in a shopping answer and which sources it cites.",
@@ -128,6 +130,7 @@ export const CHECK_COPY: Record<LandingLang, CheckCopy> = {
     tabMention: "品牌提及统计",
     tabPolicy: "退换政策核验",
     tabTax: "税款门槛自测",
+    tabCompliance: "退货税务生成器",
     kicker: "免费 Shopify 体检 · 无需登录",
     rankTitle: "AI 搜索会推荐你的店铺吗？",
     rankDesc: "查看购物回答中出现了哪些品牌，以及 AI 实际引用了哪些网页来源。",
@@ -189,6 +192,7 @@ export const CHECK_COPY: Record<LandingLang, CheckCopy> = {
     tabMention: "ブランド言及数",
     tabPolicy: "返品ポリシー",
     tabTax: "税金基準チェック",
+    tabCompliance: "ポリシー＆税務生成",
     kicker: "無料Shopify診断 · ログイン不要",
     rankTitle: "AIはあなたのストアを推薦していますか？",
     rankDesc: "ショッピング回答に表示されるブランドと引用元ソースを確認します。",
@@ -250,6 +254,7 @@ export const CHECK_COPY: Record<LandingLang, CheckCopy> = {
     tabMention: "Markenerwähnungen",
     tabPolicy: "Rückgaberichtlinie",
     tabTax: "Steuer-Schwellenwert",
+    tabCompliance: "Policy- & Steuer-Gen",
     kicker: "Kostenloser Shopify-Check · Kein Login",
     rankTitle: "Empfiehlt die KI Ihren Shop?",
     rankDesc: "Prüfen Sie, welche Marken in Kaufantworten erscheinen und welche Quellen zitiert werden.",
@@ -311,6 +316,7 @@ export const CHECK_COPY: Record<LandingLang, CheckCopy> = {
     tabMention: "Mentions marque",
     tabPolicy: "Politique retour",
     tabTax: "Seuil taxe/TVA",
+    tabCompliance: "Générateur Politiques",
     kicker: "Audit Shopify gratuit · Sans connexion",
     rankTitle: "L'IA recommande-t-elle votre boutique ?",
     rankDesc: "Découvrez quelles marques apparaissent et quelles sources sont citées.",
@@ -372,6 +378,7 @@ export const CHECK_COPY: Record<LandingLang, CheckCopy> = {
     tabMention: "Menciones marca",
     tabPolicy: "Devoluciones",
     tabTax: "Umbral fiscal",
+    tabCompliance: "Generador Políticas",
     kicker: "Revisión Shopify gratis · Sin registro",
     rankTitle: "¿La IA recomienda tu tienda?",
     rankDesc: "Mira qué marcas aparecen en una respuesta de compra y qué fuentes cita.",

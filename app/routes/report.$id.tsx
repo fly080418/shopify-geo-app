@@ -1092,6 +1092,18 @@ export default function PublicShareableReport() {
             </Link>
             <StoreLink url={data.listing} />
             <Link
+              to="/tools/shopify-policy-tax-generator?utm_source=scorecard&utm_medium=report"
+              style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #C7D2FE", background: "#EEF2FF", color: "#3730A3", fontWeight: 700, fontSize: 13, textDecoration: "none" }}
+            >
+              {lang === "zh" ? "免费退货/税务/JSON-LD 生成器 ↗" : "Free Policy & Tax Generator ↗"}
+            </Link>
+            <Link
+              to="/build?utm_source=scorecard&utm_medium=report"
+              style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #A7F3D0", background: "#ECFDF5", color: "#065F46", fontWeight: 700, fontSize: 13, textDecoration: "none" }}
+            >
+              {lang === "zh" ? "独立站建站 / 合规改造服务 →" : "Turnkey Store Setup & Compliance →"}
+            </Link>
+            <Link
               to="/privacy"
               style={{ padding: "11px 18px", borderRadius: 10, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", fontWeight: 600, fontSize: 13, textDecoration: "none" }}
             >

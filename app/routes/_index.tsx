@@ -161,6 +161,7 @@ export default function LandingPage() {
           <Link to="/" className="lp-brand"><span className="lp-mark" aria-hidden="true">R</span>RankPulse</Link>
           <nav className="lp-links" aria-label="Main">
             <a href="#free-tools">{t.navTools}</a>
+            <Link to="/build">{lang === "zh" ? "独立站建站" : "Store Setup"}</Link>
             <Link to="/guide">{t.navGuide}</Link>
             <Link to="/cases">{t.navCases}</Link>
             <Link to="/sample-report">{t.navSample}</Link>
@@ -300,6 +301,7 @@ export default function LandingPage() {
                 ["AI 品牌提及统计", "统计 AI 回答中品牌被提及的次数（仅提及不代表推荐排名）。"],
                 ["Shopify 知识库核验", "对比政策页退货天数与 Agentic 知识库已发布事实是否一致。"],
                 ["Shopify 税款与 VAT 门槛自测", "开启 Shopify 收税前自查美国州税、英国 VAT 与欧盟 IOSS 门槛，避免结账突然多出税费导致弃单。"],
+                ["退货 / 运费 / 税务合规生成器", "一键生成标准英文退货与运费税务政策、欧美税务与防拒付自查清单，以及 Shopify hasMerchantReturnPolicy JSON-LD。"],
               ],
               ja: [
                 ["AI価格チェック", "公開USD価格とAIのリアルタイム提示価格を比較します。"],
@@ -308,6 +310,7 @@ export default function LandingPage() {
                 ["AIブランド言及チェック", "保存されたAI回答内のブランド言及回数をカウントします。"],
                 ["Shopify知識ベース確認", "ポリシーページと公開済みナレッジの整合性を比較します。"],
                 ["Shopify 税金・VAT 基準チェック", "Shopifyの税徴収を有効にする前に米国州税・英国VAT・EU IOSS基準を確認し、決済離脱を防ぎます。"],
+                ["返品・配送・税務ポリシー＆JSON-LD生成", "Shopify用英語ポリシー、欧米税務チェックリスト、hasMerchantReturnPolicy JSON-LDを一括生成。"],
               ],
               de: [
                 ["KI-Preis-Checker", "Vergleicht Ihren USD-Shoppreis mit einer Live-KI-Angabe."],
@@ -316,6 +319,7 @@ export default function LandingPage() {
                 ["KI-Markenerwähnungen", "Zählt exakte Markenerwähnungen in einer KI-Antwort."],
                 ["Shopify Knowledge-Check", "Vergleicht Rückgaberichtlinien mit veröffentlichten Fakten."],
                 ["Shopify Steuer- & VAT-Schwellenwert", "Prüft US-Nexus-, UK-VAT- und EU-IOSS-Grenzen vor Aktivierung der Steuererhebung im Checkout."],
+                ["Rückgabe-, Versand- & Steuer-Generator", "Erstellt englische Richtlinien, US/EU/UK-Steuer-Checklisten und hasMerchantReturnPolicy JSON-LD."],
               ],
               fr: [
                 ["Vérificateur de prix IA", "Compare votre prix USD public avec une citation IA en direct."],
@@ -324,6 +328,7 @@ export default function LandingPage() {
                 ["Mentions de marque IA", "Compte les mentions exactes de votre marque par l'IA."],
                 ["Vérificateur Knowledge Base", "Compare vos politiques de retour aux faits publiés."],
                 ["Seuil Taxe & TVA Shopify", "Vérifie les seuils US Nexus, TVA UK et IOSS UE avant d'activer la collecte des taxes au paiement."],
+                ["Générateur Retours, Livraison & Taxes", "Génère vos politiques anglaises, check-lists fiscales US/UE/UK et le JSON-LD hasMerchantReturnPolicy."],
               ],
               es: [
                 ["Verificador de precios IA", "Compara tu precio público en USD con una cita IA en vivo."],
@@ -332,10 +337,11 @@ export default function LandingPage() {
                 ["Menciones de marca IA", "Cuenta menciones exactas de tu marca en respuestas IA."],
                 ["Verificador Knowledge Base", "Compara tus políticas de devolución con los hechos publicados."],
                 ["Umbral de Impuestos y VAT Shopify", "Verifica umbrales de US Nexus, VAT UK e IOSS UE antes de activar impuestos y evitar abandonos."],
+                ["Generador de Políticas y JSON-LD Fiscal", "Genera políticas en inglés, listas fiscales US/UE/UK y JSON-LD hasMerchantReturnPolicy para Shopify."],
               ],
             };
             const tr = labels[lang]?.[idx];
-            const isBrowser = tool.mode === "policy" || tool.mode === "mention" || tool.mode === "tax";
+            const isBrowser = tool.mode === "policy" || tool.mode === "mention" || tool.mode === "tax" || tool.mode === "compliance";
             const badge = isBrowser
               ? (lang === "zh" ? "浏览器本地" : lang === "ja" ? "ブラウザ内" : lang === "de" ? "IM BROWSER" : lang === "fr" ? "DANS LE NAVIGATEUR" : lang === "es" ? "EN TU NAVEGADOR" : "IN YOUR BROWSER")
               : (lang === "zh" ? "实时检测" : lang === "ja" ? "ライブ診断" : lang === "de" ? "LIVE-CHECK" : lang === "fr" ? "TEST EN DIRECT" : lang === "es" ? "PRUEBA EN VIVO" : "LIVE CHECK");
@@ -350,6 +356,52 @@ export default function LandingPage() {
               <small>{lang === "zh" ? "示例演示" : lang === "ja" ? "ウォークスルー" : lang === "de" ? "BEISPIEL" : lang === "fr" ? "EXEMPLE" : lang === "es" ? "EJEMPLO" : "WALKTHROUGH"}</small>
               <h3>{t.proofExplore} ↗</h3>
               <p>{lang === "zh" ? "查看如何解读 AI 回答、核对引用来源并决定修复优先级。" : lang === "ja" ? "AI回答の読み方、引用元の確認、修正ポイントの判断方法を確認できます。" : lang === "de" ? "Erfahren Sie, wie Sie KI-Antworten und Quellen vor Ihrem eigenen Check prüfen." : lang === "fr" ? "Découvrez comment lire une réponse IA et vérifier ses sources." : lang === "es" ? "Aprende a leer una respuesta IA y verificar sus fuentes." : "See how to read an AI answer, check its sources and decide what to fix before running your own check."}</p>
+            </Link>
+          </div>
+        </section>
+
+        {/* Turnkey Store Setup + Tax Compliance + GEO Banner */}
+        <section
+          style={{
+            margin: "28px 0",
+            padding: "26px 28px",
+            borderRadius: 20,
+            background: "linear-gradient(135deg, #EEF2FF 0%, #ECFDF5 100%)",
+            border: "1px solid #C7D2FE",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 20,
+          }}
+        >
+          <div style={{ maxWidth: 640 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "#4338CA", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>
+              {lang === "zh" ? "独立站从 0 到 1 · 建站 + 税务合规 + GEO 一次配齐" : "Turnkey Launch · Store Build + Tax Compliance + GEO"}
+            </div>
+            <h2 style={{ margin: "0 0 8px", fontSize: 22, fontWeight: 900, color: "#0F172A" }}>
+              {lang === "zh"
+                ? "准备建外贸 B2B 询盘站或 Shopify 独立站？别等上线再踩退货与税务坑"
+                : "Launching a new Shopify DTC or B2B export store? Build compliance & GEO in from day one"}
+            </h2>
+            <p style={{ margin: 0, fontSize: 13.5, color: "#334155", lineHeight: 1.6 }}>
+              {lang === "zh"
+                ? "包含欧美税务配置（美国州税/EU IOSS/UK VAT DDP）、标准英文退货与运费政策页、PayPal/Stripe 防拒付清单，以及无冲突 Product + ReturnPolicy JSON-LD。"
+                : "Includes US/EU/UK tax guardrails, copy-ready English return & shipping policies, chargeback prevention, and conflict-free Product + ReturnPolicy JSON-LD."}
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link
+              to="/build?utm_source=landing_banner"
+              style={{ padding: "11px 18px", borderRadius: 10, background: "#5040BC", color: "#FFFFFF", fontWeight: 800, fontSize: 13, textDecoration: "none" }}
+            >
+              {lang === "zh" ? "查看建站与合规方案 →" : "View Store Setup Packs →"}
+            </Link>
+            <Link
+              to="/tools/shopify-policy-tax-generator?utm_source=landing_banner"
+              style={{ padding: "11px 16px", borderRadius: 10, background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", fontWeight: 700, fontSize: 13, textDecoration: "none" }}
+            >
+              {lang === "zh" ? "免费退货税务生成器 ↗" : "Free Policy & Tax Generator ↗"}
             </Link>
           </div>
         </section>
@@ -553,6 +605,8 @@ export default function LandingPage() {
           <span>© {new Date().getFullYear()} RankPulse · AI SEO &amp; GEO for Shopify</span>
           <span>
             <Link to="/check?utm_source=landing">Free checker</Link>
+            <Link to="/tools/shopify-policy-tax-generator">Policy &amp; Tax Generator</Link>
+            <Link to="/build">Store Setup &amp; GEO</Link>
             <Link to="/sample-report">Sample report</Link>
             <Link to="/ai-price-error-index">Price error index</Link>
             <Link to="/privacy">Privacy</Link>

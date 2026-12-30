@@ -7,6 +7,7 @@ export const loader = async () => {
     { path: "/", priority: "1.0", changefreq: "weekly" },
     ...freeTools.map(tool => ({ path: "/tools/" + tool.slug, priority: "0.8", changefreq: "monthly" })),
     { path: "/check", priority: "0.9", changefreq: "weekly" },
+    { path: "/build", priority: "0.9", changefreq: "weekly" },
     { path: "/sample-report", priority: "0.8", changefreq: "monthly" },
     { path: "/ai-price-error-index", priority: "0.8", changefreq: "weekly" },
     { path: "/privacy", priority: "0.3", changefreq: "yearly" },
