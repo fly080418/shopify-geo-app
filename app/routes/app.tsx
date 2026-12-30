@@ -34,6 +34,7 @@ export default function AppLayout() {
         <Link to="/app/citation">AI Visibility</Link>
         <Link to="/app/competitors">Competitors</Link>
         <Link to="/app/optimizer">Product Optimizer</Link>
+        <Link to="/app/policy-tax">Policy &amp; Tax Guard</Link>
         <Link to="/app/studio">Image Studio</Link>
         <Link to="/app/reports">Reports</Link>
         <Link to="/app/billing">Settings &amp; Billing</Link>
