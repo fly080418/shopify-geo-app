@@ -1309,50 +1309,74 @@ export default function AdminDashboard() {
 
         {/* Waitlist 线索邮箱 */}
         <section id="leads" style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
-          <div style={{ padding: "15px 20px", borderBottom: "1px solid rgba(148,163,184,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h2 style={sectionTitleStyle}>📬 公网体检 (/check) 线索邮箱（最新 50 条）</h2>
-            <a href="/check" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#818cf8", fontWeight: 600, textDecoration: "none" }}>
-              打开体检落地页 ↗
-            </a>
+          <div style={{ padding: "15px 20px", borderBottom: "1px solid rgba(148,163,184,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+            <h2 style={sectionTitleStyle}>📬 线索邮箱（/check 体检 &amp; /build 建站咨询 · 最新 50 条）</h2>
+            <div style={{ display: "flex", gap: 14 }}>
+              <a href="/build" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#34d399", fontWeight: 600, textDecoration: "none" }}>
+                打开建站落地页 ↗
+              </a>
+              <a href="/check" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#818cf8", fontWeight: 600, textDecoration: "none" }}>
+                打开体检落地页 ↗
+              </a>
+            </div>
           </div>
           {leads.length === 0 ? (
             <div style={{ padding: "24px 20px", fontSize: 13, color: "#94a3b8" }}>
-              暂无 Waitlist 邮箱线索。把 <code style={{ color: "#c7d2fe" }}>/check</code> 链接分享出去后，留邮箱的商家会实时出现在这里。
+              暂无邮箱线索。把 <code style={{ color: "#c7d2fe" }}>/build</code> 或 <code style={{ color: "#c7d2fe" }}>/check</code> 链接分享出去后，留资商家会实时出现在这里。
             </div>
           ) : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
                 <thead>
                   <tr>
+                    <th style={thStyle}>来源</th>
                     <th style={thStyle}>邮箱</th>
                     <th style={thStyle}>店铺域名</th>
-                    <th style={thStyle}>检测关键词</th>
-                    <th style={thStyle}>AI 排名</th>
+                    <th style={thStyle}>需求 / 检测关键词</th>
+                    <th style={thStyle}>状态 / AI 排名</th>
                     <th style={thStyle}>提交时间</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {leads.map((l) => (
-                    <tr key={l.id}>
-                      <td style={{ ...tdStyle, fontWeight: 600, color: "#f8fafc" }}>{l.email}</td>
-                      <td style={tdStyle}>{l.storeDomain}</td>
-                      <td style={{ ...tdStyle, color: "#94a3b8" }}>{l.keyword}</td>
-                      <td style={tdStyle}>
-                        {l.lastRank ? (
-                          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(16,185,129,0.16)", border: "1px solid rgba(16,185,129,0.35)", color: "#6ee7b7", ...numStyle }}>
-                            #{l.lastRank}
-                          </span>
-                        ) : (
-                          <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", color: "#fca5a5" }}>
-                            未上榜
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ ...tdStyle, color: "#64748b", fontSize: 12, whiteSpace: "nowrap", ...numStyle }}>
-                        {l.createdAt.slice(0, 16).replace("T", " ")}
-                      </td>
-                    </tr>
-                  ))}
+                  {leads.map((l) => {
+                    const isBuild = l.keyword.startsWith("[BUILD:");
+                    return (
+                      <tr key={l.id}>
+                        <td style={tdStyle}>
+                          {isBuild ? (
+                            <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(16,185,129,0.18)", border: "1px solid rgba(16,185,129,0.4)", color: "#6ee7b7", whiteSpace: "nowrap" }}>
+                              建站咨询
+                            </span>
+                          ) : (
+                            <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(99,102,241,0.16)", border: "1px solid rgba(99,102,241,0.35)", color: "#c7d2fe", whiteSpace: "nowrap" }}>
+                              GEO 体检
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ ...tdStyle, fontWeight: 600, color: "#f8fafc" }}>{l.email}</td>
+                        <td style={tdStyle}>{l.storeDomain}</td>
+                        <td style={{ ...tdStyle, color: isBuild ? "#e2e8f0" : "#94a3b8" }}>{l.keyword}</td>
+                        <td style={tdStyle}>
+                          {isBuild ? (
+                            <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(251,191,36,0.15)", border: "1px solid rgba(251,191,36,0.35)", color: "#fde68a" }}>
+                              待跟进
+                            </span>
+                          ) : l.lastRank ? (
+                            <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(16,185,129,0.16)", border: "1px solid rgba(16,185,129,0.35)", color: "#6ee7b7", ...numStyle }}>
+                              #{l.lastRank}
+                            </span>
+                          ) : (
+                            <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", color: "#fca5a5" }}>
+                              未上榜
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ ...tdStyle, color: "#64748b", fontSize: 12, whiteSpace: "nowrap", ...numStyle }}>
+                          {l.createdAt.slice(0, 16).replace("T", " ")}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
