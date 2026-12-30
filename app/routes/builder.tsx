@@ -503,6 +503,7 @@ export default function BuilderWorkspacePage() {
   const nav = useNavigation();
   const [workspaceTab, setWorkspaceTab] = useState<"builder" | "tracker">("builder");
   const [activeFile, setActiveFile] = useState<"indexHtml" | "robotsTxt" | "llmsTxt" | "sitemapXml" | "dockerfile">("indexHtml");
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [copied, setCopied] = useState(false);
 
   if (!data.authorized) {
@@ -564,10 +565,15 @@ export default function BuilderWorkspacePage() {
     URL.revokeObjectURL(url);
   };
 
-  const previewHtml = (html: string) => {
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener,noreferrer");
+  const openExternalPreview = (html: string) => {
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      setShowPreviewModal(true);
+    }
   };
 
   return (
@@ -842,10 +848,17 @@ export default function BuilderWorkspacePage() {
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <button
                       type="button"
-                      onClick={() => previewHtml(generatedBundle.indexHtml)}
+                      onClick={() => setShowPreviewModal(true)}
                       style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#6366F1", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
                     >
-                      新窗口实时预览成品站 ↗
+                      实时预览成品站 ↗
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openExternalPreview(generatedBundle.indexHtml)}
+                      style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(129,140,248,0.45)", background: "rgba(99,102,241,0.14)", color: "#C7D2FE", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                    >
+                      新标签页打开
                     </button>
                     <button
                       type="button"
@@ -940,6 +953,51 @@ export default function BuilderWorkspacePage() {
         </div>
         )}
       </div>
+
+      {showPreviewModal && generatedBundle && (
+        <div
+          onClick={() => setShowPreviewModal(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 100,
+            background: "rgba(2,6,23,0.82)",
+            display: "flex",
+            flexDirection: "column",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              background: "#FFFFFF",
+              borderRadius: 14,
+              overflow: "hidden",
+              border: "1px solid rgba(148,163,184,0.3)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", background: "#0F172A", color: "#F8FAFC" }}>
+              <strong style={{ fontSize: 13 }}>成品独立站实时预览（可直接滚动检查排版、参数表与样式）</strong>
+              <button
+                type="button"
+                onClick={() => setShowPreviewModal(false)}
+                style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.35)", background: "#1E293B", color: "#F8FAFC", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+              >
+                关闭预览 ✕
+              </button>
+            </div>
+            <iframe
+              title="Generated Storefront Preview"
+              srcDoc={generatedBundle.indexHtml}
+              sandbox=""
+              style={{ flex: 1, width: "100%", border: "none", background: "#FFFFFF" }}
+            />
+          </div>
+        </div>
+      )}
     </main>
   );
 }
