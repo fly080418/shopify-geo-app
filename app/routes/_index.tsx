@@ -224,10 +224,10 @@ export default function LandingPage() {
           </Link>
           <nav className="lp-links" aria-label="Main">
             <a href="#pipeline">{zh ? "全流程" : "Workflow"}</a>
-            <Link to="/build">{zh ? "建站方案" : "Store Setup"}</Link>
+            <Link to="/build" reloadDocument>{zh ? "建站方案" : "Store Setup"}</Link>
             <a href="#free-tools">{t.navTools}</a>
-            <Link to="/guide">{t.navGuide}</Link>
-            <Link to="/cases">{t.navCases}</Link>
+            <Link to="/guide" reloadDocument>{t.navGuide}</Link>
+            <Link to="/cases" reloadDocument>{t.navCases}</Link>
             <select
               aria-label="Language"
               value={lang}
@@ -305,60 +305,72 @@ export default function LandingPage() {
               </div>
 
               {stageTab === 0 && (
-                <div style={{ display: "grid", gap: 10, padding: "8px 0" }}>
-                  <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)" }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: "#34D399" }}>
+                <div style={{ display: "grid", gap: 12, paddingTop: 14 }}>
+                  <div style={{ padding: "12px 14px", borderRadius: 12, background: "#F5F7FC", border: "1px solid #E2E6F3" }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: "#065F46" }}>
                       {zh ? "✓ 外贸 B2B 询盘站 / Shopify DTC 精装" : "✓ Export B2B & Shopify DTC Storefronts"}
                     </div>
-                    <div style={{ fontSize: 12, color: "#CBD5E1", marginTop: 4, lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12.5, color: "#334155", marginTop: 6, lineHeight: 1.55 }}>
                       {zh
                         ? "纯文本 HTML 参数表 + 服务端价格直出 + 0 KB 主题污染，上线即被 Google 与 AI 读懂。"
                         : "Plain-HTML specs, server-rendered prices & zero theme bloat—readable by buyers and AI crawlers."}
                     </div>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 12 }}>
-                    <div style={{ padding: "8px 10px", borderRadius: 8, background: "rgba(16,185,129,0.14)", color: "#A7F3D0" }}>
-                      <strong>robots.txt</strong><br />{zh ? "AI 爬虫放行" : "AI bots allowed"}
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, fontSize: 12.5 }}>
+                    <div style={{ padding: "10px 12px", borderRadius: 10, background: "#ECFDF5", border: "1px solid #A7F3D0", color: "#065F46" }}>
+                      <strong style={{ display: "block", fontSize: 13, color: "#064E3B", marginBottom: 2 }}>robots.txt</strong>
+                      <span>{zh ? "AI 爬虫放行" : "AI bots allowed"}</span>
                     </div>
-                    <div style={{ padding: "8px 10px", borderRadius: 8, background: "rgba(99,102,241,0.18)", color: "#C7D2FE" }}>
-                      <strong>/llms.txt</strong><br />{zh ? "官方目录直达" : "Official index"}
+                    <div style={{ padding: "10px 12px", borderRadius: 10, background: "#EEF2FF", border: "1px solid #C7D2FE", color: "#3730A3" }}>
+                      <strong style={{ display: "block", fontSize: 13, color: "#312E81", marginBottom: 2 }}>/llms.txt</strong>
+                      <span>{zh ? "官方目录直达" : "Official index"}</span>
                     </div>
                   </div>
-                  <Link to="/build?utm_source=hero_card" style={{ marginTop: 2 }}>
-                    {zh ? "查看建站起步包与免费评估" : "Compare B2B & Shopify setup packs"} <span>↗</span>
+                  <Link
+                    to="/build?utm_source=hero_card"
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", color: "#5142B6", fontSize: 13, fontWeight: 700, textDecoration: "none", marginTop: 4 }}
+                  >
+                    <span>{zh ? "查看建站起步包与免费评估" : "Compare B2B & Shopify setup packs"}</span>
+                    <span>↗</span>
                   </Link>
                 </div>
               )}
 
               {stageTab === 1 && (
-                <div style={{ display: "grid", gap: 10, padding: "8px 0" }}>
-                  <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)" }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: "#FDE68A" }}>
+                <div style={{ display: "grid", gap: 12, paddingTop: 14 }}>
+                  <div style={{ padding: "12px 14px", borderRadius: 12, background: "#F5F7FC", border: "1px solid #E2E6F3" }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: "#92400E" }}>
                       {zh ? "✓ 欧美税务 + 退货运费 + 防拒付全套" : "✓ US/EU/UK Tax + Return Policy + JSON-LD"}
                     </div>
-                    <div style={{ fontSize: 12, color: "#CBD5E1", marginTop: 4, lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12.5, color: "#334155", marginTop: 6, lineHeight: 1.55 }}>
                       {zh
                         ? "覆盖美国州税 Nexus、欧盟 IOSS €150、英国 VAT £135 与 DDP 包税，同步生成英文政策页和 JSON-LD。"
                         : "Covers US Economic Nexus, EU IOSS (€150), UK VAT (£135), DDP copy, and MerchantReturnPolicy JSON-LD."}
                     </div>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 12 }}>
-                    <div style={{ padding: "8px 10px", borderRadius: 8, background: "rgba(251,191,36,0.14)", color: "#FDE68A" }}>
-                      <strong>DDP / IOSS</strong><br />{zh ? "结账无惊吓税费" : "Zero surprise fees"}
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, fontSize: 12.5 }}>
+                    <div style={{ padding: "10px 12px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A", color: "#92400E" }}>
+                      <strong style={{ display: "block", fontSize: 13, color: "#78350F", marginBottom: 2 }}>DDP / IOSS</strong>
+                      <span>{zh ? "结账无惊吓税费" : "Zero surprise fees"}</span>
                     </div>
-                    <div style={{ padding: "8px 10px", borderRadius: 8, background: "rgba(99,102,241,0.18)", color: "#C7D2FE" }}>
-                      <strong>JSON-LD</strong><br />{zh ? "退货+运费同步" : "Return + Shipping"}
+                    <div style={{ padding: "10px 12px", borderRadius: 10, background: "#EEF2FF", border: "1px solid #C7D2FE", color: "#3730A3" }}>
+                      <strong style={{ display: "block", fontSize: 13, color: "#312E81", marginBottom: 2 }}>JSON-LD</strong>
+                      <span>{zh ? "退货+运费同步" : "Return + Shipping"}</span>
                     </div>
                   </div>
-                  <Link to="/tools/shopify-policy-tax-generator?utm_source=hero_card" style={{ marginTop: 2 }}>
-                    {zh ? "立即免费生成英文政策与 JSON-LD" : "Open free Policy & Tax Generator"} <span>↗</span>
+                  <Link
+                    to="/tools/shopify-policy-tax-generator?utm_source=hero_card"
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", color: "#5142B6", fontSize: 13, fontWeight: 700, textDecoration: "none", marginTop: 4 }}
+                  >
+                    <span>{zh ? "立即免费生成英文政策与 JSON-LD" : "Open free Policy & Tax Generator"}</span>
+                    <span>↗</span>
                   </Link>
                 </div>
               )}
 
               {stageTab === 2 && (
                 <div>
-                  <div className="proof-switch" role="group" aria-label="Example observation" style={{ marginTop: 6 }}>
+                  <div className="proof-switch" role="group" aria-label="Example observation" style={{ marginTop: 10 }}>
                     <button type="button" aria-pressed={!rechecked} onClick={() => setRechecked(false)}>{t.proofInit}</button>
                     <button type="button" aria-pressed={rechecked} onClick={() => setRechecked(true)}>{t.proofAfter}</button>
                   </div>
@@ -370,7 +382,13 @@ export default function LandingPage() {
                     <b>{rechecked ? t.proofMatch : t.proofMismatch}</b>
                     <span>{rechecked ? t.proofVerified : t.proofMismatchTag}</span>
                   </div>
-                  <Link to="/check?utm_source=hero_card">{zh ? "立即 15 秒免费体检我的独立站" : "Run a live 15s AI check"} <span>↗</span></Link>
+                  <Link
+                    to="/check?utm_source=hero_card"
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", color: "#5142B6", fontSize: 13, fontWeight: 700, textDecoration: "none", marginTop: 14 }}
+                  >
+                    <span>{zh ? "立即 15 秒免费体检我的独立站" : "Run a live 15s AI check"}</span>
+                    <span>↗</span>
+                  </Link>
                 </div>
               )}
             </div>
