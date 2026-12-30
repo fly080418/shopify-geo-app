@@ -11,6 +11,8 @@ export const freeTools = [
     detail: "Compare the return window on your policy page with a published fact from Sales channels → Agentic → Knowledge base." },
   { slug: "shopify-tax-threshold-checker", title: "Shopify Tax & VAT Threshold Checker", mode: "tax",
     detail: "Check US state economic nexus, UK VAT, and EU IOSS thresholds before enabling Shopify tax collection—prevent surprise checkout drop-offs." },
+  { slug: "shopify-policy-tax-generator", title: "Return, Shipping & Tax Policy + JSON-LD Generator", mode: "compliance",
+    detail: "Generate copy-ready English Return & Shipping/Tax policies, US/EU/UK tax & chargeback checklists, plus Shopify hasMerchantReturnPolicy & shippingDetails JSON-LD." },
 ] as const;
 
 export type TaxLang = "en" | "zh" | "ja" | "de" | "fr" | "es";
@@ -171,4 +173,226 @@ export function mentionCount(brand: string, answer: string) {
     if (!/[\p{L}\p{N}]/u.test(text[i - 1] || "") && !/[\p{L}\p{N}]/u.test(text[i + term.length] || "")) total++;
   }
   return total;
+}
+
+export interface ComplianceInput {
+  storeName: string;
+  domain: string;
+  supportEmail: string;
+  market: "US" | "EU" | "UK" | "GLOBAL";
+  returnDays: number;
+  returnFees: "free" | "customer" | "defective_only";
+  handlingDays: number;
+  transitMinDays: number;
+  transitMaxDays: number;
+  freeShippingMin: number;
+  shippingRate: number;
+  currency: "USD" | "EUR" | "GBP";
+  taxMode: "ddp" | "ddu" | "ioss";
+  lang: TaxLang;
+}
+
+export function generateCompliancePack(input: ComplianceInput) {
+  const store = input.storeName.trim() || "Your Store";
+  const cleanDomain = (input.domain.trim() || "yourstore.com")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "");
+  const siteUrl = `https://${cleanDomain}`;
+  const email = input.supportEmail.trim() || `support@${cleanDomain}`;
+  const returnDays = Math.max(7, Math.min(365, Math.round(input.returnDays || 30)));
+  const handlingDays = Math.max(1, Math.min(14, Math.round(input.handlingDays || 2)));
+  const transitMin = Math.max(1, Math.min(30, Math.round(input.transitMinDays || 5)));
+  const transitMax = Math.max(transitMin, Math.min(45, Math.round(input.transitMaxDays || 10)));
+  const freeMin = Math.max(0, Number(input.freeShippingMin) || 0);
+  const flatRate = Math.max(0, Number(input.shippingRate) || 0);
+  const currency = input.currency || "USD";
+  const sym = currency === "EUR" ? "€" : currency === "GBP" ? "£" : "$";
+  const today = new Date().toISOString().slice(0, 10);
+
+  const marketLabelMap: Record<ComplianceInput["market"], string> = {
+    US: "United States",
+    EU: "European Union",
+    UK: "United Kingdom",
+    GLOBAL: "United States, European Union, United Kingdom & Worldwide",
+  };
+  const countryCodesMap: Record<ComplianceInput["market"], string[]> = {
+    US: ["US"],
+    EU: ["DE", "FR", "IT", "ES", "NL"],
+    UK: ["GB"],
+    GLOBAL: ["US", "GB", "DE", "FR", "CA", "AU"],
+  };
+
+  const returnFeeCopy =
+    input.returnFees === "free"
+      ? "Return shipping is FREE on eligible returns—we provide a prepaid return label once your request is approved."
+      : input.returnFees === "customer"
+        ? "Customers are responsible for return shipping costs unless the item arrived damaged, defective, or incorrect."
+        : "If an item arrives damaged, defective, or incorrect, we cover 100% of return shipping. For change-of-mind returns, customers cover return postage.";
+
+  const returnFeeSchema =
+    input.returnFees === "free"
+      ? "https://schema.org/FreeReturn"
+      : "https://schema.org/ReturnShippingFees";
+
+  const taxPolicyParagraph =
+    input.taxMode === "ddp"
+      ? `Taxes & Duties Included (DDP): All eligible orders to ${marketLabelMap[input.market]} ship Delivered Duty Paid (DDP). Applicable import duties, VAT, and sales taxes are included or calculated transparently at checkout—no surprise customs fees upon delivery.`
+      : input.taxMode === "ioss"
+        ? `EU IOSS / UK VAT Pre-Collected: For qualifying orders (EU ≤ €150 / UK ≤ £135), VAT is collected upfront at checkout under IOSS/UK VAT rules so parcels clear customs smoothly without carrier handling surcharges. Orders above threshold may incur local import duties payable by the recipient.`
+        : `Import Duties & Taxes (DDU): Product prices exclude local import duties, VAT, or customs fees unless explicitly collected at checkout. Any destination customs charges are the responsibility of the recipient.`;
+
+  const shippingRateLine =
+    freeMin > 0
+      ? `Standard shipping is ${sym}${flatRate.toFixed(2)}, and FREE on orders over ${sym}${freeMin.toFixed(2)}.`
+      : flatRate === 0
+        ? "We offer FREE standard shipping on all eligible orders."
+        : `Standard flat-rate shipping is ${sym}${flatRate.toFixed(2)}.`;
+
+  const returnPolicyEn = `Return & Refund Policy — ${store}
+Last updated: ${today}
+
+1. Return Window
+We accept returns within ${returnDays} days of delivery for items that are unused, unworn, in their original packaging, and with all tags attached.
+
+2. How to Start a Return
+To request a return, email us at ${email} with your order number, item(s), and reason for return. Returns sent back without prior authorization cannot be accepted.
+
+3. Return Shipping & Fees
+${returnFeeCopy}
+
+4. Damaged, Defective, or Wrong Items
+Please inspect your order upon delivery and contact ${email} within 7 days with clear photos if the item is defective, damaged, or incorrect so we can replace or refund it promptly.
+
+5. Refunds & Processing Time
+Once we receive and inspect your return, we will notify you by email. Approved refunds are issued to your original payment method within 5–7 business days.
+
+6. Non-Returnable Items
+Custom/personalized goods, gift cards, and final-sale clearance items are not eligible for return unless defective.
+
+Contact: ${email} · Website: ${siteUrl}`;
+
+  const shippingTaxPolicyEn = `Shipping, Tax & Duties Policy — ${store}
+Last updated: ${today}
+
+1. Order Processing Time
+All orders are processed within ${handlingDays} business day(s) (excluding weekends and holidays). You will receive a shipping confirmation email with a live tracking number once dispatched.
+
+2. Delivery Regions & Estimated Transit Time
+Target shipping region(s): ${marketLabelMap[input.market]}.
+Estimated delivery time: ${transitMin}–${transitMax} business days after dispatch.
+${shippingRateLine}
+
+3. Taxes, VAT & Customs Duties
+${taxPolicyParagraph}
+
+4. Order Tracking & Lost Packages
+Every shipment includes carrier tracking. If your package shows no movement for 7+ business days or arrives damaged, contact ${email} and we will open a carrier investigation immediately.
+
+5. Address Accuracy
+Please verify your shipping address before checkout. We cannot be held responsible for packages delivered to an incorrect address provided at checkout.
+
+Contact: ${email} · Website: ${siteUrl}`;
+
+  const isZh = input.lang === "zh";
+  const checklist: Array<{ title: string; detail: string; priority: "high" | "medium" }> = [
+    ...(input.market === "US" || input.market === "GLOBAL"
+      ? [
+          {
+            title: isZh ? "美国各州销售税 Economic Nexus 避坑" : "US Sales Tax Economic Nexus Guardrail",
+            detail: isZh
+              ? "多数美国州起征点为年销 $100,000 或 200 单（加州/德州/纽约为 $500,000）。未达门槛前切勿盲目在 Shopify 开启全美收税，避免结账页突然加税导致弃单。"
+              : "Most US states trigger nexus at $100k sales or 200 orders/yr ($500k in CA/TX/NY). Keep tax collection OFF in states below threshold to avoid checkout drop-offs.",
+            priority: "high" as const,
+          },
+        ]
+      : []),
+    ...(input.market === "EU" || input.market === "GLOBAL"
+      ? [
+          {
+            title: isZh ? "欧盟 IOSS（€150 小包规则）与 DDP 一致性" : "EU IOSS (€150 Rule) & DDP Price Alignment",
+            detail: isZh
+              ? "发往欧盟 ≤€150 订单建议走 IOSS 预缴 VAT 或 DDP 包税专线，并在 /policies/shipping-policy 明确标注包税，避免清关二次收费引发拒付，同时让 AI 搜索报价与结账价一致。"
+              : "For EU parcels ≤€150, use IOSS or DDP shipping and state 'Taxes & Duties Included' clearly in /policies/shipping-policy to prevent customs chargebacks and AI price mismatches.",
+            priority: "high" as const,
+          },
+        ]
+      : []),
+    ...(input.market === "UK" || input.market === "GLOBAL"
+      ? [
+          {
+            title: isZh ? "英国 UK VAT（£135 规则）合规提醒" : "UK VAT (£135 Consignment Rule)",
+            detail: isZh
+              ? "英国对价值 ≤£135 的跨境直邮商品要求在销售环节（结账页）代收 20% VAT（或通过 DDP 含税定价），超过 £135 则按进口环节征税。"
+              : "UK requires point-of-sale VAT collection on overseas consignments ≤£135 (or transparent VAT-inclusive DDP pricing); orders above £135 are taxed at import.",
+            priority: "high" as const,
+          },
+        ]
+      : []),
+    {
+      title: isZh ? "PayPal / Stripe 防拒付（Chargeback）必备 4 件套" : "PayPal & Stripe Chargeback Prevention Pack",
+      detail: isZh
+        ? "① 页脚固定放置 Return/Shipping/Privacy 政策直链；② 结账前勾选同意政策；③ 100% 上传带妥投签收的国际物流追踪号；④ 客服邮箱 24h 内响应，减少未联系直接争议。"
+        : "(1) Link Return/Shipping/Privacy in footer; (2) Keep clear delivery estimates before checkout; (3) Upload tracked carrier numbers on 100% of orders; (4) Reply within 24h to cut friendly fraud.",
+      priority: "high" as const,
+    },
+    {
+      title: isZh ? "Shopify GEO / AI 搜索结构化同步" : "Shopify GEO & AI Shopping Schema Sync",
+      detail: isZh
+        ? "把右侧生成的 hasMerchantReturnPolicy + shippingDetails JSON-LD 贴进 Shopify 主题，同时保持后台 Settings → Policies 与 Sales channels → Agentic 里的退货天数完全一致。"
+        : "Paste the generated hasMerchantReturnPolicy + shippingDetails JSON-LD into your Shopify theme and keep return days 100% identical across /policies/refund-policy and Agentic Knowledge Base.",
+      priority: "medium" as const,
+    },
+  ];
+
+  const jsonLdObj = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: store,
+    url: siteUrl,
+    email,
+    hasMerchantReturnPolicy: {
+      "@type": "MerchantReturnPolicy",
+      applicableCountry: countryCodesMap[input.market],
+      returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+      merchantReturnDays: returnDays,
+      returnMethod: "https://schema.org/ReturnByMail",
+      returnFees: returnFeeSchema,
+    },
+    shippingDetails: {
+      "@type": "OfferShippingDetails",
+      shippingRate: {
+        "@type": "MonetaryAmount",
+        value: freeMin > 0 && flatRate === 0 ? "0" : flatRate.toFixed(2),
+        currency,
+      },
+      shippingDestination: countryCodesMap[input.market].map((code) => ({
+        "@type": "DefinedRegion",
+        addressCountry: code,
+      })),
+      deliveryTime: {
+        "@type": "ShippingDeliveryTime",
+        handlingTime: {
+          "@type": "QuantitativeValue",
+          minValue: 1,
+          maxValue: handlingDays,
+          unitCode: "DAY",
+        },
+        transitTime: {
+          "@type": "QuantitativeValue",
+          minValue: transitMin,
+          maxValue: transitMax,
+          unitCode: "DAY",
+        },
+      },
+    },
+  };
+
+  const jsonLdScript = `<script type="application/ld+json">\n${JSON.stringify(jsonLdObj, null, 2)}\n</script>`;
+
+  return {
+    returnPolicyEn,
+    shippingTaxPolicyEn,
+    checklist,
+    jsonLdScript,
+  };
 }
