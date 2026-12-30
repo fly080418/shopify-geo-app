@@ -696,6 +696,8 @@ export default function LandingPage() {
           <span>© {new Date().getFullYear()} RankPulse · Independent Store Build, Tax Compliance &amp; GEO</span>
           <span>
             <Link to="/build">Store Setup</Link>
+            <Link to="/skills">GEO Skills</Link>
+            <Link to="/compare">Compare</Link>
             <Link to="/tools/shopify-policy-tax-generator">Policy &amp; Tax Generator</Link>
             <Link to="/check?utm_source=landing">Free AI checker</Link>
             <Link to="/sample-report">Sample report</Link>
