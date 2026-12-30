@@ -174,6 +174,120 @@ export default function LandingPage() {
         },
       ];
 
+  const sixModules = zh
+    ? [
+        {
+          id: "01",
+          count: "14 项核心",
+          title: "AEO / GEO & AI 搜索专项",
+          desc: "围绕 ChatGPT、Perplexity、DeepSeek 与 Google AI 概览，从爬虫就绪度、商品错价核查到第三方榜单引用全覆盖。",
+          tags: ["AI 搜索可见度", "AI 购物错价监控", "AI 爬虫与 /llms.txt", "品牌官方事实库", "高可引用页面改造", "买家提问词挖掘", "Query Fan-Out 覆盖", "ChatGPT 商家档案", "Best-Of 榜单外联", "AI 渠道流量归因", "MCP 目录曝光"],
+          to: "/skills",
+          cta: "打开 GEO 工具库 →",
+        },
+        {
+          id: "02",
+          count: "5 项占位",
+          title: "Parasite SEO（借壳大平台占位）",
+          desc: "用高权重第三方平台为独立站背书，同时内置买发稿/买软文防割审核，避免花冤枉钱买垃圾通稿。",
+          tags: ["大平台占位总策略", "Reddit / Quora 高权重问答", "LinkedIn 面向 AI 发帖", "YouTube 字幕被 AI 引用", "付费发稿/外链防割审核"],
+          to: "/skills",
+          cta: "试用发稿防割审核 →",
+        },
+        {
+          id: "03",
+          count: "5 项出海",
+          title: "电商、本地与出海合规专项",
+          desc: "专为跨境 Shopify 与外贸 B2B 独立站打造，把欧美退货税务合规、多语言国际站与结构化 Schema 一次配齐。",
+          tags: ["电商独立站全站审计", "多语言/多国家 hreflang", "Product & 退货运费 JSON-LD", "欧美税款门槛 (Nexus/IOSS)", "本地商家 AI 可见度"],
+          to: "/tools/shopify-policy-tax-generator",
+          cta: "生成合规政策与 JSON-LD →",
+        },
+        {
+          id: "04",
+          count: "10 项内容",
+          title: "内容策划、对比页与 40 分质检",
+          desc: "拒绝 AI 套话水文：从搜索意图匹配、X vs Y 竞品对比页、高转化落地页到发布前 40 分制真人感质检。",
+          tags: ["X vs Y 竞品对比页", "高转化落地页写作", "文章大纲 Brief", "40 分制防 AI 腔质检", "主题集群规划", "搜索意图匹配", "网页一键转社媒帖", "E-E-A-T 信任审查"],
+          to: "/compare",
+          cta: "看对比页示范 →",
+        },
+        {
+          id: "05",
+          count: "9 项技术",
+          title: "技术 SEO 与站内底层优化",
+          desc: "确保 Google 与所有 AI 爬虫抓得到、读得懂、加载快：无 JS 价格直出、干净内链、Sitemap 与改版零掉量。",
+          tags: ["技术 SEO 体检", "单页站内优化", "Title/Meta 点击率优化", "站内内链规划", "图片 Alt 与压缩", "XML Sitemap 校验", "关键词内耗排查", "改版/换域名迁移检查"],
+          to: "/check?utm_source=home_matrix",
+          cta: "跑 15 秒技术体检 →",
+        },
+        {
+          id: "06",
+          count: "9 项增长",
+          title: "增长策略、启动与持续监控",
+          desc: "从新手 90 天战略规划、全站内容盘点、外链质量诊断，到多词批量监测与改动前后数据归因复盘。",
+          tags: ["新手起步导航器", "90 天 SEO/GEO 战略", "机会词与竞品挖掘", "全站内容盘点表", "程序化 SEO 规划", "外链质量诊断", "效果复盘与变更监控", "改动数据归因分析"],
+          to: "/build?utm_source=home_matrix",
+          cta: "预约 0→1 落地评估 →",
+        },
+      ]
+    : [
+        {
+          id: "01",
+          count: "14 Core Skills",
+          title: "AEO / GEO & AI Search",
+          desc: "Full coverage across ChatGPT, Perplexity, DeepSeek & Google AI Overviews—from crawler readiness and AI price guard to Best-Of citations.",
+          tags: ["AI Search Visibility", "AI Shopping & Price Guard", "AI Agent Readiness", "Brand Fact Sheets", "AI-Citable Pages", "Buyer Prompt Research", "Query Fan-Out", "ChatGPT Business Profile", "Best-Of Outreach", "AI Traffic Analytics", "MCP Directory"],
+          to: "/skills",
+          cta: "Open GEO Toolkit →",
+        },
+        {
+          id: "02",
+          count: "5 Authority Skills",
+          title: "Parasite SEO & Authority Placements",
+          desc: "Earn citations on high-authority third-party platforms while vetting paid guest posts and press releases before you spend.",
+          tags: ["Parasite SEO Plan", "Reddit & Quora Answers", "LinkedIn for AI Search", "YouTube for AI Answers", "Sponsored Placement Vetting"],
+          to: "/skills",
+          cta: "Try Placement Vetting →",
+        },
+        {
+          id: "03",
+          count: "5 Store Skills",
+          title: "Ecommerce, International & Compliance",
+          desc: "Purpose-built for Shopify DTC and B2B export storefronts: US/EU/UK tax guardrails, return/shipping JSON-LD, and international hreflang.",
+          tags: ["Ecommerce SEO Audit", "Hreflang International", "Schema & ReturnPolicy JSON-LD", "US Nexus / EU IOSS / UK VAT", "Local AI Visibility"],
+          to: "/tools/shopify-policy-tax-generator",
+          cta: "Policy & JSON-LD Generator →",
+        },
+        {
+          id: "04",
+          count: "10 Content Skills",
+          title: "Content Strategy, Comparisons & QA",
+          desc: "Zero AI fluff: Answer-First comparison pages, conversion landing pages, topic clusters, and 40-point pre-publish QA.",
+          tags: ["X vs Y Comparison Writer", "Landing Page Writer", "SEO Content Brief", "40-Point Content QA", "Topic Cluster Map", "Search Intent Match", "Page to Social Posts", "E-E-A-T Trust Review"],
+          to: "/compare",
+          cta: "See Comparison Demo →",
+        },
+        {
+          id: "05",
+          count: "9 Tech Skills",
+          title: "Technical SEO & On-Page Foundations",
+          desc: "Keep your store fast, crawlable, and conflict-free: server-rendered HTML, clean internal links, XML sitemaps, and safe migrations.",
+          tags: ["Technical SEO Audit", "On-Page Review", "Title & Meta CTR", "Internal Linking Plan", "Image SEO", "XML Sitemap Check", "Cannibalization Check", "Site Migration Check"],
+          to: "/check?utm_source=home_matrix",
+          cta: "Run 15s Live Audit →",
+        },
+        {
+          id: "06",
+          count: "9 Growth Skills",
+          title: "Strategy, Launch & Continuous Monitoring",
+          desc: "90-day growth roadmaps, site content inventories, backlink audits, and multi-prompt Share-of-Voice tracking.",
+          tags: ["SEO Start Here", "90-Day Strategy Plan", "Opportunity Research", "Site Content Inventory", "Programmatic SEO Plan", "Backlink Profile Review", "Performance & Change Monitor", "Impact Attribution"],
+          to: "/build?utm_source=home_matrix",
+          cta: "Request Store Roadmap →",
+        },
+      ];
+
   const mergedFaqs = zh
     ? [
         {
@@ -265,8 +379,8 @@ export default function LandingPage() {
             </h1>
             <p>
               {zh
-                ? "别把建站、欧美退货税务合规和 AI 搜索获客拆成三拨人做。从 0 到 1 搭建外贸 B2B / Shopify 独立站，配齐美国州税与欧盟 IOSS/DDP 合规政策，再到 15 秒实测 ChatGPT 与 Perplexity 推荐排名与错价监控——全流程一站搞定。"
-                : "Stop stitching together store builders, tax/return compliance, and AI search optimization separately. Launch a clean B2B or Shopify store, align US/EU/UK return & tax policies, and verify live ChatGPT & Perplexity visibility in one workflow."}
+                ? "覆盖 6 大增长模块 × 52 项 SEO / AEO / GEO 实战能力：从 0 到 1 搭建外贸 B2B / Shopify 独立站、配齐欧美退货与税务合规，到借壳大平台占位、内容 40 分质检与 ChatGPT / Perplexity / DeepSeek 实时监控——一套体系全打通。"
+                : "Powered by 6 growth modules × 52 battle-tested SEO, AEO & GEO workflows: launch a clean B2B or Shopify store, align US/EU/UK tax & return compliance, run Parasite SEO & 40-point content QA, and track ChatGPT, Perplexity & DeepSeek visibility in one place."}
             </p>
             <div className="lp-cta-row">
               <Link to="/build?utm_source=landing&utm_medium=hero" className="lp-btn lp-btn-brand" style={{ background: "#10B981", color: "#052E16", fontWeight: 800 }}>
@@ -460,6 +574,63 @@ export default function LandingPage() {
                     style={{ fontSize: 12.5, fontWeight: 700, color: "#4338CA", textDecoration: "none" }}
                   >
                     {stage.secondaryLabel} ↗
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* 6 Modules x 52 Skills Capability Matrix */}
+        <section className="lp-section" id="capability-matrix">
+          <div className="lp-heading">{zh ? "完整能力体系 · 6 大模块 × 52 项实战技能" : "COMPLETE CAPABILITY MATRIX · 6 MODULES × 52 SKILLS"}</div>
+          <h2 className="lp-h2">
+            {zh
+              ? "不止测排名：覆盖独立站建站、AEO/GEO、站外占位、内容质检与技术监测全链路"
+              : "Beyond rank checking: 52 structured workflows across AI Search, Parasite SEO, Compliance, Content & Tech"}
+          </h2>
+          <div className="lp-grid3">
+            {sixModules.map((mod) => (
+              <article
+                key={mod.id}
+                className="lp-card"
+                style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 14 }}
+              >
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                    <span className="lp-step-n" style={{ margin: 0 }}>{mod.id}</span>
+                    <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 9px", borderRadius: 999, background: "#EEF2FF", color: "#4338CA" }}>
+                      {mod.count}
+                    </span>
+                  </div>
+                  <h3 style={{ margin: "0 0 8px" }}>{mod.title}</h3>
+                  <p style={{ margin: "0 0 12px" }}>{mod.desc}</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {mod.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          padding: "3px 8px",
+                          borderRadius: 6,
+                          background: "#F1F5F9",
+                          color: "#334155",
+                          border: "1px solid #E2E8F0",
+                        }}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ paddingTop: 6 }}>
+                  <Link
+                    to={mod.to}
+                    reloadDocument
+                    style={{ fontSize: 12.5, fontWeight: 800, color: "#4F46E5", textDecoration: "none" }}
+                  >
+                    {mod.cta}
                   </Link>
                 </div>
               </article>
