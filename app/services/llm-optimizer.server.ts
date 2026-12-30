@@ -116,7 +116,7 @@ Product:
   }
 }
 
-export type CitationEngine = "chatgpt" | "perplexity" | "gemini" | "claude" | "google_aio";
+export type CitationEngine = "chatgpt" | "perplexity" | "gemini" | "claude" | "google_aio" | "deepseek";
 
 export interface CitationSimulationResult {
   matchScore: number;
@@ -531,6 +531,20 @@ export async function checkLiveAiRank(params: {
       engineLabel = `Live Claude Web Search (${model})`;
       isLiveWebSearch = true;
     }
+  } else if (engine === "deepseek") {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_DEEPSEEK_MODEL || "deepseek/deepseek-chat:online";
+      engineLabel = `Live DeepSeek Web Search (${model})`;
+      isLiveWebSearch = true;
+    } else if (process.env.LLM_API_KEY) {
+      apiKey = process.env.LLM_API_KEY;
+      baseUrl = (process.env.LLM_API_BASE_URL || "https://api.deepseek.com/v1").replace(/\/+$/, "");
+      model = process.env.DEEPSEEK_MODEL || "deepseek-chat";
+      engineLabel = `DeepSeek (${model})`;
+      isLiveWebSearch = false;
+    }
   } else if (engine === "gemini") {
     if (openrouterKey) {
       apiKey = openrouterKey;
@@ -780,6 +794,18 @@ export async function auditAiHallucination(params: {
       baseUrl = "https://openrouter.ai/api/v1";
       model = process.env.OPENROUTER_CLAUDE_MODEL || "anthropic/claude-sonnet-4.5:online";
       engineLabel = `Live Claude Web Search (${model})`;
+    }
+  } else if (engine === "deepseek") {
+    if (openrouterKey) {
+      apiKey = openrouterKey;
+      baseUrl = "https://openrouter.ai/api/v1";
+      model = process.env.OPENROUTER_DEEPSEEK_MODEL || "deepseek/deepseek-chat:online";
+      engineLabel = `Live DeepSeek Web Search (${model})`;
+    } else if (process.env.LLM_API_KEY) {
+      apiKey = process.env.LLM_API_KEY;
+      baseUrl = (process.env.LLM_API_BASE_URL || "https://api.deepseek.com/v1").replace(/\/+$/, "");
+      model = process.env.DEEPSEEK_MODEL || "deepseek-chat";
+      engineLabel = `DeepSeek (${model})`;
     }
   } else if (engine === "gemini") {
     if (openrouterKey) {

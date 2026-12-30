@@ -14,6 +14,7 @@ import {
 } from "../services/auth-tokens.server";
 import { authLoginLimiter } from "../services/rate-limit.server";
 import { privatePageHeaders } from "../services/security-headers.server";
+import { checkLiveAiRank, type CitationEngine } from "../services/llm-optimizer.server";
 
 export const meta: MetaFunction = () => [
   { title: "RankPulse Store Builder — Protected Workspace" },
@@ -355,6 +356,123 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ ok: true as const, intent: "generate" as const, bundle });
   }
 
+  if (intent === "batch_track") {
+    const brandOrDomain = String(fd.get("brandOrDomain") || "").trim().slice(0, 120);
+    const engineRaw = String(fd.get("engine") || "perplexity").trim();
+    const engine: CitationEngine =
+      engineRaw === "chatgpt" || engineRaw === "deepseek" || engineRaw === "gemini" ? engineRaw : "perplexity";
+    const queries = String(fd.get("queries") || "")
+      .split(/\r?\n/)
+      .map((q) => q.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+
+    if (!brandOrDomain) {
+      return json({ ok: false as const, error: "请输入客户品牌名或独立站域名。" }, { status: 400 });
+    }
+    if (queries.length === 0) {
+      return json({ ok: false as const, error: "请至少输入 1 个买家提问（每行 1 个，最多 10 个）。" }, { status: 400 });
+    }
+
+    const rows = await Promise.all(
+      queries.map(async (q) => {
+        try {
+          const res = await checkLiveAiRank({
+            query: q,
+            brandOrDomain,
+            engine,
+            usageShop: `builder:${auth.account.id}`,
+          });
+          return {
+            query: q,
+            ok: true,
+            rank: res.yourRank,
+            engineLabel: res.engineLabel,
+            topCompetitor: res.topResults[0]?.brand || "",
+            citations: res.citations.slice(0, 5),
+            summary: res.summary || "",
+          };
+        } catch (err) {
+          return {
+            query: q,
+            ok: false,
+            rank: null as number | null,
+            engineLabel: engine,
+            topCompetitor: "",
+            citations: [] as string[],
+            summary: err instanceof Error ? err.message : "Query failed",
+          };
+        }
+      })
+    );
+
+    const mentionedCount = rows.filter((r) => r.rank !== null).length;
+    const mentionRate = Math.round((mentionedCount / rows.length) * 100);
+    const rankedList = rows.filter((r) => r.rank !== null).map((r) => r.rank as number);
+    const avgRank = rankedList.length
+      ? Number((rankedList.reduce((a, b) => a + b, 0) / rankedList.length).toFixed(1))
+      : null;
+
+    const compCounts = new Map<string, number>();
+    const domainCounts = new Map<string, number>();
+    for (const r of rows) {
+      if (r.topCompetitor) compCounts.set(r.topCompetitor, (compCounts.get(r.topCompetitor) || 0) + 1);
+      for (const u of r.citations) {
+        try {
+          const host = new URL(u).hostname.replace(/^www\./, "");
+          domainCounts.set(host, (domainCounts.get(host) || 0) + 1);
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    const topCompetitors = [...compCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count }));
+    const topCitedDomains = [...domainCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([host, count]) => ({ host, count }));
+
+    const reportMd = [
+      `# GEO 品牌提及率（Share of Voice）实测报告`,
+      `- **目标品牌/域名**：${brandOrDomain}`,
+      `- **检测引擎**：${rows[0]?.engineLabel || engine}`,
+      `- **检测时间**：${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
+      `- **核心指标**：提及率 **${mentionRate}%**（${mentionedCount}/${rows.length} 词上榜）｜平均推荐位：**${avgRank ? `#${avgRank}` : "未上榜"}**`,
+      ``,
+      `## 逐词实测明细`,
+      `| 买家提问 | 推荐位 | 首推竞品 | 引用来源数 |`,
+      `| :--- | :---: | :--- | :---: |`,
+      ...rows.map((r) => `| ${r.query} | ${r.rank ? `#${r.rank}` : "未上榜"} | ${r.topCompetitor || "-"} | ${r.citations.length} |`),
+      ``,
+      topCitedDomains.length
+        ? `## 高频引用域名\n` + topCitedDomains.map((d) => `- ${d.host}（被引用 ${d.count} 次）`).join("\n")
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    return json({
+      ok: true as const,
+      intent: "batch_track" as const,
+      trackResult: {
+        brandOrDomain,
+        engine,
+        mentionRate,
+        mentionedCount,
+        totalQueries: rows.length,
+        avgRank,
+        topCompetitors,
+        topCitedDomains,
+        rows,
+        reportMd,
+      },
+    });
+  }
+
   return json({ ok: false as const, error: "Unsupported action." }, { status: 400 });
 };
 
@@ -383,6 +501,7 @@ export default function BuilderWorkspacePage() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const nav = useNavigation();
+  const [workspaceTab, setWorkspaceTab] = useState<"builder" | "tracker">("builder");
   const [activeFile, setActiveFile] = useState<"indexHtml" | "robotsTxt" | "llmsTxt" | "sitemapXml" | "dockerfile">("indexHtml");
   const [copied, setCopied] = useState(false);
 
@@ -431,6 +550,9 @@ export default function BuilderWorkspacePage() {
 
   const generatedBundle =
     actionData && actionData.ok && "bundle" in actionData ? actionData.bundle : null;
+  const trackResult =
+    actionData && actionData.ok && "trackResult" in actionData ? actionData.trackResult : null;
+  const currentTab = trackResult && workspaceTab === "builder" ? "tracker" : workspaceTab;
 
   const downloadFile = (filename: string, content: string) => {
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -470,6 +592,166 @@ export default function BuilderWorkspacePage() {
           </div>
         </header>
 
+        <div style={{ display: "flex", gap: 10, marginBottom: 20, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={() => setWorkspaceTab("builder")}
+            style={{
+              padding: "9px 16px",
+              borderRadius: 10,
+              fontSize: 13,
+              fontWeight: 800,
+              cursor: "pointer",
+              border: currentTab === "builder" ? "1px solid #34D399" : "1px solid rgba(148,163,184,0.28)",
+              background: currentTab === "builder" ? "rgba(16,185,129,0.2)" : "#111827",
+              color: "#F8FAFC",
+            }}
+          >
+            🏗️ 外贸独立站一键生成
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkspaceTab("tracker")}
+            style={{
+              padding: "9px 16px",
+              borderRadius: 10,
+              fontSize: 13,
+              fontWeight: 800,
+              cursor: "pointer",
+              border: currentTab === "tracker" ? "1px solid #818CF8" : "1px solid rgba(148,163,184,0.28)",
+              background: currentTab === "tracker" ? "rgba(99,102,241,0.24)" : "#111827",
+              color: "#F8FAFC",
+            }}
+          >
+            📊 批量多词 GEO 提及率追踪（含 DeepSeek 联网）
+          </button>
+        </div>
+
+        {currentTab === "tracker" ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 22, alignItems: "start" }}>
+            <section style={{ background: "#111827", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 16, padding: 22 }}>
+              <h2 style={{ margin: "0 0 12px", fontSize: 17, fontWeight: 800 }}>1. 配置客户批量监测词（1–10 词并发实测）</h2>
+              {actionData && !actionData.ok && "error" in actionData && (
+                <div style={{ marginBottom: 12, padding: "10px 12px", borderRadius: 10, background: "rgba(239,68,68,0.16)", border: "1px solid rgba(239,68,68,0.4)", color: "#FCA5A5", fontSize: 13 }}>
+                  {actionData.error}
+                </div>
+              )}
+              <Form method="post" style={{ display: "grid", gap: 12 }}>
+                <input type="hidden" name="intent" value="batch_track" />
+                <label style={lbl}>
+                  客户品牌名或独立站域名 *
+                  <input name="brandOrDomain" required defaultValue={trackResult?.brandOrDomain || ""} placeholder="例如：allbirds.com 或 某制冷设备品牌" style={inp} />
+                </label>
+                <label style={lbl}>
+                  AI 联网监测引擎 *
+                  <select name="engine" defaultValue={trackResult?.engine || "deepseek"} style={inp}>
+                    <option value="deepseek">DeepSeek 联网搜索（国内/出海通用）</option>
+                    <option value="perplexity">Perplexity Web Search（海外主力）</option>
+                    <option value="chatgpt">ChatGPT Search（海外主力）</option>
+                    <option value="gemini">Gemini Web Search</option>
+                  </select>
+                </label>
+                <label style={lbl}>
+                  核心买家提问列表（每行 1 个，最多 10 个）*
+                  <textarea
+                    name="queries"
+                    rows={7}
+                    required
+                    defaultValue={"best eco friendly running shoes under $150\nmost comfortable washable wool sneakers\nbest sustainable travel shoes for walking"}
+                    style={inp}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={nav.state === "submitting"}
+                  style={{ padding: "12px 18px", borderRadius: 10, border: "none", background: "#6366F1", color: "#FFFFFF", fontWeight: 800, fontSize: 14, cursor: "pointer" }}
+                >
+                  {nav.state === "submitting" ? "多词并发实测中（约 10–20 秒）…" : "开始批量实测并生成客户月报 →"}
+                </button>
+              </Form>
+            </section>
+
+            <section style={{ background: "#111827", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 16, padding: 22 }}>
+              <h2 style={{ margin: "0 0 12px", fontSize: 17, fontWeight: 800 }}>2. Share of Voice 提及率与竞品/引用分析</h2>
+              {!trackResult ? (
+                <p style={{ margin: 0, fontSize: 13, color: "#94A3B8", lineHeight: 1.6 }}>
+                  对标开源项目 Elmo / Gego：输入客户的 3–10 个真实买家提问，一键统计总体品牌提及率、平均推荐位、首推竞品、高频引用域名，并直接导出 Markdown 月报交付给托管客户。
+                </p>
+              ) : (
+                <div style={{ display: "grid", gap: 14 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                    <div style={{ padding: 12, borderRadius: 10, background: "#0F172A", border: "1px solid rgba(52,211,153,0.35)" }}>
+                      <div style={{ fontSize: 11, color: "#94A3B8" }}>品牌提及率 (SOV)</div>
+                      <div style={{ fontSize: 24, fontWeight: 900, color: "#34D399" }}>{trackResult.mentionRate}%</div>
+                      <div style={{ fontSize: 11, color: "#64748B" }}>{trackResult.mentionedCount}/{trackResult.totalQueries} 词上榜</div>
+                    </div>
+                    <div style={{ padding: 12, borderRadius: 10, background: "#0F172A", border: "1px solid rgba(129,140,248,0.35)" }}>
+                      <div style={{ fontSize: 11, color: "#94A3B8" }}>平均推荐位</div>
+                      <div style={{ fontSize: 24, fontWeight: 900, color: "#A5B4FC" }}>{trackResult.avgRank ? `#${trackResult.avgRank}` : "—"}</div>
+                      <div style={{ fontSize: 11, color: "#64748B" }}>{trackResult.engine}</div>
+                    </div>
+                    <div style={{ padding: 12, borderRadius: 10, background: "#0F172A", border: "1px solid rgba(251,191,36,0.35)" }}>
+                      <div style={{ fontSize: 11, color: "#94A3B8" }}>头号竞品</div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: "#FDE68A", marginTop: 4 }}>{trackResult.topCompetitors[0]?.name || "—"}</div>
+                    </div>
+                  </div>
+
+                  <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                      <thead>
+                        <tr style={{ borderBottom: "1px solid rgba(148,163,184,0.2)", color: "#94A3B8" }}>
+                          <th style={{ textAlign: "left", padding: "8px 6px" }}>买家提问</th>
+                          <th style={{ textAlign: "center", padding: "8px 6px" }}>排名</th>
+                          <th style={{ textAlign: "left", padding: "8px 6px" }}>首推竞品</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {trackResult.rows.map((r) => (
+                          <tr key={r.query} style={{ borderBottom: "1px solid rgba(148,163,184,0.1)" }}>
+                            <td style={{ padding: "8px 6px", color: "#E2E8F0" }}>{r.query}</td>
+                            <td style={{ padding: "8px 6px", textAlign: "center", fontWeight: 800, color: r.rank ? "#34D399" : "#FCA5A5" }}>
+                              {r.rank ? `#${r.rank}` : "未上榜"}
+                            </td>
+                            <td style={{ padding: "8px 6px", color: "#94A3B8" }}>{r.topCompetitor || "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {trackResult.topCitedDomains.length > 0 && (
+                    <div style={{ fontSize: 12, color: "#CBD5E1" }}>
+                      <strong>高频引用来源域名：</strong>{" "}
+                      {trackResult.topCitedDomains.map((d) => `${d.host} (${d.count})`).join(" · ")}
+                    </div>
+                  )}
+
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(trackResult.reportMd).then(() => {
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 1800);
+                        }).catch(() => {});
+                      }}
+                      style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#10B981", color: "#052E16", fontWeight: 800, fontSize: 12, cursor: "pointer" }}
+                    >
+                      {copied ? "已复制 Markdown 月报 ✓" : "一键复制 Markdown 客户月报"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadFile(`geo-sov-report-${trackResult.brandOrDomain.replace(/[^a-z0-9.-]/gi, "_")}.md`, trackResult.reportMd)}
+                      style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.35)", background: "#1E293B", color: "#F8FAFC", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                    >
+                      下载 .md 报告 ↓
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 22, alignItems: "start" }}>
           {/* Left: Site Generator Form */}
           <section style={{ background: "#111827", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 16, padding: 22 }}>
@@ -656,6 +938,7 @@ export default function BuilderWorkspacePage() {
             )}
           </div>
         </div>
+        )}
       </div>
     </main>
   );
