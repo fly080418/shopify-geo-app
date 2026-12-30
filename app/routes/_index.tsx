@@ -224,10 +224,10 @@ export default function LandingPage() {
           </Link>
           <nav className="lp-links" aria-label="Main">
             <a href="#pipeline">{zh ? "全流程" : "Workflow"}</a>
-            <Link to="/build">{zh ? "建站方案" : "Store Setup"}</Link>
+            <Link to="/build" reloadDocument>{zh ? "建站方案" : "Store Setup"}</Link>
             <a href="#free-tools">{t.navTools}</a>
-            <Link to="/guide">{t.navGuide}</Link>
-            <Link to="/cases">{t.navCases}</Link>
+            <Link to="/guide" reloadDocument>{t.navGuide}</Link>
+            <Link to="/cases" reloadDocument>{t.navCases}</Link>
             <select
               aria-label="Language"
               value={lang}
