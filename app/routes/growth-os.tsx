@@ -188,7 +188,8 @@ export default function GrowthOsPage() {
   const actionData = useActionData<typeof action>();
   const nav = useNavigation();
   const isSubmitting = nav.state === "submitting";
-  const [tab, setTab] = useState<"audit" | "optimize" | "social" | "ads" | "monitor">("audit");
+  const [tab, setTab] = useState<"skills52" | "audit" | "optimize" | "social" | "ads" | "monitor">("skills52");
+  const [moduleFilter, setModuleFilter] = useState<string>("ALL");
 
   const loggedIn =
     (loaderData.authenticated && !(actionData?.ok && actionData.intent === "logout")) ||
@@ -388,6 +389,7 @@ export default function GrowthOsPage() {
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
               {(
                 [
+                  ["skills52", `0. 52 Skills 全量执行矩阵 (${runResult.skills52.length}/52)`],
                   ["audit", "1. 全自动检测"],
                   ["optimize", "2. 持续优化 & QA 门禁"],
                   ["social", "3. 自媒体 & 站外外联"],
@@ -414,6 +416,87 @@ export default function GrowthOsPage() {
                 </button>
               ))}
             </div>
+
+            {tab === "skills52" && (
+              <div style={{ background: "#fff", borderRadius: 12, padding: 16, border: "1px solid #e2e8f0" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {[
+                      "ALL",
+                      "1. AI 搜索与 GEO 专项",
+                      "2. 技术 SEO 与基建体检",
+                      "3. 内容创作与 40 分质检",
+                      "4. 增长策略与架构规划",
+                      "5. 站外信源与社媒分发",
+                      "6. 持续监控与效果归因",
+                    ].map((mod) => (
+                      <button
+                        key={mod}
+                        type="button"
+                        onClick={() => setModuleFilter(mod)}
+                        style={{
+                          padding: "5px 10px",
+                          fontSize: 12,
+                          borderRadius: 6,
+                          border: "1px solid #cbd5e1",
+                          background: moduleFilter === mod ? "#2563eb" : "#f8fafc",
+                          color: moduleFilter === mod ? "#fff" : "#334155",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {mod === "ALL" ? `全部 (${runResult.skills52.length})` : mod}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(runResult.skills52, null, 2)], { type: "application/json;charset=utf-8;" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `${runResult.audit.domain}-52-skills-report.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    style={{ padding: "6px 12px", fontSize: 12, borderRadius: 6, border: "1px solid #0f172a", background: "#0f172a", color: "#fff", cursor: "pointer" }}
+                  >
+                    导出 52-Skill 完整报告 JSON ↓
+                  </button>
+                </div>
+
+                <div style={{ display: "grid", gap: 8 }}>
+                  {runResult.skills52
+                    .filter((s) => moduleFilter === "ALL" || s.module === moduleFilter)
+                    .map((s) => (
+                      <div key={s.id} style={{ border: "1px solid #e2e8f0", borderRadius: 8, padding: "10px 12px", background: "#f8fafc" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                          <div>
+                            <strong style={{ fontSize: 13.5 }}>{s.name}</strong>
+                            <span style={{ marginLeft: 8, fontSize: 11.5, color: "#64748b" }}>({s.id} · {s.module})</span>
+                          </div>
+                          <span
+                            style={{
+                              padding: "2px 8px",
+                              borderRadius: 99,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              background: s.status === "PASS" ? "#dcfce7" : s.status === "AUTO_FIXED" ? "#dbeafe" : "#fef3c7",
+                              color: s.status === "PASS" ? "#166534" : s.status === "AUTO_FIXED" ? "#1e40af" : "#92400e",
+                            }}
+                          >
+                            {s.status}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12.5, color: "#334155", marginBottom: 3 }}>检测结论：{s.finding}</div>
+                        <div style={{ fontSize: 12, color: "#0f172a", background: "#fff", padding: "6px 8px", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                          自动产出：{s.autoOutput}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {tab === "audit" && (
               <div>

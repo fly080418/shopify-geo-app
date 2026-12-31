@@ -1,4 +1,5 @@
 import { sendTransactionalEmail } from "./mailer.server";
+import { runAll52Skills, type SkillExecutionItem } from "./skills-52-runner.server";
 
 /**
  * RankPulse Growth OS — 内部全自动闭环引擎（服务端）
@@ -110,6 +111,7 @@ export interface GrowthOsFullRunResult {
   optimize: GrowthOsOptimizeResult;
   social: GrowthOsSocialResult;
   adsMonitor: GrowthOsAdsMonitorResult;
+  skills52: SkillExecutionItem[];
   googleAdsCsv: string;
   executionLog: AutoPilotStepLog[];
 }
@@ -439,11 +441,38 @@ export async function runFullGrowthOs(input: {
     `"${brand} GEO Search","Core Audit","${category} tool","Phrase","Built for ${category}","Free Technical GEO Check","Fix robots.txt, /llms.txt, and Return/Shipping JSON-LD in minutes.","${utmLinks.google_search}"`,
   ].join("\n");
 
+  // 52/52 全量 Skill 自动执行矩阵
+  const skills52 = runAll52Skills({
+    domain: cleanDomain,
+    baseUrl,
+    brand,
+    category,
+    market,
+    html,
+    score: audit.score,
+    metrics: {
+      homeStatus: home.status,
+      htmlKb: audit.metrics.htmlKb,
+      jsonLdBlocks: ldBlocks.length,
+      schemaTypes: [...schemaTypes],
+      hasReturnSchema,
+      hasShippingSchema,
+      hasCanonical,
+      hasHreflang,
+      robotsOk: robots.ok,
+      robotsBlocksAi,
+      llmsOk: llms.ok,
+      sitemapOk: sitemap.ok,
+    },
+    qaTotal: qaReport.total,
+    buyerPrompts,
+  });
+
   const executionLog: AutoPilotStepLog[] = [
     {
-      step: "1. 全自动抓包检测",
+      step: "1. 全自动抓包检测 & 52/52 Skills 扫描",
       status: "EXECUTED",
-      detail: `已完成 ${cleanDomain} 实时抓取，综合分 ${audit.score}/100，检出 ${issues.length} 项待修复点。`,
+      detail: `已完成 ${cleanDomain} 实时抓取与全部 ${skills52.length}/52 项 Skill 执行（综合分 ${audit.score}/100）。`,
     },
     {
       step: "2. 补丁生成与 40 分 QA 门禁",
@@ -600,6 +629,7 @@ export async function runFullGrowthOs(input: {
         history: nextHistory,
       },
     },
+    skills52,
     googleAdsCsv,
     executionLog,
   };
