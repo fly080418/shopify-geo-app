@@ -73,7 +73,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "login") {
     const ip = getTrustedClientIp(request);
-    if (!authLoginLimiter.check(ip)) {
+    if (!authLoginLimiter.consume(`growth-os:${ip}`, 20, 60_000).allowed) {
       return json<ActionResult>({ ok: false, error: "登录尝试过于频繁，请稍后再试。" }, { status: 429 });
     }
     const secret = String(form.get("secret") || "").trim();
