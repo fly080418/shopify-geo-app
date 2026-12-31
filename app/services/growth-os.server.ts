@@ -1,3 +1,5 @@
+import { sendTransactionalEmail } from "./mailer.server";
+
 /**
  * RankPulse Growth OS — 内部全自动闭环引擎（服务端）
  * 包含：
@@ -5,6 +7,7 @@
  * 2. 引擎 2：自动修复补丁（robots.txt / llms.txt / JSON-LD / 对比页 / ChatGPT 档案）+ 40 分 QA 门禁
  * 3. 引擎 3：自媒体 6 平台强真人感文案 + Best-Of 外联邮件 + 发稿防割审核单
  * 4. 引擎 4：全渠道广告投流测款包 + UTM 追踪链接 + 历史基线对比运维监控
+ * 5. 自动执行器：真实发信（Resend）、真实触发 Webhook（社媒发布/CI部署）、自动告警邮件与 CSV 导出
  */
 
 export interface GrowthOsIssue {
@@ -96,11 +99,19 @@ export interface GrowthOsAdsMonitorResult {
   };
 }
 
+export interface AutoPilotStepLog {
+  step: string;
+  status: "EXECUTED" | "SENT" | "SKIPPED" | "FAILED";
+  detail: string;
+}
+
 export interface GrowthOsFullRunResult {
   audit: GrowthOsAuditResult;
   optimize: GrowthOsOptimizeResult;
   social: GrowthOsSocialResult;
   adsMonitor: GrowthOsAdsMonitorResult;
+  googleAdsCsv: string;
+  executionLog: AutoPilotStepLog[];
 }
 
 // 进程内按域名保存最近 20 次运维监控快照（支持同实例持续对比回归）
@@ -182,6 +193,10 @@ export async function runFullGrowthOs(input: {
   brand?: string;
   category?: string;
   market?: string;
+  alertEmail?: string;
+  outreachEmail?: string;
+  socialWebhookUrl?: string;
+  deployWebhookUrl?: string;
 }): Promise<GrowthOsFullRunResult> {
   const cleanDomain = normalizeDomain(input.domain);
   if (!cleanDomain || !cleanDomain.includes(".")) {
@@ -417,6 +432,157 @@ export async function runFullGrowthOs(input: {
   const nextHistory = [...history, snapshot].slice(-20);
   monitorHistoryStore.set(cleanDomain, nextHistory);
 
+  // 生成 Google Ads Editor 可直接导入的标准 CSV
+  const googleAdsCsv = [
+    "Campaign,Ad Group,Keyword,Criterion Type,Headline 1,Headline 2,Description 1,Final URL",
+    `"${brand} GEO Search","Core Audit","${category} audit","Phrase","${brand} 15s AI Audit","Fix AI Search Visibility","Check if ChatGPT & Perplexity can crawl your store. Instant 0-100 score.","${utmLinks.google_search}"`,
+    `"${brand} GEO Search","Core Audit","${category} tool","Phrase","Built for ${category}","Free Technical GEO Check","Fix robots.txt, /llms.txt, and Return/Shipping JSON-LD in minutes.","${utmLinks.google_search}"`,
+  ].join("\n");
+
+  const executionLog: AutoPilotStepLog[] = [
+    {
+      step: "1. 全自动抓包检测",
+      status: "EXECUTED",
+      detail: `已完成 ${cleanDomain} 实时抓取，综合分 ${audit.score}/100，检出 ${issues.length} 项待修复点。`,
+    },
+    {
+      step: "2. 补丁生成与 40 分 QA 门禁",
+      status: "EXECUTED",
+      detail: `已生成 robots.txt / llms.txt / JSON-LD / 对比页，QA 门禁 ${qaReport.total}/40（${qaReport.verdict}）。`,
+    },
+  ];
+
+  // 真实动作 A：触发自动部署 Webhook（如配置）
+  const deployUrl = (input.deployWebhookUrl || "").trim();
+  if (deployUrl && /^https?:\/\//i.test(deployUrl)) {
+    try {
+      const res = await fetch(deployUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          event: "rankpulse.deploy_patches",
+          domain: cleanDomain,
+          score: audit.score,
+          patches: { robotsTxt, llmsTxt, policyJsonLd, comparisonPageMd },
+        }),
+      });
+      executionLog.push({
+        step: "3. 自动触发部署流水线（Webhook）",
+        status: res.ok ? "EXECUTED" : "FAILED",
+        detail: res.ok ? `已真实推送补丁至部署 Webhook（HTTP ${res.status}）。` : `部署 Webhook 返回 HTTP ${res.status}。`,
+      });
+    } catch (err) {
+      executionLog.push({
+        step: "3. 自动触发部署流水线（Webhook）",
+        status: "FAILED",
+        detail: `推送失败：${err instanceof Error ? err.message : "network error"}`,
+      });
+    }
+  } else {
+    executionLog.push({
+      step: "3. 自动触发部署流水线（Webhook）",
+      status: "SKIPPED",
+      detail: "未填写部署 Webhook URL（可填 GitHub Actions / Cloud Build Webhook 实现自动发版）。",
+    });
+  }
+
+  // 真实动作 B：自动发送站外外联邮件（Resend）
+  const outreachTargets = (input.outreachEmail || "")
+    .split(/[,;\s]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.includes("@"));
+  if (outreachTargets.length > 0) {
+    let sentCount = 0;
+    const errors: string[] = [];
+    for (const to of outreachTargets.slice(0, 5)) {
+      const mailRes = await sendTransactionalEmail({
+        to,
+        subject: `Quick update for your "${category}" roundup?`,
+        text: social.bestOfOutreach,
+        html: `<pre style="font-family:system-ui,sans-serif;white-space:pre-wrap;">${social.bestOfOutreach}</pre>`,
+      });
+      if (mailRes.sent) sentCount++;
+      else errors.push(`${to}: ${mailRes.skipped ? "RESEND_API_KEY未配置" : mailRes.error || "failed"}`);
+    }
+    executionLog.push({
+      step: "4. 站外 Best-Of 自动发信（Resend）",
+      status: sentCount > 0 ? "SENT" : "FAILED",
+      detail:
+        sentCount > 0
+          ? `已真实发出 ${sentCount}/${outreachTargets.slice(0, 5).length} 封外联邮件。`
+          : `发信未成功：${errors.join("; ")}`,
+    });
+  } else {
+    executionLog.push({
+      step: "4. 站外 Best-Of 自动发信（Resend）",
+      status: "SKIPPED",
+      detail: "未填写目标媒体/编辑邮箱。",
+    });
+  }
+
+  // 真实动作 C：自动推送社媒 & 广告包到分发 Webhook（Make / Zapier / n8n / Buffer）
+  const socialUrl = (input.socialWebhookUrl || "").trim();
+  if (socialUrl && /^https?:\/\//i.test(socialUrl)) {
+    try {
+      const res = await fetch(socialUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          event: "rankpulse.social_and_ads_dispatch",
+          domain: cleanDomain,
+          brand,
+          category,
+          social,
+          utmLinks,
+          googleAdsCsv,
+        }),
+      });
+      executionLog.push({
+        step: "5. 社媒与广告自动分发（Webhook）",
+        status: res.ok ? "EXECUTED" : "FAILED",
+        detail: res.ok ? `已真实推送 6 平台文案与广告包至发布通道（HTTP ${res.status}）。` : `社媒 Webhook 返回 HTTP ${res.status}。`,
+      });
+    } catch (err) {
+      executionLog.push({
+        step: "5. 社媒与广告自动分发（Webhook）",
+        status: "FAILED",
+        detail: `推送失败：${err instanceof Error ? err.message : "network error"}`,
+      });
+    }
+  } else {
+    executionLog.push({
+      step: "5. 社媒与广告自动分发（Webhook）",
+      status: "SKIPPED",
+      detail: "未填写社媒自动分发 Webhook（支持 Make / n8n / Zapier / 自建发布接口）。",
+    });
+  }
+
+  // 真实动作 D：运维监控自动发送告警/巡检报告邮件
+  const alertTo = (input.alertEmail || "").trim();
+  if (alertTo && alertTo.includes("@")) {
+    const mailRes = await sendTransactionalEmail({
+      to: alertTo,
+      subject: `[RankPulse 运维监控] ${cleanDomain} 得分 ${audit.score}/100（${deltaScore >= 0 ? "+" : ""}${deltaScore}）`,
+      text: `域名: ${cleanDomain}\n综合分: ${audit.score}/100\n历史运行次数: ${nextHistory.length}\n告警:\n${alerts.join("\n")}\n\n待修复项:\n${issues.map((i) => `[${i.priority}] ${i.code}: ${i.detail}`).join("\n")}`,
+      html: `<h3>RankPulse 运维监控报告 — ${cleanDomain}</h3><p><b>综合分</b>: ${audit.score}/100（较上次 ${deltaScore >= 0 ? "+" : ""}${deltaScore}）</p><p><b>告警</b>:<br/>${alerts.join("<br/>")}</p>`,
+    });
+    executionLog.push({
+      step: "6. 运维监控自动告警发信",
+      status: mailRes.sent ? "SENT" : "FAILED",
+      detail: mailRes.sent
+        ? `已真实发送监控报告至 ${alertTo}（回执 ID: ${mailRes.id || "ok"}）。`
+        : `发信未成功：${mailRes.skipped ? "RESEND_API_KEY未配置" : mailRes.error || "failed"}`,
+    });
+  } else {
+    executionLog.push({
+      step: "6. 运维监控自动告警发信",
+      status: "SKIPPED",
+      detail: "未填写告警接收邮箱（填写后每次巡检自动发信）。",
+    });
+  }
+
   return {
     audit,
     optimize,
@@ -434,5 +600,7 @@ export async function runFullGrowthOs(input: {
         history: nextHistory,
       },
     },
+    googleAdsCsv,
+    executionLog,
   };
 }

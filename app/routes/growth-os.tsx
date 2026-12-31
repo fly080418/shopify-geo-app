@@ -109,8 +109,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const brand = String(form.get("brand") || "").trim();
     const category = String(form.get("category") || "").trim();
     const market = String(form.get("market") || "US / EU / UK").trim();
+    const alertEmail = String(form.get("alertEmail") || "").trim();
+    const outreachEmail = String(form.get("outreachEmail") || "").trim();
+    const socialWebhookUrl = String(form.get("socialWebhookUrl") || "").trim();
+    const deployWebhookUrl = String(form.get("deployWebhookUrl") || "").trim();
     try {
-      const result = await runFullGrowthOs({ domain, brand, category, market });
+      const result = await runFullGrowthOs({
+        domain,
+        brand,
+        category,
+        market,
+        alertEmail,
+        outreachEmail,
+        socialWebhookUrl,
+        deployWebhookUrl,
+      });
       return json<ActionResult>({ ok: true, intent: "run", result });
     } catch (err) {
       return json<ActionResult>(
@@ -250,7 +263,7 @@ export default function GrowthOsPage() {
               {actionData.error}
             </div>
           )}
-          <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, alignItems: "end" }}>
+          <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12, alignItems: "end" }}>
             <input type="hidden" name="intent" value="run" />
             <div>
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>目标域名 *</label>
@@ -268,18 +281,87 @@ export default function GrowthOsPage() {
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>目标市场</label>
               <input name="market" placeholder="US / EU / UK" defaultValue={runResult?.audit.market || "US / EU / UK"} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
             </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>运维告警邮箱（自动发信）</label>
+              <input name="alertEmail" type="email" placeholder="ops@yourdomain.com" style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>外联媒体邮箱（自动发信）</label>
+              <input name="outreachEmail" placeholder="editor@site.com（多个逗号隔开）" style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>社媒/广告分发 Webhook（自动推送）</label>
+              <input name="socialWebhookUrl" placeholder="https://hook.make.com/..." style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>CI/部署 Webhook（自动发版）</label>
+              <input name="deployWebhookUrl" placeholder="https://api.github.com/..." style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
             <button
               type="submit"
               disabled={isSubmitting}
-              style={{ padding: "10px 16px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              style={{ padding: "10px 16px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", fontWeight: 700, cursor: "pointer" }}
             >
-              {isSubmitting ? "正在并发运行 4 大引擎..." : "一键全自动运行 →"}
+              {isSubmitting ? "正在真实执行全流程流水线..." : "启动全流程自动执行 →"}
             </button>
           </Form>
         </section>
 
         {runResult && (
           <>
+            <section style={{ background: "#fff", borderRadius: 12, padding: 16, border: "1px solid #cbd5e1", marginBottom: 18 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
+                <strong style={{ fontSize: 14.5 }}>⚡ 全流程自动执行回执（6 步真实流水线）</strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([runResult.googleAdsCsv], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${runResult.audit.domain}-google-ads.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  style={{ padding: "6px 12px", fontSize: 12.5, borderRadius: 6, border: "1px solid #2563eb", background: "#eff6ff", color: "#1d4ed8", fontWeight: 600, cursor: "pointer" }}
+                >
+                  下载 Google Ads 可导入 CSV ↓
+                </button>
+              </div>
+              <div style={{ display: "grid", gap: 6 }}>
+                {runResult.executionLog.map((item, idx) => (
+                  <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 8, background: "#f8fafc", fontSize: 13 }}>
+                    <span>
+                      <strong>{item.step}</strong> — {item.detail}
+                    </span>
+                    <span
+                      style={{
+                        flexShrink: 0,
+                        padding: "2px 8px",
+                        borderRadius: 99,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        background:
+                          item.status === "EXECUTED" || item.status === "SENT"
+                            ? "#dcfce7"
+                            : item.status === "FAILED"
+                              ? "#fee2e2"
+                              : "#e2e8f0",
+                        color:
+                          item.status === "EXECUTED" || item.status === "SENT"
+                            ? "#166534"
+                            : item.status === "FAILED"
+                              ? "#991b1b"
+                              : "#475569",
+                      }}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 18 }}>
               <div style={{ background: "#fff", padding: 14, borderRadius: 10, border: "1px solid #e2e8f0" }}>
                 <div style={{ fontSize: 12, color: "#64748b" }}>GEO 技术综合分</div>
