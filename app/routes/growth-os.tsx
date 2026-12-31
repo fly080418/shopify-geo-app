@@ -160,6 +160,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const outreachEmail = String(form.get("outreachEmail") || "").trim();
     const socialWebhookUrl = String(form.get("socialWebhookUrl") || "").trim();
     const deployWebhookUrl = String(form.get("deployWebhookUrl") || "").trim();
+    const githubRepo = String(form.get("githubRepo") || "").trim();
+    const githubBranch = String(form.get("githubBranch") || "main").trim();
+    const githubToken = String(form.get("githubToken") || "").trim();
+    const shopifyDomain = String(form.get("shopifyDomain") || "").trim();
+    const shopifyAccessToken = String(form.get("shopifyAccessToken") || "").trim();
     try {
       const result = await runFullGrowthOs({
         domain,
@@ -170,6 +175,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         outreachEmail,
         socialWebhookUrl,
         deployWebhookUrl,
+        githubRepo,
+        githubBranch,
+        githubToken,
+        shopifyDomain,
+        shopifyAccessToken,
       });
       return json<ActionResult>({ ok: true, intent: "run", result });
     } catch (err) {
@@ -341,8 +351,28 @@ export default function GrowthOsPage() {
               <input name="socialWebhookUrl" placeholder="https://hook.make.com/..." style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>CI/部署 Webhook（自动发版）</label>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>CI/部署 Webhook（可选）</label>
               <input name="deployWebhookUrl" placeholder="https://api.github.com/..." style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>通道 A：GitHub 仓库（自动写补丁）</label>
+              <input name="githubRepo" placeholder="owner/repo" style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>GitHub 分支</label>
+              <input name="githubBranch" defaultValue="main" placeholder="main / web-dev" style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>GitHub Token（仅当次使用不落盘）</label>
+              <input name="githubToken" type="password" placeholder="ghp_..." style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>通道 B：Shopify 店铺域名</label>
+              <input name="shopifyDomain" placeholder="mystore.myshopify.com" style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>Shopify Admin Token（不落盘）</label>
+              <input name="shopifyAccessToken" type="password" placeholder="shpat_..." style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
             </div>
             <div>
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>定时监控频率（用户自配）</label>
@@ -578,8 +608,22 @@ export default function GrowthOsPage() {
                               borderRadius: 99,
                               fontSize: 11,
                               fontWeight: 700,
-                              background: s.status === "PASS" ? "#dcfce7" : s.status === "AUTO_FIXED" ? "#dbeafe" : "#fef3c7",
-                              color: s.status === "PASS" ? "#166534" : s.status === "AUTO_FIXED" ? "#1e40af" : "#92400e",
+                              background:
+                                s.status === "PASS"
+                                  ? "#dcfce7"
+                                  : s.status === "DEPLOYED"
+                                    ? "#bbf7d0"
+                                    : s.status === "PATCH_READY"
+                                      ? "#dbeafe"
+                                      : "#fef3c7",
+                              color:
+                                s.status === "PASS"
+                                  ? "#166534"
+                                  : s.status === "DEPLOYED"
+                                    ? "#14532d"
+                                    : s.status === "PATCH_READY"
+                                      ? "#1e40af"
+                                      : "#92400e",
                             }}
                           >
                             {s.status}
