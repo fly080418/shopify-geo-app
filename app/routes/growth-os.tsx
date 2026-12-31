@@ -709,8 +709,27 @@ export default function GrowthOsPage() {
 
             {tab === "monitor" && (
               <div>
+                <div style={{ background: "#fff", borderRadius: 10, padding: 14, border: "1px solid #e2e8f0", marginBottom: 14 }}>
+                  <strong style={{ display: "block", fontSize: 14, marginBottom: 10 }}>
+                    🤖 多引擎 AI 实时引用监控（Perplexity / ChatGPT / Google AIO / DeepSeek）
+                  </strong>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                    {(runResult.adsMonitor.monitor.history[runResult.adsMonitor.monitor.history.length - 1]?.aiChecks || []).map((c) => (
+                      <div key={c.engine} style={{ padding: 10, borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: 12.5 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                          <strong style={{ textTransform: "uppercase" }}>{c.engine}</strong>
+                          <span style={{ fontWeight: 700, color: c.mentioned ? "#166534" : c.error ? "#92400e" : "#b91c1c" }}>
+                            {c.mentioned ? (c.rank ? `第 #${c.rank} 位` : "已提及") : c.error ? "Key未配/超时" : "未提及"}
+                          </span>
+                        </div>
+                        <div style={{ color: "#475569" }}>引用链接数：{c.citationsCount}</div>
+                        {c.error && <div style={{ color: "#92400e", marginTop: 2, fontSize: 11.5 }}>{c.error}</div>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
                 <CopyBlock title="实时回归告警" content={runResult.adsMonitor.monitor.alerts.join("\n")} />
-                <CopyBlock title="历史监控快照（History）" content={JSON.stringify(runResult.adsMonitor.monitor.history, null, 2)} />
+                <CopyBlock title="历史监控快照（PostgreSQL 持久化 History）" content={JSON.stringify(runResult.adsMonitor.monitor.history, null, 2)} />
               </div>
             )}
           </>

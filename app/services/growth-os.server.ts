@@ -1,5 +1,5 @@
 import prisma from "../db.server";
-import { checkLiveAiRank } from "./llm-optimizer.server";
+import { checkLiveAiRank, type CitationEngine } from "./llm-optimizer.server";
 import { sendTransactionalEmail } from "./mailer.server";
 import { runAll52Skills, type SkillExecutionItem } from "./skills-52-runner.server";
 
@@ -370,6 +370,7 @@ export async function runFullGrowthOs(input: {
   githubToken?: string;
   shopifyDomain?: string;
   shopifyAccessToken?: string;
+  aiEngines?: CitationEngine[];
 }): Promise<GrowthOsFullRunResult> {
   const cleanDomain = normalizeDomain(input.domain);
   if (!cleanDomain || !cleanDomain.includes(".")) {
@@ -634,21 +635,27 @@ export async function runFullGrowthOs(input: {
 
   const adsPackMd = `## 1. Google Search Ads\n- 落地页: ${utmLinks.google_search}\n- 词包: "${category} audit", "${category} tool", "shopify geo optimization"\n- RSA 标题: ${brand} 15s AI Audit | Fix AI Search Visibility | Free Technical GEO Check\n\n## 2. Meta Feed Ads\n- 落地页: ${utmLinks.meta_feed}\n- 主文案: Your store looks great to humans—but is it invisible to ChatGPT? We audited ${cleanDomain} (${audit.score}/100). Run a free 15s check today.\n\n## 3. TikTok / Reels\n- 落地页: ${utmLinks.tiktok_ads}\n- Hook: "Stop guessing why AI never recommends your store. Check these 3 files in 15 seconds."\n\n## 4. 抖音 DOU+ 轻测款\n- 单条视频先投 100 元测 6 小时，完播率 > 25% 或单条咨询 < 30 元再追加；CTR < 1.0% 48 小时内停投换前 3 秒钩子。`;
 
-  // 真实外部 AI 引擎实测监控（Perplexity 联网查询前 2 条买家高意图提问词）
-  const liveAiQueries = buyerPrompts.slice(0, 2);
+  // 真实外部多引擎 AI 实测监控（默认并发检测 Perplexity + ChatGPT + Google AI Overviews + DeepSeek）
+  const enginesToCheck: CitationEngine[] =
+    input.aiEngines && input.aiEngines.length > 0
+      ? input.aiEngines
+      : ["perplexity", "chatgpt", "google_aio", "deepseek"];
+  const primaryQuery = buyerPrompts[0];
+  const cnQuery = buyerPrompts[5] || buyerPrompts[0];
   const aiChecks: AiCitationCheckRow[] = await Promise.all(
-    liveAiQueries.map(async (q) => {
+    enginesToCheck.map(async (engine) => {
+      const q = engine === "deepseek" ? cnQuery : primaryQuery;
       try {
         const res = await checkLiveAiRank({
           query: q,
           brandOrDomain: cleanDomain,
-          engine: "perplexity",
+          engine,
           usageShop: `growth-os:${cleanDomain}`,
         });
         const mentioned = Boolean(res.mentioned || (typeof res.rank === "number" && res.rank > 0));
         return {
           query: q,
-          engine: "perplexity",
+          engine,
           mentioned,
           rank: typeof res.rank === "number" ? res.rank : null,
           citationsCount: Array.isArray(res.citations) ? res.citations.length : 0,
@@ -656,7 +663,7 @@ export async function runFullGrowthOs(input: {
       } catch (err) {
         return {
           query: q,
-          engine: "perplexity",
+          engine,
           mentioned: false,
           rank: null,
           citationsCount: 0,
@@ -667,6 +674,9 @@ export async function runFullGrowthOs(input: {
   );
   const mentionedCount = aiChecks.filter((c) => c.mentioned).length;
   const aiMentionRate = aiChecks.length > 0 ? Math.round((mentionedCount / aiChecks.length) * 100) : 0;
+  const engineSummary = aiChecks
+    .map((c) => `${c.engine}:${c.mentioned ? (c.rank ? `#${c.rank}` : "已提及") : c.error ? "未配置/失败" : "未提及"}`)
+    .join(" | ");
 
   const history = await getMonitorHistory(cleanDomain);
   const previous = history.length > 0 ? history[history.length - 1] : null;
@@ -703,10 +713,10 @@ export async function runFullGrowthOs(input: {
       alerts.push(`🚨 AI 引擎提及率下滑（${previous.aiMentionRate}% → ${aiMentionRate}%）！`);
     }
     if (alerts.length === 0) {
-      alerts.push(`✅ 监控正常：技术分变化 ${deltaScore >= 0 ? "+" : ""}${deltaScore}，Perplexity 实测提及率 ${aiMentionRate}%。`);
+      alerts.push(`✅ 监控正常：技术分变化 ${deltaScore >= 0 ? "+" : ""}${deltaScore}，多引擎 AI 提及率 ${aiMentionRate}%（${engineSummary}）。`);
     }
   } else {
-    alerts.push(`ℹ️ 首次运行监控已写入 PostgreSQL 基线：技术分 ${audit.score}/100，Perplexity 实测提及率 ${aiMentionRate}%。`);
+    alerts.push(`ℹ️ 首次运行监控已写入 PostgreSQL 基线：技术分 ${audit.score}/100，多引擎 AI 提及率 ${aiMentionRate}%（${engineSummary}）。`);
   }
 
   const nextHistory = [...history, snapshot].slice(-20);
