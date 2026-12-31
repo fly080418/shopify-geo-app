@@ -9,6 +9,8 @@ Allow: /ai-price-error-index
 Allow: /privacy
 Disallow: /app
 Disallow: /admin
+Disallow: /builder
+Disallow: /growth-os
 Disallow: /report/
 Disallow: /agency
 Disallow: /auth/

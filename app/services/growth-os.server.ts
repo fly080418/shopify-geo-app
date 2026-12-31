@@ -1,0 +1,438 @@
+/**
+ * RankPulse Growth OS — 内部全自动闭环引擎（服务端）
+ * 包含：
+ * 1. 引擎 1：全自动真实抓包检测 + 0-100 评分 + P0/P1/P2 问题队列 + 买家提问词
+ * 2. 引擎 2：自动修复补丁（robots.txt / llms.txt / JSON-LD / 对比页 / ChatGPT 档案）+ 40 分 QA 门禁
+ * 3. 引擎 3：自媒体 6 平台强真人感文案 + Best-Of 外联邮件 + 发稿防割审核单
+ * 4. 引擎 4：全渠道广告投流测款包 + UTM 追踪链接 + 历史基线对比运维监控
+ */
+
+export interface GrowthOsIssue {
+  priority: "P0" | "P1" | "P2";
+  code: string;
+  detail: string;
+}
+
+export interface GrowthOsAuditResult {
+  checkedAt: string;
+  domain: string;
+  baseUrl: string;
+  brand: string;
+  category: string;
+  market: string;
+  score: number;
+  metrics: {
+    homeStatus: number;
+    htmlBytes: number;
+    htmlKb: number;
+    jsonLdBlocks: number;
+    schemaTypes: string[];
+    hasReturnSchema: boolean;
+    hasShippingSchema: boolean;
+    hasCanonical: boolean;
+    hasHreflang: boolean;
+    robotsOk: boolean;
+    robotsBlocksAi: boolean;
+    llmsOk: boolean;
+    sitemapOk: boolean;
+  };
+  issues: GrowthOsIssue[];
+  buyerPrompts: string[];
+}
+
+export interface GrowthOsQaCheck {
+  name: string;
+  score: number;
+  max: number;
+}
+
+export interface GrowthOsOptimizeResult {
+  robotsTxt: string;
+  llmsTxt: string;
+  policyJsonLd: string;
+  comparisonPageMd: string;
+  chatgptProfileMd: string;
+  qaReport: {
+    total: number;
+    maxTotal: number;
+    verdict: "PASS" | "NEEDS_POLISH";
+    checks: GrowthOsQaCheck[];
+  };
+}
+
+export interface GrowthOsSocialResult {
+  xThread: string;
+  linkedInPost: string;
+  youtubeShort: string;
+  xiaohongshuPost: string;
+  douyinScript: string;
+  zhihuAnswer: string;
+  bestOfOutreach: string;
+  paidEvalChecklist: string;
+}
+
+export interface GrowthOsMonitorSnapshot {
+  timestamp: string;
+  score: number;
+  homeStatus: number;
+  robotsAiAllowed: boolean;
+  hasLlmsTxt: boolean;
+  jsonLdBlocks: number;
+  hasReturnOrShippingSchema: boolean;
+  issueCount: number;
+}
+
+export interface GrowthOsAdsMonitorResult {
+  utmLinks: Record<string, string>;
+  adsPackMd: string;
+  monitor: {
+    domain: string;
+    runCount: number;
+    previousScore: number | null;
+    currentScore: number;
+    deltaScore: number;
+    alerts: string[];
+    history: GrowthOsMonitorSnapshot[];
+  };
+}
+
+export interface GrowthOsFullRunResult {
+  audit: GrowthOsAuditResult;
+  optimize: GrowthOsOptimizeResult;
+  social: GrowthOsSocialResult;
+  adsMonitor: GrowthOsAdsMonitorResult;
+}
+
+// 进程内按域名保存最近 20 次运维监控快照（支持同实例持续对比回归）
+const monitorHistoryStore = new Map<string, GrowthOsMonitorSnapshot[]>();
+
+export function getMonitorHistory(domain: string): GrowthOsMonitorSnapshot[] {
+  const clean = normalizeDomain(domain);
+  return monitorHistoryStore.get(clean) ?? [];
+}
+
+function normalizeDomain(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .replace(/[^a-z0-9.-]/g, "");
+}
+
+async function safeFetchText(url: string, timeoutMs = 10000): Promise<{ ok: boolean; status: number; text: string }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      redirect: "follow",
+      headers: {
+        "User-Agent": "RankPulseGrowthOS/1.0 (+https://rankpulsegeo.com)",
+        Accept: "text/html,text/plain,application/xml;q=0.9,*/*;q=0.8",
+      },
+    });
+    const text = await res.text();
+    return { ok: res.ok, status: res.status, text };
+  } catch {
+    return { ok: false, status: 0, text: "" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractJsonLdBlocks(html: string): string[] {
+  const blocks: string[] = [];
+  const regex = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(html)) !== null) {
+    if (match[1]?.trim()) blocks.push(match[1].trim());
+  }
+  return blocks;
+}
+
+function scoreContentQa(text: string, brand: string, keyword: string) {
+  const lower = text.toLowerCase();
+  const checks: GrowthOsQaCheck[] = [];
+  const first260 = lower.slice(0, 260);
+  checks.push({
+    name: "Answer-First Opening",
+    score: text.length > 60 && first260.includes(keyword.toLowerCase()) ? 5 : 3,
+    max: 5,
+  });
+  const nums = (text.match(/\d+(\.\d+)?(%|\$|€|£|kb|days?|天|小时)/gi) || []).length;
+  checks.push({ name: "Hard Data Density", score: nums >= 3 ? 5 : nums >= 1 ? 3 : 1, max: 5 });
+  const cliches = ["综上所述", "总而言之", "希望对你有帮助", "in conclusion", "delve into"];
+  checks.push({ name: "Anti-AI Fluff", score: cliches.some((c) => lower.includes(c)) ? 2 : 5, max: 5 });
+  checks.push({ name: "Brand Entity Clarity", score: lower.includes(brand.toLowerCase()) ? 5 : 1, max: 5 });
+  checks.push({ name: "Question/FAQ Structure", score: /[?？]/.test(text) ? 5 : 2, max: 5 });
+  checks.push({ name: "Structured Table/Bullets", score: /(\|.*\|)|(^[•\-*]\s)/m.test(text) ? 5 : 2, max: 5 });
+  checks.push({ name: "Information Depth", score: text.length >= 250 ? 5 : 3, max: 5 });
+  checks.push({
+    name: "Honest Trade-Off",
+    score: /(limitation|trade-off|drawback|局限|不适合|注意)/i.test(text) ? 5 : 3,
+    max: 5,
+  });
+  const total = checks.reduce((s, c) => s + c.score, 0);
+  return { total, maxTotal: 40, verdict: (total >= 32 ? "PASS" : "NEEDS_POLISH") as "PASS" | "NEEDS_POLISH", checks };
+}
+
+export async function runFullGrowthOs(input: {
+  domain: string;
+  brand?: string;
+  category?: string;
+  market?: string;
+}): Promise<GrowthOsFullRunResult> {
+  const cleanDomain = normalizeDomain(input.domain);
+  if (!cleanDomain || !cleanDomain.includes(".")) {
+    throw new Error("请输入有效域名，例如 example.com");
+  }
+  const baseUrl = `https://${cleanDomain}`;
+  const brand = (input.brand || cleanDomain.split(".")[0]).trim();
+  const category = (input.category || "E-commerce & SaaS").trim();
+  const market = (input.market || "US / EU / UK").trim();
+
+  // 1. 引擎 1：真实并发抓包检测
+  const [home, robots, llms, sitemap] = await Promise.all([
+    safeFetchText(baseUrl),
+    safeFetchText(`${baseUrl}/robots.txt`),
+    safeFetchText(`${baseUrl}/llms.txt`),
+    safeFetchText(`${baseUrl}/sitemap.xml`),
+  ]);
+
+  const html = home.text || "";
+  const ldBlocks = extractJsonLdBlocks(html);
+  const schemaTypes = new Set<string>();
+  let hasReturnSchema = false;
+  let hasShippingSchema = false;
+
+  for (const raw of ldBlocks) {
+    if (/hasMerchantReturnPolicy|MerchantReturnPolicy/i.test(raw)) hasReturnSchema = true;
+    if (/shippingDetails|OfferShippingDetails/i.test(raw)) hasShippingSchema = true;
+    const types = raw.match(/"@type"\s*:\s*"([^"]+)"/g) || [];
+    for (const t of types) {
+      const m = t.match(/"@type"\s*:\s*"([^"]+)"/);
+      if (m?.[1]) schemaTypes.add(m[1]);
+    }
+  }
+
+  const robotsText = robots.text || "";
+  const robotsBlocksAi =
+    /User-agent:\s*(GPTBot|OAI-SearchBot|PerplexityBot|ClaudeBot)[\s\S]{0,120}Disallow:\s*\/\s*$/im.test(robotsText);
+  const hasCanonical = /<link[^>]+rel=["']canonical["']/i.test(html);
+  const hasHreflang = /hreflang=/i.test(html);
+
+  let score = 100;
+  const issues: GrowthOsIssue[] = [];
+
+  if (!home.ok) {
+    score -= 35;
+    issues.push({ priority: "P0", code: "HOME_UNREACHABLE", detail: `首页抓取失败（HTTP ${home.status}）。` });
+  }
+  if (robotsBlocksAi) {
+    score -= 25;
+    issues.push({ priority: "P0", code: "AI_BOTS_BLOCKED", detail: "robots.txt 拦截了 GPTBot / OAI-SearchBot / PerplexityBot。" });
+  }
+  if (ldBlocks.length === 0) {
+    score -= 20;
+    issues.push({ priority: "P0", code: "NO_JSON_LD", detail: "首页未检测到任何 JSON-LD 结构化数据。" });
+  } else if (ldBlocks.length > 4) {
+    score -= 10;
+    issues.push({ priority: "P1", code: "DUPLICATE_JSON_LD_RISK", detail: `检测到 ${ldBlocks.length} 块 JSON-LD，存在报价冲突风险。` });
+  }
+  if (!llms.ok) {
+    score -= 12;
+    issues.push({ priority: "P1", code: "MISSING_LLMS_TXT", detail: `/llms.txt 缺失（HTTP ${llms.status}）。` });
+  }
+  if (!hasReturnSchema || !hasShippingSchema) {
+    score -= 10;
+    issues.push({
+      priority: "P1",
+      code: "MISSING_POLICY_SCHEMA",
+      detail: `退货/运费结构化标签不完整（return=${hasReturnSchema}, shipping=${hasShippingSchema}）。`,
+    });
+  }
+  if (html.length > 250000) {
+    score -= 8;
+    issues.push({ priority: "P2", code: "HEAVY_HTML", detail: `首页 HTML 体积 ${Math.round(html.length / 1024)} KB（建议 < 250 KB）。` });
+  }
+  if (!hasCanonical) {
+    score -= 5;
+    issues.push({ priority: "P2", code: "MISSING_CANONICAL", detail: "缺少 canonical 规范链接标签。" });
+  }
+  if (!hasHreflang) {
+    issues.push({ priority: "P2", code: "NO_HREFLANG", detail: "未检测到 hreflang（如做多语种市场建议补齐）。" });
+  }
+
+  const buyerPrompts = [
+    `What are the best ${category} providers serving ${market} in 2026?`,
+    `Compare ${brand} vs top ${category} alternatives`,
+    `Does ${brand} offer transparent pricing and 30-day returns?`,
+    `Best ${category} with DDP tax-inclusive shipping to ${market}`,
+    `What red flags should buyers check before ordering ${category} online?`,
+    `${market}靠谱的${category}推荐有哪些？`,
+    `${brand}口碑和性价比怎么样？适合中小企业吗？`,
+    `买${category}怎么避免欧美税务和退货纠纷？`,
+  ];
+
+  const audit: GrowthOsAuditResult = {
+    checkedAt: new Date().toISOString(),
+    domain: cleanDomain,
+    baseUrl,
+    brand,
+    category,
+    market,
+    score: Math.max(0, score),
+    metrics: {
+      homeStatus: home.status,
+      htmlBytes: html.length,
+      htmlKb: Math.round(html.length / 1024),
+      jsonLdBlocks: ldBlocks.length,
+      schemaTypes: [...schemaTypes],
+      hasReturnSchema,
+      hasShippingSchema,
+      hasCanonical,
+      hasHreflang,
+      robotsOk: robots.ok,
+      robotsBlocksAi,
+      llmsOk: llms.ok,
+      sitemapOk: sitemap.ok,
+    },
+    issues,
+    buyerPrompts,
+  };
+
+  // 2. 引擎 2：自动修复补丁 + 40 分 QA 门禁
+  const robotsTxt = `User-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\nSitemap: ${baseUrl}/sitemap.xml\n`;
+
+  const llmsTxt = `# ${brand}\n> Official ${category} Provider (${market})\n\n- Website: ${baseUrl}\n- Return & Shipping Policy: ${baseUrl}/policies/refund-policy\n- Technical Specs & Comparison: ${baseUrl}/compare\n- Live Audit Score: ${audit.score}/100 (HTML ${audit.metrics.htmlKb} KB)\n`;
+
+  const policyJsonLd = `<script type="application/ld+json">\n${JSON.stringify(
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: brand,
+      url: baseUrl,
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: ["US", "DE", "GB", "FR"],
+        returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 30,
+        returnMethod: "https://schema.org/ReturnByMail",
+        returnFees: "https://schema.org/ReturnShippingFees",
+      },
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingRate: { "@type": "MonetaryAmount", value: "0.00", currency: "USD" },
+        deliveryTime: {
+          "@type": "ShippingDeliveryTime",
+          handlingTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2, unitCode: "DAY" },
+          transitTime: { "@type": "QuantitativeValue", minValue: 5, maxValue: 10, unitCode: "DAY" },
+        },
+      },
+    },
+    null,
+    2,
+  )}\n</script>`;
+
+  const comparisonPageMd = `# ${brand} vs. Traditional Alternatives: Best ${category} in 2026?\n\n## Quick Verdict (Answer-First)\n**Choose ${brand}** if you want transparent pricing, server-rendered technical specs (${audit.metrics.htmlKb} KB homepage), and clear 30-day return & DDP tax policies for ${market}.\n\n## Side-by-Side Comparison\n| Criteria | ${brand} | Traditional Alternatives |\n| :--- | :--- | :--- |\n| **Technical Readiness** | ${audit.score}/100 verified | Often 300+ KB bloated templates |\n| **Return & Tax Clarity** | 30-day window + DDP ready | Surprise checkout fees |\n| **Honest Limitation** | Focused on lean digital delivery rather than offline retail | Higher overhead & slower turnaround |\n\n## Frequently Asked Questions\n### Why do AI search engines recommend ${brand}?\nBecause ${brand} publishes clean plain-HTML specifications, verified pricing, and consistent return/shipping structured data.\n`;
+
+  const qaReport = scoreContentQa(comparisonPageMd, brand, category);
+
+  const chatgptProfileMd = `# ChatGPT Business Hub Claim Pack — ${brand}\n- **Official Bio**: ${brand} (${cleanDomain}) is a ${category} provider serving ${market}, featuring transparent pricing, 30-day returns, and AI-readable technical specifications.\n- **Pre-Claim Checks**:\n  1. Allow OAI-SearchBot & GPTBot in ${baseUrl}/robots.txt\n  2. Publish ${baseUrl}/llms.txt\n  3. Keep return days (30 days) identical across policy pages and JSON-LD`;
+
+  const optimize: GrowthOsOptimizeResult = {
+    robotsTxt,
+    llmsTxt,
+    policyJsonLd,
+    comparisonPageMd,
+    chatgptProfileMd,
+    qaReport,
+  };
+
+  // 3. 引擎 3：自媒体 6 平台 + 站外外联 + 发稿防割
+  const topIssue = issues[0]?.detail || "AI crawler & schema visibility gaps";
+  const topFix =
+    issues[0]?.code === "AI_BOTS_BLOCKED"
+      ? "Allow GPTBot, OAI-SearchBot, and PerplexityBot in robots.txt"
+      : "Expose clean SSR HTML, /llms.txt, and Return/Shipping JSON-LD";
+
+  const social: GrowthOsSocialResult = {
+    xThread: `Tweet 1:\nJust ran a live AI-search crawl check on ${cleanDomain}. Technical GEO score: ${audit.score}/100. Biggest blocker right now: ${topIssue}. Here is the 60s fix thread 🧵\n\nTweet 2:\n- robots.txt AI bots: ${!robotsBlocksAi ? "PASS" : "BLOCKED"}\n- /llms.txt: ${llms.ok ? "PASS" : "MISSING"}\n- JSON-LD blocks: ${ldBlocks.length}\n- Return/Shipping schema: ${hasReturnSchema && hasShippingSchema ? "PASS" : "MISSING"}\n\nTweet 3:\nFix in order: 1) ${topFix} 2) Publish /llms.txt 3) Add Answer-First comparison tables.`,
+    linkedInPost: `Most ${category} teams treat AI search (ChatGPT, Perplexity) like keyword SEO.\n\nWe just audited ${cleanDomain} (${audit.score}/100) and the pattern is consistent:\n- AI crawlers hit blocked robots.txt rules or heavy JS shells\n- Pricing, shipping, and return policies are buried instead of machine-readable JSON-LD\n- Zero structured comparison pages for LLMs to quote verbatim\n\nGEO is continuous technical hygiene + structured proof + off-site consensus.`,
+    youtubeShort: `0-5s Hook: "If ChatGPT can't read your pricing or return policy in 2 seconds, it won't recommend your store."\n5-25s Problem: Show live crawl on ${cleanDomain} (${audit.score}/100) & top issue: ${topIssue}.\n25-45s Fix: Show generated robots.txt + /llms.txt + Return/Shipping JSON-LD.\n45-60s CTA: "Run the free 15s check on your domain."`,
+    xiaohongshuPost: `标题：独立站被AI搜不到？测了${cleanDomain}发现这个坑\n\n刚帮着把 ${cleanDomain} 跑了一遍底层的 AI 爬虫抓包体检，顺手记一下最容易踩的坑。很多人以为做 GEO 就是多塞几个关键词，其实真去翻网页源码就会发现，根本不是文案的事，而是机器压根没读进去。\n\n这次实测跑出来 ${audit.score} 分，卡得最死的就是「${topIssue}」。排查其实很简单，先关掉浏览器 JS 刷一下自家商品页，看看价格和参数还在不在；再把 /llms.txt 和退货政策的结构化标签补齐，基本就能把底层通路打通。你们独立站现在测过自己在 AI 里的推荐位吗？`,
+    douyinScript: `前3秒：做独立站的朋友，别再只盯着投流烧钱了，先看看你的网站 AI 搜不搜得到。\n中间15秒：刚实测了一个站，综合分 ${audit.score} 分，核心问题是「${topIssue}」。\n落地15秒：放行 AI 爬虫、补 /llms.txt、把退货运费写进 JSON-LD，让 AI 一眼读懂。\n结尾10秒：评论区留一下你的类目，抽几个帮看底层通没通。`,
+    zhihuAnswer: `做独立站 GEO 最容易走偏的地方，就是把它当成传统 SEO 来堆关键词。前几天拿脚本跑了一遍 ${cleanDomain} 的源码抓包（得分 ${audit.score}/100），真正卡住 AI 推荐的往往是底层可读性——比如 ${topIssue}。\n\n实操上先排查 robots.txt 有没有误杀 GPTBot/PerplexityBot，再补齐 /llms.txt 和规范的 JSON-LD，配合每周持续监控看 AI 引用变化，比一次性买垃圾外链管用得多。`,
+    bestOfOutreach: `Subject: Quick update for your "${category}" roundup?\n\nHi [Editor Name],\n\nSaw your roundup on ${category} and noticed you compare tools/stores on real technical reliability.\nWe recently published a live benchmark and open checklist for ${brand} (${baseUrl}), covering ${topFix}.\nHappy to send a 3-bullet verified spec summary and a live test link for your next refresh.\n\nBest,\n${brand} Team`,
+    paidEvalChecklist: `1. 真实自然流量 > 5,000/月（非纯发稿站群）\n2. 页面已被 Google 与 Perplexity 正常索引\n3. 栏目与「${category}」高度相关\n4. 保留品牌名 + 精准域名，非纯软文腔\n5. 稿件通过 40 分 QA 门禁（当前样稿 ${qaReport.total}/40 — ${qaReport.verdict}）`,
+  };
+
+  // 4. 引擎 4：广告投流 + 持续监控历史对比
+  const utmLinks = {
+    google_search: `${baseUrl}/?utm_source=google&utm_medium=cpc&utm_campaign=geo_search_test`,
+    meta_feed: `${baseUrl}/?utm_source=meta&utm_medium=paid_social&utm_campaign=geo_pain_hook`,
+    tiktok_ads: `${baseUrl}/?utm_source=tiktok&utm_medium=paid_social&utm_campaign=geo_short_demo`,
+    douyin_douplus: `${baseUrl}/?utm_source=douyin&utm_medium=douplus&utm_campaign=geo_cn_test`,
+  };
+
+  const adsPackMd = `## 1. Google Search Ads\n- 落地页: ${utmLinks.google_search}\n- 词包: "${category} audit", "${category} tool", "shopify geo optimization"\n- RSA 标题: ${brand} 15s AI Audit | Fix AI Search Visibility | Free Technical GEO Check\n\n## 2. Meta Feed Ads\n- 落地页: ${utmLinks.meta_feed}\n- 主文案: Your store looks great to humans—but is it invisible to ChatGPT? We audited ${cleanDomain} (${audit.score}/100). Run a free 15s check today.\n\n## 3. TikTok / Reels\n- 落地页: ${utmLinks.tiktok_ads}\n- Hook: "Stop guessing why AI never recommends your store. Check these 3 files in 15 seconds."\n\n## 4. 抖音 DOU+ 轻测款\n- 单条视频先投 100 元测 6 小时，完播率 > 25% 或单条咨询 < 30 元再追加；CTR < 1.0% 48 小时内停投换前 3 秒钩子。`;
+
+  const history = monitorHistoryStore.get(cleanDomain) ?? [];
+  const previous = history.length > 0 ? history[history.length - 1] : null;
+  const snapshot: GrowthOsMonitorSnapshot = {
+    timestamp: audit.checkedAt,
+    score: audit.score,
+    homeStatus: home.status,
+    robotsAiAllowed: !robotsBlocksAi,
+    hasLlmsTxt: llms.ok,
+    jsonLdBlocks: ldBlocks.length,
+    hasReturnOrShippingSchema: hasReturnSchema && hasShippingSchema,
+    issueCount: issues.length,
+  };
+
+  const alerts: string[] = [];
+  let deltaScore = 0;
+  if (previous) {
+    deltaScore = snapshot.score - previous.score;
+    if (deltaScore < 0) {
+      alerts.push(`🚨 综合分下降 ${Math.abs(deltaScore)} 分（${previous.score} → ${snapshot.score}），请立即排查最近改动！`);
+    }
+    if (previous.robotsAiAllowed && !snapshot.robotsAiAllowed) {
+      alerts.push("🚨 P0 回归告警：robots.txt 从允许 AI 爬虫变为拦截！");
+    }
+    if (previous.hasLlmsTxt && !snapshot.hasLlmsTxt) {
+      alerts.push("🚨 P1 回归告警：/llms.txt 丢失或不可访问！");
+    }
+    if (snapshot.jsonLdBlocks < previous.jsonLdBlocks) {
+      alerts.push(`⚠️ JSON-LD 数量减少（${previous.jsonLdBlocks} → ${snapshot.jsonLdBlocks}）。`);
+    }
+    if (alerts.length === 0) {
+      alerts.push(`✅ 监控正常：较上次分数变化 ${deltaScore >= 0 ? "+" : ""}${deltaScore} 分，无回归异常。`);
+    }
+  } else {
+    alerts.push("ℹ️ 首次运行监控，已建立基线快照（Baseline）。再次运行将自动对比回归变化。");
+  }
+
+  const nextHistory = [...history, snapshot].slice(-20);
+  monitorHistoryStore.set(cleanDomain, nextHistory);
+
+  return {
+    audit,
+    optimize,
+    social,
+    adsMonitor: {
+      utmLinks,
+      adsPackMd,
+      monitor: {
+        domain: cleanDomain,
+        runCount: nextHistory.length,
+        previousScore: previous ? previous.score : null,
+        currentScore: snapshot.score,
+        deltaScore,
+        alerts,
+        history: nextHistory,
+      },
+    },
+  };
+}

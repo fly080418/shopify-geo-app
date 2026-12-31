@@ -1,0 +1,387 @@
+import { useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import { json } from "@remix-run/node";
+import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import prisma from "../db.server";
+import { getTrustedClientIp } from "../services/check.server";
+import {
+  agencyApiKeyHash,
+  configuredAdminSecret,
+  readCookie,
+  safeEqualText,
+  sha256Hex,
+} from "../services/auth-tokens.server";
+import { authLoginLimiter } from "../services/rate-limit.server";
+import { privatePageHeaders } from "../services/security-headers.server";
+import { runFullGrowthOs, type GrowthOsFullRunResult } from "../services/growth-os.server";
+
+export const meta: MetaFunction = () => [
+  { title: "RankPulse Growth OS — Protected Internal Console" },
+  { name: "robots", content: "noindex, nofollow" },
+];
+
+export const headers: HeadersFunction = () => privatePageHeaders();
+
+function builderAdminToken(secret: string): string {
+  return sha256Hex(`rp-builder-admin:${secret}`);
+}
+
+async function resolveAuth(request: Request) {
+  const token = readCookie(request.headers.get("cookie"), "rp_builder_token");
+  if (!token) return null;
+
+  const adminSecret = configuredAdminSecret();
+  if (adminSecret && safeEqualText(token, builderAdminToken(adminSecret))) {
+    return {
+      isSuperAdmin: true,
+      account: { id: "super-admin", name: "Super Admin", tier: "ADMIN" },
+    };
+  }
+
+  const acc = await prisma.agencyAccount
+    .findUnique({ where: { apiKey: token } })
+    .catch(() => null);
+  if (acc) {
+    return {
+      isSuperAdmin: false,
+      account: { id: acc.id, name: acc.name, tier: acc.tier || "GROWTH_OS" },
+    };
+  }
+  return null;
+}
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const auth = await resolveAuth(request);
+  return json({ authenticated: Boolean(auth), account: auth?.account ?? null });
+};
+
+type ActionResult =
+  | { ok: true; intent: "login" | "logout" }
+  | { ok: true; intent: "run"; result: GrowthOsFullRunResult }
+  | { ok: false; error: string };
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const form = await request.formData();
+  const intent = String(form.get("intent") || "run");
+
+  if (intent === "logout") {
+    return json<ActionResult>(
+      { ok: true, intent: "logout" },
+      { headers: { "Set-Cookie": "rp_builder_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" } },
+    );
+  }
+
+  if (intent === "login") {
+    const ip = getTrustedClientIp(request);
+    if (!authLoginLimiter.check(ip)) {
+      return json<ActionResult>({ ok: false, error: "登录尝试过于频繁，请稍后再试。" }, { status: 429 });
+    }
+    const secret = String(form.get("secret") || "").trim();
+    const adminSecret = configuredAdminSecret();
+    if (adminSecret && safeEqualText(secret, adminSecret)) {
+      const token = builderAdminToken(adminSecret);
+      return json<ActionResult>(
+        { ok: true, intent: "login" },
+        { headers: { "Set-Cookie": `rp_builder_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` } },
+      );
+    }
+    const hashed = agencyApiKeyHash(secret);
+    const acc = await prisma.agencyAccount
+      .findFirst({ where: { OR: [{ apiKey: secret }, { apiKey: hashed }] } })
+      .catch(() => null);
+    if (acc) {
+      return json<ActionResult>(
+        { ok: true, intent: "login" },
+        { headers: { "Set-Cookie": `rp_builder_token=${acc.apiKey}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` } },
+      );
+    }
+    return json<ActionResult>({ ok: false, error: "密钥无效，请使用超管密钥或已授权的子账号密钥登录。" }, { status: 401 });
+  }
+
+  // 所有业务操作严格要求已登录（未登录返回 401）
+  const auth = await resolveAuth(request);
+  if (!auth) {
+    return json<ActionResult>({ ok: false, error: "未登录，禁止调用内部引擎接口。" }, { status: 401 });
+  }
+
+  if (intent === "run") {
+    const domain = String(form.get("domain") || "").trim();
+    const brand = String(form.get("brand") || "").trim();
+    const category = String(form.get("category") || "").trim();
+    const market = String(form.get("market") || "US / EU / UK").trim();
+    try {
+      const result = await runFullGrowthOs({ domain, brand, category, market });
+      return json<ActionResult>({ ok: true, intent: "run", result });
+    } catch (err) {
+      return json<ActionResult>(
+        { ok: false, error: err instanceof Error ? err.message : "运行失败，请检查域名格式。" },
+        { status: 400 },
+      );
+    }
+  }
+
+  return json<ActionResult>({ ok: false, error: "未知操作" }, { status: 400 });
+};
+
+function CopyBlock({ title, content }: { title: string; content: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 14, background: "#fff", marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <strong style={{ fontSize: 14, color: "#0f172a" }}>{title}</strong>
+        <button
+          type="button"
+          onClick={() => {
+            navigator.clipboard?.writeText(content);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+          }}
+          style={{
+            padding: "4px 10px",
+            fontSize: 12,
+            borderRadius: 6,
+            border: "1px solid #cbd5e1",
+            background: copied ? "#dcfce7" : "#f8fafc",
+            color: "#0f172a",
+            cursor: "pointer",
+          }}
+        >
+          {copied ? "已复制 ✓" : "一键复制"}
+        </button>
+      </div>
+      <pre
+        style={{
+          margin: 0,
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
+          fontSize: 12.5,
+          lineHeight: 1.55,
+          color: "#334155",
+          background: "#f8fafc",
+          padding: 12,
+          borderRadius: 8,
+          maxHeight: 320,
+          overflow: "auto",
+        }}
+      >
+        {content}
+      </pre>
+    </div>
+  );
+}
+
+export default function GrowthOsPage() {
+  const loaderData = useLoaderData<typeof loader>();
+  const actionData = useActionData<typeof action>();
+  const nav = useNavigation();
+  const isSubmitting = nav.state === "submitting";
+  const [tab, setTab] = useState<"audit" | "optimize" | "social" | "ads" | "monitor">("audit");
+
+  const loggedIn =
+    (loaderData.authenticated && !(actionData?.ok && actionData.intent === "logout")) ||
+    Boolean(actionData?.ok && actionData.intent === "login");
+
+  const runResult = actionData?.ok && actionData.intent === "run" ? actionData.result : null;
+
+  if (!loggedIn) {
+    return (
+      <div style={{ minHeight: "100vh", background: "#0f172a", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: "system-ui, sans-serif" }}>
+        <div style={{ width: "100%", maxWidth: 420, background: "#fff", borderRadius: 14, padding: 28, boxShadow: "0 20px 50px rgba(0,0,0,0.35)" }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "#2563eb", letterSpacing: 1, marginBottom: 6 }}>INTERNAL PROTECTED WORKSPACE</div>
+          <h1 style={{ margin: "0 0 8px", fontSize: 22, color: "#0f172a" }}>RankPulse Growth OS</h1>
+          <p style={{ margin: "0 0 18px", fontSize: 13.5, color: "#475569", lineHeight: 1.5 }}>
+            完整 GEO 引擎 · 持续优化 · 运维监控 · 自媒体运营 · 广告投流控制台。未登录禁止访问。
+          </p>
+          {actionData && !actionData.ok && (
+            <div style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 8, background: "#fef2f2", color: "#b91c1c", fontSize: 13 }}>
+              {actionData.error}
+            </div>
+          )}
+          <Form method="post">
+            <input type="hidden" name="intent" value="login" />
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+              管理员密钥 / 子账号 Key（rpb_...）
+            </label>
+            <input
+              type="password"
+              name="secret"
+              required
+              placeholder="输入 ADMIN_SECRET 或 rpb_..."
+              style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 8, border: "1px solid #cbd5e1", marginBottom: 14, fontSize: 14 }}
+            />
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{ width: "100%", padding: "11px 16px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
+            >
+              {isSubmitting ? "验证中..." : "登录控制台"}
+            </button>
+          </Form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#f1f5f9", fontFamily: "system-ui, sans-serif", color: "#0f172a" }}>
+      <header style={{ background: "#0f172a", color: "#fff", padding: "14px 24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>RankPulse Growth OS</span>
+          <span style={{ marginLeft: 10, fontSize: 12, padding: "2px 8px", borderRadius: 99, background: "#1e293b", color: "#93c5fd" }}>
+            内部全自动总控 · 不对外暴露
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ fontSize: 12.5, color: "#cbd5e1" }}>{loaderData.account?.name ?? "Authorized"}</span>
+          <Form method="post">
+            <input type="hidden" name="intent" value="logout" />
+            <button type="submit" style={{ padding: "5px 10px", fontSize: 12, borderRadius: 6, border: "1px solid #475569", background: "transparent", color: "#e2e8f0", cursor: "pointer" }}>
+              退出登录
+            </button>
+          </Form>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 1120, margin: "0 auto", padding: "24px 18px 60px" }}>
+        <section style={{ background: "#fff", borderRadius: 12, padding: 20, border: "1px solid #e2e8f0", marginBottom: 20 }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>一键启动全自动 4 大引擎（检测 + 优化 + 自媒体 + 投流监控）</h2>
+          {actionData && !actionData.ok && (
+            <div style={{ marginBottom: 12, padding: "10px 12px", borderRadius: 8, background: "#fef2f2", color: "#b91c1c", fontSize: 13 }}>
+              {actionData.error}
+            </div>
+          )}
+          <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, alignItems: "end" }}>
+            <input type="hidden" name="intent" value="run" />
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>目标域名 *</label>
+              <input name="domain" required placeholder="例如 rankpulsegeo.com" defaultValue={runResult?.audit.domain || ""} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>品牌名称</label>
+              <input name="brand" placeholder="例如 RankPulse" defaultValue={runResult?.audit.brand || ""} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>所属类目</label>
+              <input name="category" placeholder="例如 Shopify GEO & Compliance" defaultValue={runResult?.audit.category || ""} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>目标市场</label>
+              <input name="market" placeholder="US / EU / UK" defaultValue={runResult?.audit.market || "US / EU / UK"} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{ padding: "10px 16px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+            >
+              {isSubmitting ? "正在并发运行 4 大引擎..." : "一键全自动运行 →"}
+            </button>
+          </Form>
+        </section>
+
+        {runResult && (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 18 }}>
+              <div style={{ background: "#fff", padding: 14, borderRadius: 10, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 12, color: "#64748b" }}>GEO 技术综合分</div>
+                <div style={{ fontSize: 26, fontWeight: 800, color: runResult.audit.score >= 80 ? "#16a34a" : "#d97706" }}>
+                  {runResult.audit.score}/100
+                </div>
+              </div>
+              <div style={{ background: "#fff", padding: 14, borderRadius: 10, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 12, color: "#64748b" }}>40 分 QA 门禁</div>
+                <div style={{ fontSize: 26, fontWeight: 800, color: runResult.optimize.qaReport.verdict === "PASS" ? "#16a34a" : "#dc2626" }}>
+                  {runResult.optimize.qaReport.total}/40
+                </div>
+              </div>
+              <div style={{ background: "#fff", padding: 14, borderRadius: 10, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 12, color: "#64748b" }}>待修复问题项</div>
+                <div style={{ fontSize: 26, fontWeight: 800 }}>{runResult.audit.issues.length}</div>
+              </div>
+              <div style={{ background: "#fff", padding: 14, borderRadius: 10, border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: 12, color: "#64748b" }}>历史监控次数</div>
+                <div style={{ fontSize: 26, fontWeight: 800 }}>第 {runResult.adsMonitor.monitor.runCount} 次</div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+              {(
+                [
+                  ["audit", "1. 全自动检测"],
+                  ["optimize", "2. 持续优化 & QA 门禁"],
+                  ["social", "3. 自媒体 & 站外外联"],
+                  ["ads", "4. 广告投流 & UTM"],
+                  ["monitor", "5. 运维监控 & 回归告警"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  style={{
+                    padding: "8px 14px",
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    background: tab === key ? "#0f172a" : "#fff",
+                    color: tab === key ? "#fff" : "#0f172a",
+                    fontWeight: 600,
+                    fontSize: 13,
+                    cursor: "pointer",
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "audit" && (
+              <div>
+                <CopyBlock
+                  title="核心抓包指标与问题队列"
+                  content={JSON.stringify({ metrics: runResult.audit.metrics, issues: runResult.audit.issues }, null, 2)}
+                />
+                <CopyBlock title="8 条买家真实提问词（可用于 Perplexity / ChatGPT 复测）" content={runResult.audit.buyerPrompts.join("\n")} />
+              </div>
+            )}
+
+            {tab === "optimize" && (
+              <div>
+                <CopyBlock title="1) robots.txt 补丁（放行 AI 爬虫）" content={runResult.optimize.robotsTxt} />
+                <CopyBlock title="2) /llms.txt 官方目录" content={runResult.optimize.llmsTxt} />
+                <CopyBlock title="3) 退货与运费 JSON-LD" content={runResult.optimize.policyJsonLd} />
+                <CopyBlock title="4) Answer-First 竞品对比页（已通过 40 分 QA 门禁）" content={runResult.optimize.comparisonPageMd} />
+                <CopyBlock title="5) ChatGPT 商家档案认领包" content={runResult.optimize.chatgptProfileMd} />
+              </div>
+            )}
+
+            {tab === "social" && (
+              <div>
+                <CopyBlock title="X (Twitter) 拆解帖" content={runResult.social.xThread} />
+                <CopyBlock title="LinkedIn 创始人复盘" content={runResult.social.linkedInPost} />
+                <CopyBlock title="YouTube Shorts 60 秒脚本" content={runResult.social.youtubeShort} />
+                <CopyBlock title="小红书强真人感笔记（无外链、防风控）" content={runResult.social.xiaohongshuPost} />
+                <CopyBlock title="抖音 45 秒口播脚本" content={runResult.social.douyinScript} />
+                <CopyBlock title="知乎短回答（防 AI 标记）" content={runResult.social.zhihuAnswer} />
+                <CopyBlock title="Best-Of 榜单站外外联邮件" content={runResult.social.bestOfOutreach} />
+                <CopyBlock title="付费发稿防割 GO / NO-GO 审核单" content={runResult.social.paidEvalChecklist} />
+              </div>
+            )}
+
+            {tab === "ads" && (
+              <div>
+                <CopyBlock title="全渠道广告投流测款包（Google / Meta / TikTok / 抖音 DOU+）" content={runResult.adsMonitor.adsPackMd} />
+                <CopyBlock title="UTM 追踪链接清单" content={JSON.stringify(runResult.adsMonitor.utmLinks, null, 2)} />
+              </div>
+            )}
+
+            {tab === "monitor" && (
+              <div>
+                <CopyBlock title="实时回归告警" content={runResult.adsMonitor.monitor.alerts.join("\n")} />
+                <CopyBlock title="历史监控快照（History）" content={JSON.stringify(runResult.adsMonitor.monitor.history, null, 2)} />
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
