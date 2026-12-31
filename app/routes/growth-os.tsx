@@ -661,6 +661,34 @@ export default function GrowthOsPage() {
 
             {tab === "social" && (
               <div>
+                <div style={{ background: "#fff", borderRadius: 10, padding: 14, border: "1px solid #e2e8f0", marginBottom: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                    <strong style={{ fontSize: 14 }}>📅 3 周错峰多角度排期表（按 page-to-social-posts 规范，含独立 UTM）</strong>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const blob = new Blob([runResult.social.socialScheduleCsv], { type: "text/csv;charset=utf-8;" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `${runResult.audit.domain}-social-schedule.csv`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                      style={{ padding: "5px 11px", fontSize: 12, borderRadius: 6, border: "1px solid #2563eb", background: "#eff6ff", color: "#1d4ed8", fontWeight: 600, cursor: "pointer" }}
+                    >
+                      下载排期与审核表 CSV ↓
+                    </button>
+                  </div>
+                  <div style={{ display: "grid", gap: 6 }}>
+                    {runResult.social.schedulePlan.map((row) => (
+                      <div key={row.angleId} style={{ padding: "8px 10px", borderRadius: 8, background: "#f8fafc", fontSize: 12.5 }}>
+                        <strong>{row.week} · {row.platform}</strong>（{row.angleType} / <code>{row.angleId}</code>）
+                        <div style={{ color: "#475569", marginTop: 2 }}>规则：{row.ruleNote} · 链接：{row.utmUrl}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
                 <CopyBlock title="X (Twitter) 拆解帖" content={runResult.social.xThread} />
                 <CopyBlock title="LinkedIn 创始人复盘" content={runResult.social.linkedInPost} />
                 <CopyBlock title="YouTube Shorts 60 秒脚本" content={runResult.social.youtubeShort} />

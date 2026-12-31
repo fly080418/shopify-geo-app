@@ -66,6 +66,16 @@ export interface GrowthOsOptimizeResult {
   };
 }
 
+export interface SocialScheduleRow {
+  week: string;
+  platform: string;
+  angleId: string;
+  angleType: string;
+  utmUrl: string;
+  ruleNote: string;
+  postPreview: string;
+}
+
 export interface GrowthOsSocialResult {
   xThread: string;
   linkedInPost: string;
@@ -75,6 +85,8 @@ export interface GrowthOsSocialResult {
   zhihuAnswer: string;
   bestOfOutreach: string;
   paidEvalChecklist: string;
+  schedulePlan: SocialScheduleRow[];
+  socialScheduleCsv: string;
 }
 
 export interface AiCitationCheckRow {
@@ -533,15 +545,83 @@ export async function runFullGrowthOs(input: {
       ? "Allow GPTBot, OAI-SearchBot, and PerplexityBot in robots.txt"
       : "Expose clean SSR HTML, /llms.txt, and Return/Shipping JSON-LD";
 
+  const slug = cleanDomain.replace(/[^a-z0-9]+/g, "-");
+  const schedulePlan: SocialScheduleRow[] = [
+    {
+      week: "Week 1 · Day 1",
+      platform: "LinkedIn",
+      angleId: "angle-data-gap",
+      angleType: "真实数据与底层盲区",
+      utmUrl: `${baseUrl}/?utm_source=linkedin&utm_medium=social&utm_campaign=${slug}&utm_content=angle-data-gap`,
+      ruleNote: "前2行给核心结论，无互赞群，官方排期/手动发",
+      postPreview: `We audited ${cleanDomain} (${audit.score}/100): ${topIssue}.`,
+    },
+    {
+      week: "Week 1 · Day 3",
+      platform: "X (Twitter)",
+      angleId: "angle-60s-fix",
+      angleType: "3步实操修复 Thread",
+      utmUrl: `${baseUrl}/?utm_source=x&utm_medium=social&utm_campaign=${slug}&utm_content=angle-60s-fix`,
+      ruleNote: "3-4条短推，外链仅放最后一条防降权",
+      postPreview: `Live crawl on ${cleanDomain}: 60s technical fix thread (${audit.score}/100).`,
+    },
+    {
+      week: "Week 1 · Day 5",
+      platform: "小红书",
+      angleId: "angle-pitfall-note",
+      angleType: "真人源码避坑笔记",
+      utmUrl: "(站内无外链，防风控)",
+      ruleNote: "21:00-23:00 发布，无外链、无敏感背书、紧凑自然段",
+      postPreview: `独立站被AI搜不到？测了${cleanDomain}发现卡在「${topIssue}」`,
+    },
+    {
+      week: "Week 2 · Day 2",
+      platform: "YouTube Shorts",
+      angleId: "angle-screen-demo",
+      angleType: "60秒录屏对比实测",
+      utmUrl: `${baseUrl}/?utm_source=youtube&utm_medium=social&utm_campaign=${slug}&utm_content=angle-screen-demo`,
+      ruleNote: "Shorts简介外链不可点，引导主页链接或关联长视频",
+      postPreview: `If ChatGPT can't read your pricing in 2 seconds, it skips your store.`,
+    },
+    {
+      week: "Week 2 · Day 4",
+      platform: "抖音",
+      angleId: "angle-oral-45s",
+      angleType: "45秒真人口播",
+      utmUrl: "(评论区互动引流，无硬广外链)",
+      ruleNote: "前3秒强痛点钩子，适合100元DOU+测6小时完播率",
+      postPreview: `别只盯着投流烧钱，先看看你的独立站AI搜不搜得到。`,
+    },
+    {
+      week: "Week 3 · Day 1",
+      platform: "知乎",
+      angleId: "angle-short-qa",
+      angleType: "150-350字短实操复盘",
+      utmUrl: "(无AI腔模板，日限1篇)",
+      ruleNote: "禁用一二三总分总，口语化短段，7天/28天复盘互动",
+      postPreview: `做独立站GEO最容易走偏的地方，就是当成传统SEO堆关键词。`,
+    },
+  ];
+
+  const socialScheduleCsv = [
+    "Week,Platform,Angle ID,Angle Type,UTM Link,Platform Rule,Preview",
+    ...schedulePlan.map(
+      (r) =>
+        `"${r.week}","${r.platform}","${r.angleId}","${r.angleType}","${r.utmUrl}","${r.ruleNote}","${r.postPreview.replace(/"/g, '""')}"`,
+    ),
+  ].join("\n");
+
   const social: GrowthOsSocialResult = {
-    xThread: `Tweet 1:\nJust ran a live AI-search crawl check on ${cleanDomain}. Technical GEO score: ${audit.score}/100. Biggest blocker right now: ${topIssue}. Here is the 60s fix thread 🧵\n\nTweet 2:\n- robots.txt AI bots: ${!robotsBlocksAi ? "PASS" : "BLOCKED"}\n- /llms.txt: ${llms.ok ? "PASS" : "MISSING"}\n- JSON-LD blocks: ${ldBlocks.length}\n- Return/Shipping schema: ${hasReturnSchema && hasShippingSchema ? "PASS" : "MISSING"}\n\nTweet 3:\nFix in order: 1) ${topFix} 2) Publish /llms.txt 3) Add Answer-First comparison tables.`,
-    linkedInPost: `Most ${category} teams treat AI search (ChatGPT, Perplexity) like keyword SEO.\n\nWe just audited ${cleanDomain} (${audit.score}/100) and the pattern is consistent:\n- AI crawlers hit blocked robots.txt rules or heavy JS shells\n- Pricing, shipping, and return policies are buried instead of machine-readable JSON-LD\n- Zero structured comparison pages for LLMs to quote verbatim\n\nGEO is continuous technical hygiene + structured proof + off-site consensus.`,
+    xThread: `Tweet 1:\nJust ran a live AI-search crawl check on ${cleanDomain}. Technical GEO score: ${audit.score}/100. Biggest blocker right now: ${topIssue}. Here is the 60s fix thread 🧵\n\nTweet 2:\n- robots.txt AI bots: ${!robotsBlocksAi ? "PASS" : "BLOCKED"}\n- /llms.txt: ${llms.ok ? "PASS" : "MISSING"}\n- JSON-LD blocks: ${ldBlocks.length}\n- Return/Shipping schema: ${hasReturnSchema && hasShippingSchema ? "PASS" : "MISSING"}\n\nTweet 3:\nFix in order: 1) ${topFix} 2) Publish /llms.txt 3) Add Answer-First comparison tables.\n\nLink: ${schedulePlan[1].utmUrl}`,
+    linkedInPost: `Most ${category} teams treat AI search (ChatGPT, Perplexity) like keyword SEO.\n\nWe just audited ${cleanDomain} (${audit.score}/100) and the pattern is consistent:\n- AI crawlers hit blocked robots.txt rules or heavy JS shells\n- Pricing, shipping, and return policies are buried instead of machine-readable JSON-LD\n- Zero structured comparison pages for LLMs to quote verbatim\n\nGEO is continuous technical hygiene + structured proof + off-site consensus.\nLive check: ${schedulePlan[0].utmUrl}`,
     youtubeShort: `0-5s Hook: "If ChatGPT can't read your pricing or return policy in 2 seconds, it won't recommend your store."\n5-25s Problem: Show live crawl on ${cleanDomain} (${audit.score}/100) & top issue: ${topIssue}.\n25-45s Fix: Show generated robots.txt + /llms.txt + Return/Shipping JSON-LD.\n45-60s CTA: "Run the free 15s check on your domain."`,
     xiaohongshuPost: `标题：独立站被AI搜不到？测了${cleanDomain}发现这个坑\n\n刚帮着把 ${cleanDomain} 跑了一遍底层的 AI 爬虫抓包体检，顺手记一下最容易踩的坑。很多人以为做 GEO 就是多塞几个关键词，其实真去翻网页源码就会发现，根本不是文案的事，而是机器压根没读进去。\n\n这次实测跑出来 ${audit.score} 分，卡得最死的就是「${topIssue}」。排查其实很简单，先关掉浏览器 JS 刷一下自家商品页，看看价格和参数还在不在；再把 /llms.txt 和退货政策的结构化标签补齐，基本就能把底层通路打通。你们独立站现在测过自己在 AI 里的推荐位吗？`,
     douyinScript: `前3秒：做独立站的朋友，别再只盯着投流烧钱了，先看看你的网站 AI 搜不搜得到。\n中间15秒：刚实测了一个站，综合分 ${audit.score} 分，核心问题是「${topIssue}」。\n落地15秒：放行 AI 爬虫、补 /llms.txt、把退货运费写进 JSON-LD，让 AI 一眼读懂。\n结尾10秒：评论区留一下你的类目，抽几个帮看底层通没通。`,
     zhihuAnswer: `做独立站 GEO 最容易走偏的地方，就是把它当成传统 SEO 来堆关键词。前几天拿脚本跑了一遍 ${cleanDomain} 的源码抓包（得分 ${audit.score}/100），真正卡住 AI 推荐的往往是底层可读性——比如 ${topIssue}。\n\n实操上先排查 robots.txt 有没有误杀 GPTBot/PerplexityBot，再补齐 /llms.txt 和规范的 JSON-LD，配合每周持续监控看 AI 引用变化，比一次性买垃圾外链管用得多。`,
     bestOfOutreach: `Subject: Quick update for your "${category}" roundup?\n\nHi [Editor Name],\n\nSaw your roundup on ${category} and noticed you compare tools/stores on real technical reliability.\nWe recently published a live benchmark and open checklist for ${brand} (${baseUrl}), covering ${topFix}.\nHappy to send a 3-bullet verified spec summary and a live test link for your next refresh.\n\nBest,\n${brand} Team`,
     paidEvalChecklist: `1. 真实自然流量 > 5,000/月（非纯发稿站群）\n2. 页面已被 Google 与 Perplexity 正常索引\n3. 栏目与「${category}」高度相关\n4. 保留品牌名 + 精准域名，非纯软文腔\n5. 稿件通过 40 分 QA 门禁（当前样稿 ${qaReport.total}/40 — ${qaReport.verdict}）`,
+    schedulePlan,
+    socialScheduleCsv,
   };
 
   // 4. 引擎 4：广告投流 + 持续监控历史对比
