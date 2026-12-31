@@ -13,7 +13,13 @@ import {
 } from "../services/auth-tokens.server";
 import { authLoginLimiter } from "../services/rate-limit.server";
 import { privatePageHeaders } from "../services/security-headers.server";
-import { runFullGrowthOs, type GrowthOsFullRunResult } from "../services/growth-os.server";
+import {
+  deleteMonitorSchedule,
+  listMonitorSchedules,
+  runFullGrowthOs,
+  saveMonitorSchedule,
+  type GrowthOsFullRunResult,
+} from "../services/growth-os.server";
 
 export const meta: MetaFunction = () => [
   { title: "RankPulse Growth OS — Protected Internal Console" },
@@ -52,11 +58,15 @@ async function resolveAuth(request: Request) {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await resolveAuth(request);
-  return json({ authenticated: Boolean(auth), account: auth?.account ?? null });
+  return json({
+    authenticated: Boolean(auth),
+    account: auth?.account ?? null,
+    schedules: auth ? listMonitorSchedules() : [],
+  });
 };
 
 type ActionResult =
-  | { ok: true; intent: "login" | "logout" }
+  | { ok: true; intent: "login" | "logout" | "save_schedule" | "delete_schedule"; message?: string }
   | { ok: true; intent: "run"; result: GrowthOsFullRunResult }
   | { ok: false; error: string };
 
@@ -102,6 +112,43 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await resolveAuth(request);
   if (!auth) {
     return json<ActionResult>({ ok: false, error: "未登录，禁止调用内部引擎接口。" }, { status: 401 });
+  }
+
+  if (intent === "save_schedule") {
+    try {
+      const domain = String(form.get("domain") || "").trim();
+      const brand = String(form.get("brand") || "").trim();
+      const category = String(form.get("category") || "").trim();
+      const market = String(form.get("market") || "US / EU / UK").trim();
+      const freqRaw = String(form.get("frequency") || "weekly");
+      const frequency = freqRaw === "daily" || freqRaw === "off" ? freqRaw : "weekly";
+      const alertEmail = String(form.get("alertEmail") || "").trim();
+      const socialWebhookUrl = String(form.get("socialWebhookUrl") || "").trim();
+      const deployWebhookUrl = String(form.get("deployWebhookUrl") || "").trim();
+      const saved = saveMonitorSchedule({
+        domain,
+        brand,
+        category,
+        market,
+        frequency,
+        alertEmail,
+        socialWebhookUrl,
+        deployWebhookUrl,
+      });
+      return json<ActionResult>({
+        ok: true,
+        intent: "save_schedule",
+        message: `已保存 ${saved.domain} 定时监控（频率：${saved.frequency === "daily" ? "每天一次" : saved.frequency === "weekly" ? "每周一次" : "已关闭"}）。`,
+      });
+    } catch (err) {
+      return json<ActionResult>({ ok: false, error: err instanceof Error ? err.message : "保存失败" }, { status: 400 });
+    }
+  }
+
+  if (intent === "delete_schedule") {
+    const domain = String(form.get("domain") || "").trim();
+    if (domain) deleteMonitorSchedule(domain);
+    return json<ActionResult>({ ok: true, intent: "delete_schedule", message: `已移除 ${domain} 的定时监控配置。` });
   }
 
   if (intent === "run") {
@@ -265,7 +312,6 @@ export default function GrowthOsPage() {
             </div>
           )}
           <Form method="post" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12, alignItems: "end" }}>
-            <input type="hidden" name="intent" value="run" />
             <div>
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>目标域名 *</label>
               <input name="domain" required placeholder="例如 rankpulsegeo.com" defaultValue={runResult?.audit.domain || ""} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
@@ -298,14 +344,65 @@ export default function GrowthOsPage() {
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>CI/部署 Webhook（自动发版）</label>
               <input name="deployWebhookUrl" placeholder="https://api.github.com/..." style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
             </div>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              style={{ padding: "10px 16px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", fontWeight: 700, cursor: "pointer" }}
-            >
-              {isSubmitting ? "正在真实执行全流程流水线..." : "启动全流程自动执行 →"}
-            </button>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>定时监控频率（用户自配）</label>
+              <select name="frequency" defaultValue="weekly" style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}>
+                <option value="daily">每天自动巡检一次</option>
+                <option value="weekly">每周自动巡检一次</option>
+                <option value="off">仅手动运行（关闭定时）</option>
+              </select>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="submit"
+                name="intent"
+                value="run"
+                disabled={isSubmitting}
+                style={{ flex: 1, padding: "10px 14px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", fontWeight: 700, cursor: "pointer" }}
+              >
+                {isSubmitting ? "执行中..." : "立即全自动运行 →"}
+              </button>
+              <button
+                type="submit"
+                name="intent"
+                value="save_schedule"
+                disabled={isSubmitting}
+                style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #0f172a", background: "#fff", color: "#0f172a", fontWeight: 600, cursor: "pointer" }}
+              >
+                保存定时
+              </button>
+            </div>
           </Form>
+          {actionData?.ok && (actionData.intent === "save_schedule" || actionData.intent === "delete_schedule") && actionData.message && (
+            <div style={{ marginTop: 12, padding: "9px 12px", borderRadius: 8, background: "#dcfce7", color: "#166534", fontSize: 13 }}>
+              ✅ {actionData.message}
+            </div>
+          )}
+          {loaderData.schedules.length > 0 && (
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: "#334155", marginBottom: 8 }}>
+                已配置的定时持续监控队列（{loaderData.schedules.length}）
+              </div>
+              <div style={{ display: "grid", gap: 6 }}>
+                {loaderData.schedules.map((sc) => (
+                  <div key={sc.domain} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, background: "#f8fafc", fontSize: 12.5 }}>
+                    <span>
+                      <strong>{sc.domain}</strong> · 频率：{sc.frequency === "daily" ? "每天一次" : sc.frequency === "weekly" ? "每周一次" : "已关闭"}
+                      {sc.alertEmail ? ` · 告警邮箱：${sc.alertEmail}` : ""}
+                      {sc.nextRunAt ? ` · 下次：${sc.nextRunAt.slice(0, 16).replace("T", " ")} UTC` : ""}
+                    </span>
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="delete_schedule" />
+                      <input type="hidden" name="domain" value={sc.domain} />
+                      <button type="submit" style={{ padding: "3px 8px", fontSize: 11.5, borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", color: "#b91c1c", cursor: "pointer" }}>
+                        移除
+                      </button>
+                    </Form>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {runResult && (

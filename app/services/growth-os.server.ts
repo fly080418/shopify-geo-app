@@ -116,12 +116,71 @@ export interface GrowthOsFullRunResult {
   executionLog: AutoPilotStepLog[];
 }
 
+export interface MonitorScheduleConfig {
+  domain: string;
+  brand: string;
+  category: string;
+  market: string;
+  frequency: "off" | "daily" | "weekly";
+  alertEmail: string;
+  socialWebhookUrl: string;
+  deployWebhookUrl: string;
+  updatedAt: string;
+  nextRunAt: string | null;
+}
+
 // 进程内按域名保存最近 20 次运维监控快照（支持同实例持续对比回归）
 const monitorHistoryStore = new Map<string, GrowthOsMonitorSnapshot[]>();
+const monitorScheduleStore = new Map<string, MonitorScheduleConfig>();
 
 export function getMonitorHistory(domain: string): GrowthOsMonitorSnapshot[] {
   const clean = normalizeDomain(domain);
   return monitorHistoryStore.get(clean) ?? [];
+}
+
+export function listMonitorSchedules(): MonitorScheduleConfig[] {
+  return [...monitorScheduleStore.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export function saveMonitorSchedule(input: {
+  domain: string;
+  brand?: string;
+  category?: string;
+  market?: string;
+  frequency: "off" | "daily" | "weekly";
+  alertEmail?: string;
+  socialWebhookUrl?: string;
+  deployWebhookUrl?: string;
+}): MonitorScheduleConfig {
+  const clean = normalizeDomain(input.domain);
+  if (!clean || !clean.includes(".")) {
+    throw new Error("请输入有效域名，例如 example.com");
+  }
+  const now = new Date();
+  const nextRunAt =
+    input.frequency === "daily"
+      ? new Date(now.getTime() + 24 * 3600 * 1000).toISOString()
+      : input.frequency === "weekly"
+        ? new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString()
+        : null;
+  const cfg: MonitorScheduleConfig = {
+    domain: clean,
+    brand: (input.brand || clean.split(".")[0]).trim(),
+    category: (input.category || "E-commerce & SaaS").trim(),
+    market: (input.market || "US / EU / UK").trim(),
+    frequency: input.frequency,
+    alertEmail: (input.alertEmail || "").trim(),
+    socialWebhookUrl: (input.socialWebhookUrl || "").trim(),
+    deployWebhookUrl: (input.deployWebhookUrl || "").trim(),
+    updatedAt: now.toISOString(),
+    nextRunAt,
+  };
+  monitorScheduleStore.set(clean, cfg);
+  return cfg;
+}
+
+export function deleteMonitorSchedule(domain: string): void {
+  monitorScheduleStore.delete(normalizeDomain(domain));
 }
 
 function normalizeDomain(input: string): string {
