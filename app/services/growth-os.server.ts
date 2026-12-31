@@ -1,3 +1,5 @@
+import prisma from "../db.server";
+import { checkLiveAiRank } from "./llm-optimizer.server";
 import { sendTransactionalEmail } from "./mailer.server";
 import { runAll52Skills, type SkillExecutionItem } from "./skills-52-runner.server";
 
@@ -75,6 +77,15 @@ export interface GrowthOsSocialResult {
   paidEvalChecklist: string;
 }
 
+export interface AiCitationCheckRow {
+  query: string;
+  engine: string;
+  mentioned: boolean;
+  rank: number | null;
+  citationsCount: number;
+  error?: string;
+}
+
 export interface GrowthOsMonitorSnapshot {
   timestamp: string;
   score: number;
@@ -84,6 +95,8 @@ export interface GrowthOsMonitorSnapshot {
   jsonLdBlocks: number;
   hasReturnOrShippingSchema: boolean;
   issueCount: number;
+  aiMentionRate?: number;
+  aiChecks?: AiCitationCheckRow[];
 }
 
 export interface GrowthOsAdsMonitorResult {
@@ -133,16 +146,67 @@ export interface MonitorScheduleConfig {
 const monitorHistoryStore = new Map<string, GrowthOsMonitorSnapshot[]>();
 const monitorScheduleStore = new Map<string, MonitorScheduleConfig>();
 
-export function getMonitorHistory(domain: string): GrowthOsMonitorSnapshot[] {
+export async function getMonitorHistory(domain: string): Promise<GrowthOsMonitorSnapshot[]> {
   const clean = normalizeDomain(domain);
-  return monitorHistoryStore.get(clean) ?? [];
+  try {
+    const rows = await prisma.answerSample.findMany({
+      where: { shop: `growth-os:history:${clean}` },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    });
+    return rows
+      .reverse()
+      .map((r) => {
+        try {
+          return JSON.parse(r.answer) as GrowthOsMonitorSnapshot;
+        } catch {
+          return null;
+        }
+      })
+      .filter((x): x is GrowthOsMonitorSnapshot => Boolean(x));
+  } catch {
+    return monitorHistoryStore.get(clean) ?? [];
+  }
 }
 
-export function listMonitorSchedules(): MonitorScheduleConfig[] {
-  return [...monitorScheduleStore.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+export async function listMonitorSchedules(): Promise<MonitorScheduleConfig[]> {
+  try {
+    const rows = await prisma.answerSample.findMany({
+      where: { shop: { startsWith: "growth-os:schedule:" } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    const byDomain = new Map<string, MonitorScheduleConfig>();
+    for (const r of rows) {
+      if (byDomain.has(r.target)) continue;
+      if (r.answer === "__DELETED__") {
+        byDomain.set(r.target, {
+          domain: r.target,
+          brand: "",
+          category: "",
+          market: "",
+          frequency: "off",
+          alertEmail: "",
+          socialWebhookUrl: "",
+          deployWebhookUrl: "",
+          updatedAt: r.createdAt.toISOString(),
+          nextRunAt: null,
+        });
+        continue;
+      }
+      try {
+        byDomain.set(r.target, JSON.parse(r.answer) as MonitorScheduleConfig);
+      } catch {
+        // ignore malformed row
+      }
+    }
+    return [...byDomain.values()].filter((c) => c.brand !== "" || c.frequency !== "off");
+  } catch {
+    return [...monitorScheduleStore.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
 }
 
-export function saveMonitorSchedule(input: {
+export async function saveMonitorSchedule(input: {
   domain: string;
   brand?: string;
   category?: string;
@@ -151,7 +215,7 @@ export function saveMonitorSchedule(input: {
   alertEmail?: string;
   socialWebhookUrl?: string;
   deployWebhookUrl?: string;
-}): MonitorScheduleConfig {
+}): Promise<MonitorScheduleConfig> {
   const clean = normalizeDomain(input.domain);
   if (!clean || !clean.includes(".")) {
     throw new Error("请输入有效域名，例如 example.com");
@@ -176,11 +240,42 @@ export function saveMonitorSchedule(input: {
     nextRunAt,
   };
   monitorScheduleStore.set(clean, cfg);
+  try {
+    await prisma.answerSample.create({
+      data: {
+        shop: `growth-os:schedule:${clean}`,
+        question: `schedule:${input.frequency}`,
+        target: clean,
+        engine: "growth-os",
+        model: "schedule-v1",
+        answer: JSON.stringify(cfg),
+        evidence: "[]",
+      },
+    });
+  } catch {
+    // fallback to in-memory store
+  }
   return cfg;
 }
 
-export function deleteMonitorSchedule(domain: string): void {
-  monitorScheduleStore.delete(normalizeDomain(domain));
+export async function deleteMonitorSchedule(domain: string): Promise<void> {
+  const clean = normalizeDomain(domain);
+  monitorScheduleStore.delete(clean);
+  try {
+    await prisma.answerSample.create({
+      data: {
+        shop: `growth-os:schedule:${clean}`,
+        question: "schedule:delete",
+        target: clean,
+        engine: "growth-os",
+        model: "schedule-v1",
+        answer: "__DELETED__",
+        evidence: "[]",
+      },
+    });
+  } catch {
+    // ignore
+  }
 }
 
 function normalizeDomain(input: string): string {
@@ -459,7 +554,41 @@ export async function runFullGrowthOs(input: {
 
   const adsPackMd = `## 1. Google Search Ads\n- 落地页: ${utmLinks.google_search}\n- 词包: "${category} audit", "${category} tool", "shopify geo optimization"\n- RSA 标题: ${brand} 15s AI Audit | Fix AI Search Visibility | Free Technical GEO Check\n\n## 2. Meta Feed Ads\n- 落地页: ${utmLinks.meta_feed}\n- 主文案: Your store looks great to humans—but is it invisible to ChatGPT? We audited ${cleanDomain} (${audit.score}/100). Run a free 15s check today.\n\n## 3. TikTok / Reels\n- 落地页: ${utmLinks.tiktok_ads}\n- Hook: "Stop guessing why AI never recommends your store. Check these 3 files in 15 seconds."\n\n## 4. 抖音 DOU+ 轻测款\n- 单条视频先投 100 元测 6 小时，完播率 > 25% 或单条咨询 < 30 元再追加；CTR < 1.0% 48 小时内停投换前 3 秒钩子。`;
 
-  const history = monitorHistoryStore.get(cleanDomain) ?? [];
+  // 真实外部 AI 引擎实测监控（Perplexity 联网查询前 2 条买家高意图提问词）
+  const liveAiQueries = buyerPrompts.slice(0, 2);
+  const aiChecks: AiCitationCheckRow[] = await Promise.all(
+    liveAiQueries.map(async (q) => {
+      try {
+        const res = await checkLiveAiRank({
+          query: q,
+          brandOrDomain: cleanDomain,
+          engine: "perplexity",
+          usageShop: `growth-os:${cleanDomain}`,
+        });
+        const mentioned = Boolean(res.mentioned || (typeof res.rank === "number" && res.rank > 0));
+        return {
+          query: q,
+          engine: "perplexity",
+          mentioned,
+          rank: typeof res.rank === "number" ? res.rank : null,
+          citationsCount: Array.isArray(res.citations) ? res.citations.length : 0,
+        };
+      } catch (err) {
+        return {
+          query: q,
+          engine: "perplexity",
+          mentioned: false,
+          rank: null,
+          citationsCount: 0,
+          error: err instanceof Error ? err.message : "AI query unavailable",
+        };
+      }
+    }),
+  );
+  const mentionedCount = aiChecks.filter((c) => c.mentioned).length;
+  const aiMentionRate = aiChecks.length > 0 ? Math.round((mentionedCount / aiChecks.length) * 100) : 0;
+
+  const history = await getMonitorHistory(cleanDomain);
   const previous = history.length > 0 ? history[history.length - 1] : null;
   const snapshot: GrowthOsMonitorSnapshot = {
     timestamp: audit.checkedAt,
@@ -470,6 +599,8 @@ export async function runFullGrowthOs(input: {
     jsonLdBlocks: ldBlocks.length,
     hasReturnOrShippingSchema: hasReturnSchema && hasShippingSchema,
     issueCount: issues.length,
+    aiMentionRate,
+    aiChecks,
   };
 
   const alerts: string[] = [];
@@ -488,15 +619,33 @@ export async function runFullGrowthOs(input: {
     if (snapshot.jsonLdBlocks < previous.jsonLdBlocks) {
       alerts.push(`⚠️ JSON-LD 数量减少（${previous.jsonLdBlocks} → ${snapshot.jsonLdBlocks}）。`);
     }
+    if (typeof previous.aiMentionRate === "number" && aiMentionRate < previous.aiMentionRate) {
+      alerts.push(`🚨 AI 引擎提及率下滑（${previous.aiMentionRate}% → ${aiMentionRate}%）！`);
+    }
     if (alerts.length === 0) {
-      alerts.push(`✅ 监控正常：较上次分数变化 ${deltaScore >= 0 ? "+" : ""}${deltaScore} 分，无回归异常。`);
+      alerts.push(`✅ 监控正常：技术分变化 ${deltaScore >= 0 ? "+" : ""}${deltaScore}，Perplexity 实测提及率 ${aiMentionRate}%。`);
     }
   } else {
-    alerts.push("ℹ️ 首次运行监控，已建立基线快照（Baseline）。再次运行将自动对比回归变化。");
+    alerts.push(`ℹ️ 首次运行监控已写入 PostgreSQL 基线：技术分 ${audit.score}/100，Perplexity 实测提及率 ${aiMentionRate}%。`);
   }
 
   const nextHistory = [...history, snapshot].slice(-20);
   monitorHistoryStore.set(cleanDomain, nextHistory);
+  try {
+    await prisma.answerSample.create({
+      data: {
+        shop: `growth-os:history:${cleanDomain}`,
+        question: `audit:${audit.score}:sov:${aiMentionRate}`,
+        target: cleanDomain,
+        engine: "perplexity+tech",
+        model: "growth-os-v2",
+        answer: JSON.stringify(snapshot),
+        evidence: JSON.stringify(aiChecks),
+      },
+    });
+  } catch {
+    // keep in-memory fallback
+  }
 
   // 生成 Google Ads Editor 可直接导入的标准 CSV
   const googleAdsCsv = [

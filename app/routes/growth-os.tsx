@@ -61,7 +61,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     authenticated: Boolean(auth),
     account: auth?.account ?? null,
-    schedules: auth ? listMonitorSchedules() : [],
+    schedules: auth ? await listMonitorSchedules() : [],
   });
 };
 
@@ -125,7 +125,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const alertEmail = String(form.get("alertEmail") || "").trim();
       const socialWebhookUrl = String(form.get("socialWebhookUrl") || "").trim();
       const deployWebhookUrl = String(form.get("deployWebhookUrl") || "").trim();
-      const saved = saveMonitorSchedule({
+      const saved = await saveMonitorSchedule({
         domain,
         brand,
         category,
@@ -147,7 +147,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "delete_schedule") {
     const domain = String(form.get("domain") || "").trim();
-    if (domain) deleteMonitorSchedule(domain);
+    if (domain) await deleteMonitorSchedule(domain);
     return json<ActionResult>({ ok: true, intent: "delete_schedule", message: `已移除 ${domain} 的定时监控配置。` });
   }
 
