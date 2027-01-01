@@ -156,6 +156,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const brand = String(form.get("brand") || "").trim();
     const category = String(form.get("category") || "").trim();
     const market = String(form.get("market") || "US / EU / UK").trim();
+    const geoMode = String(form.get("geoMode") || "global") === "cn" ? "cn" : "global";
     const alertEmail = String(form.get("alertEmail") || "").trim();
     const outreachEmail = String(form.get("outreachEmail") || "").trim();
     const socialWebhookUrl = String(form.get("socialWebhookUrl") || "").trim();
@@ -171,6 +172,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         brand,
         category,
         market,
+        geoMode,
         alertEmail,
         outreachEmail,
         socialWebhookUrl,
@@ -333,6 +335,13 @@ export default function GrowthOsPage() {
             <div>
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>所属类目</label>
               <input name="category" placeholder="例如 Shopify GEO & Compliance" defaultValue={runResult?.audit.category || ""} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>GEO 区域模式</label>
+              <select name="geoMode" defaultValue={runResult?.social.mode || "global"} style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}>
+                <option value="global">海外 GEO 模式（X / LinkedIn / YouTube / 4引擎）</option>
+                <option value="cn">国内 GEO 模式（公众号 / 知乎 / 头条 / 小红书 / 抖音）</option>
+              </select>
             </div>
             <div>
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>目标市场</label>
@@ -689,6 +698,12 @@ export default function GrowthOsPage() {
                     ))}
                   </div>
                 </div>
+                {runResult.social.mode === "cn" && (
+                  <>
+                    <CopyBlock title="微信公众号深度对比长文（打通腾讯元宝 & 微信 AI 搜索）" content={runResult.social.wechatArticle} />
+                    <CopyBlock title="今日头条实操图文（打通豆包 AI 信源）" content={runResult.social.toutiaoPost} />
+                  </>
+                )}
                 <CopyBlock title="X (Twitter) 拆解帖" content={runResult.social.xThread} />
                 <CopyBlock title="LinkedIn 创始人复盘" content={runResult.social.linkedInPost} />
                 <CopyBlock title="YouTube Shorts 60 秒脚本" content={runResult.social.youtubeShort} />

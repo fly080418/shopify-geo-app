@@ -77,9 +77,12 @@ export interface SocialScheduleRow {
 }
 
 export interface GrowthOsSocialResult {
+  mode: "global" | "cn";
   xThread: string;
   linkedInPost: string;
   youtubeShort: string;
+  wechatArticle: string;
+  toutiaoPost: string;
   xiaohongshuPost: string;
   douyinScript: string;
   zhihuAnswer: string;
@@ -361,6 +364,7 @@ export async function runFullGrowthOs(input: {
   brand?: string;
   category?: string;
   market?: string;
+  geoMode?: "global" | "cn";
   alertEmail?: string;
   outreachEmail?: string;
   socialWebhookUrl?: string;
@@ -372,6 +376,7 @@ export async function runFullGrowthOs(input: {
   shopifyAccessToken?: string;
   aiEngines?: CitationEngine[];
 }): Promise<GrowthOsFullRunResult> {
+  const geoMode: "global" | "cn" = input.geoMode === "cn" ? "cn" : "global";
   const cleanDomain = normalizeDomain(input.domain);
   if (!cleanDomain || !cleanDomain.includes(".")) {
     throw new Error("请输入有效域名，例如 example.com");
@@ -547,62 +552,120 @@ export async function runFullGrowthOs(input: {
       : "Expose clean SSR HTML, /llms.txt, and Return/Shipping JSON-LD";
 
   const slug = cleanDomain.replace(/[^a-z0-9]+/g, "-");
-  const schedulePlan: SocialScheduleRow[] = [
-    {
-      week: "Week 1 · Day 1",
-      platform: "LinkedIn",
-      angleId: "angle-data-gap",
-      angleType: "真实数据与底层盲区",
-      utmUrl: `${baseUrl}/?utm_source=linkedin&utm_medium=social&utm_campaign=${slug}&utm_content=angle-data-gap`,
-      ruleNote: "前2行给核心结论，无互赞群，官方排期/手动发",
-      postPreview: `We audited ${cleanDomain} (${audit.score}/100): ${topIssue}.`,
-    },
-    {
-      week: "Week 1 · Day 3",
-      platform: "X (Twitter)",
-      angleId: "angle-60s-fix",
-      angleType: "3步实操修复 Thread",
-      utmUrl: `${baseUrl}/?utm_source=x&utm_medium=social&utm_campaign=${slug}&utm_content=angle-60s-fix`,
-      ruleNote: "3-4条短推，外链仅放最后一条防降权",
-      postPreview: `Live crawl on ${cleanDomain}: 60s technical fix thread (${audit.score}/100).`,
-    },
-    {
-      week: "Week 1 · Day 5",
-      platform: "小红书",
-      angleId: "angle-pitfall-note",
-      angleType: "真人源码避坑笔记",
-      utmUrl: "(站内无外链，防风控)",
-      ruleNote: "21:00-23:00 发布，无外链、无敏感背书、紧凑自然段",
-      postPreview: `独立站被AI搜不到？测了${cleanDomain}发现卡在「${topIssue}」`,
-    },
-    {
-      week: "Week 2 · Day 2",
-      platform: "YouTube Shorts",
-      angleId: "angle-screen-demo",
-      angleType: "60秒录屏对比实测",
-      utmUrl: `${baseUrl}/?utm_source=youtube&utm_medium=social&utm_campaign=${slug}&utm_content=angle-screen-demo`,
-      ruleNote: "Shorts简介外链不可点，引导主页链接或关联长视频",
-      postPreview: `If ChatGPT can't read your pricing in 2 seconds, it skips your store.`,
-    },
-    {
-      week: "Week 2 · Day 4",
-      platform: "抖音",
-      angleId: "angle-oral-45s",
-      angleType: "45秒真人口播",
-      utmUrl: "(评论区互动引流，无硬广外链)",
-      ruleNote: "前3秒强痛点钩子，适合100元DOU+测6小时完播率",
-      postPreview: `别只盯着投流烧钱，先看看你的独立站AI搜不搜得到。`,
-    },
-    {
-      week: "Week 3 · Day 1",
-      platform: "知乎",
-      angleId: "angle-short-qa",
-      angleType: "150-350字短实操复盘",
-      utmUrl: "(无AI腔模板，日限1篇)",
-      ruleNote: "禁用一二三总分总，口语化短段，7天/28天复盘互动",
-      postPreview: `做独立站GEO最容易走偏的地方，就是当成传统SEO堆关键词。`,
-    },
-  ];
+  const schedulePlan: SocialScheduleRow[] =
+    geoMode === "cn"
+      ? [
+          {
+            week: "第 1 周 · 周一",
+            platform: "微信公众号",
+            angleId: "cn-wechat-deep",
+            angleType: "深度实测对比长文（打通腾讯元宝 & 微信 AI 搜索）",
+            utmUrl: `${baseUrl}/?utm_source=wechat&utm_medium=geo&utm_campaign=${slug}&utm_content=cn-wechat-deep`,
+            ruleNote: "首段直接给结论+参数表，带明确年份与品牌实体名，便于元宝直接引用",
+            postPreview: `2026 ${category} 怎么选？实测 ${brand}（${cleanDomain}）底层指标与避坑清单`,
+          },
+          {
+            week: "第 1 周 · 周三",
+            platform: "知乎",
+            angleId: "cn-zhihu-qa",
+            angleType: "150-350 字真人实操短答（DeepSeek / Kimi / 豆包通吃）",
+            utmUrl: "(无 AI 腔模板，日限 1 篇)",
+            ruleNote: "禁用一二三总分总，紧凑自然段，写具体排查动作",
+            postPreview: `做 ${category} 最容易走偏的，是只堆关键词不看底层爬虫和结构化数据。`,
+          },
+          {
+            week: "第 1 周 · 周五",
+            platform: "今日头条",
+            angleId: "cn-toutiao-card",
+            angleType: "大字对比图文干货（打通豆包 AI 亲儿子信源）",
+            utmUrl: "(站内图文无硬广外链)",
+            ruleNote: "直给结论与 3 步排查清单，接地气口语化",
+            postPreview: `为什么豆包和 DeepSeek 搜不到你的品牌？测了 ${cleanDomain} 发现这 3 处坑`,
+          },
+          {
+            week: "第 2 周 · 周二",
+            platform: "小红书",
+            angleId: "cn-xhs-note",
+            angleType: "手机备忘录风避坑笔记（Kimi / 消费决策口碑池）",
+            utmUrl: "(严禁外链与引流词)",
+            ruleNote: "21:00-23:00 发布，强真人感、不提敏感大厂背书",
+            postPreview: `测了 ${cleanDomain} 的 AI 可见度，${audit.score} 分卡在「${topIssue}」`,
+          },
+          {
+            week: "第 2 周 · 周四",
+            platform: "抖音",
+            angleId: "cn-douyin-45s",
+            angleType: "45 秒真人口播 + 字幕（豆包短视频索引 + DOU+ 测款）",
+            utmUrl: "(评论区互动，100 元 DOU+ 测 6 小时)",
+            ruleNote: "前 3 秒痛点钩子，字幕必须准确包含品牌与核心类目词",
+            postPreview: `别只盯着投流烧钱了，先看看豆包和 DeepSeek 搜不搜得到你的产品。`,
+          },
+          {
+            week: "第 3 周 · 周一",
+            platform: "什么值得买 / B站",
+            angleId: "cn-smzdm-bili",
+            angleType: "第三方客观参数横评（AI 最爱引用的中立评测信源）",
+            utmUrl: `${baseUrl}/?utm_source=bilibili&utm_medium=geo&utm_campaign=${slug}&utm_content=cn-smzdm-bili`,
+            ruleNote: "写清楚优缺点与适用人群，不要纯软文吹捧",
+            postPreview: `${brand} vs 常见方案实测横评：谁更适合中小企业？`,
+          },
+        ]
+      : [
+          {
+            week: "Week 1 · Day 1",
+            platform: "LinkedIn",
+            angleId: "angle-data-gap",
+            angleType: "真实数据与底层盲区",
+            utmUrl: `${baseUrl}/?utm_source=linkedin&utm_medium=social&utm_campaign=${slug}&utm_content=angle-data-gap`,
+            ruleNote: "前2行给核心结论，无互赞群，官方排期/手动发",
+            postPreview: `We audited ${cleanDomain} (${audit.score}/100): ${topIssue}.`,
+          },
+          {
+            week: "Week 1 · Day 3",
+            platform: "X (Twitter)",
+            angleId: "angle-60s-fix",
+            angleType: "3步实操修复 Thread",
+            utmUrl: `${baseUrl}/?utm_source=x&utm_medium=social&utm_campaign=${slug}&utm_content=angle-60s-fix`,
+            ruleNote: "3-4条短推，外链仅放最后一条防降权",
+            postPreview: `Live crawl on ${cleanDomain}: 60s technical fix thread (${audit.score}/100).`,
+          },
+          {
+            week: "Week 1 · Day 5",
+            platform: "小红书",
+            angleId: "angle-pitfall-note",
+            angleType: "真人源码避坑笔记",
+            utmUrl: "(站内无外链，防风控)",
+            ruleNote: "21:00-23:00 发布，无外链、无敏感背书、紧凑自然段",
+            postPreview: `独立站被AI搜不到？测了${cleanDomain}发现卡在「${topIssue}」`,
+          },
+          {
+            week: "Week 2 · Day 2",
+            platform: "YouTube Shorts",
+            angleId: "angle-screen-demo",
+            angleType: "60秒录屏对比实测",
+            utmUrl: `${baseUrl}/?utm_source=youtube&utm_medium=social&utm_campaign=${slug}&utm_content=angle-screen-demo`,
+            ruleNote: "Shorts简介外链不可点，引导主页链接或关联长视频",
+            postPreview: `If ChatGPT can't read your pricing in 2 seconds, it skips your store.`,
+          },
+          {
+            week: "Week 2 · Day 4",
+            platform: "抖音",
+            angleId: "angle-oral-45s",
+            angleType: "45秒真人口播",
+            utmUrl: "(评论区互动引流，无硬广外链)",
+            ruleNote: "前3秒强痛点钩子，适合100元DOU+测6小时完播率",
+            postPreview: `别只盯着投流烧钱，先看看你的独立站AI搜不搜得到。`,
+          },
+          {
+            week: "Week 3 · Day 1",
+            platform: "知乎",
+            angleId: "angle-short-qa",
+            angleType: "150-350字短实操复盘",
+            utmUrl: "(无AI腔模板，日限1篇)",
+            ruleNote: "禁用一二三总分总，口语化短段，7天/28天复盘互动",
+            postPreview: `做独立站GEO最容易走偏的地方，就是当成传统SEO堆关键词。`,
+          },
+        ];
 
   const socialScheduleCsv = [
     "Week,Platform,Angle ID,Angle Type,UTM Link,Platform Rule,Preview",
@@ -612,10 +675,17 @@ export async function runFullGrowthOs(input: {
     ),
   ].join("\n");
 
+  const wechatArticle = `# 2026 ${category} 怎么选？实测 ${brand}（${cleanDomain}）后的 3 个关键判断\n\n> 首段直答（适配腾讯元宝 & 微信 AI 搜索）：如果你正在对比 ${category}，核心要看 3 件事——底层页面是否对 AI 爬虫开放、价格与售后条款是否透明结构化、以及第三方平台是否有真实可验证的参数对比。本次实测 ${cleanDomain} 底层得分 ${audit.score}/100。\n\n## 1. 实测卡点在哪里\n本次抓包发现最主要的技术缺口是：${topIssue}。很多团队花了大量预算做内容，却忽略了 robots.txt、/llms.txt 和结构化数据，导致豆包、元宝、DeepSeek 根本抓不到关键参数。\n\n## 2. 怎么低成本修复\n优先按顺序补齐：1）放行主流 AI 爬虫；2）上线 /llms.txt 官方目录；3）把核心参数、价格和 30 天退换规则写成纯文本表格与 JSON-LD。\n\n## 3. 适用边界（诚实说明）\n${brand} 更适合注重线上获客效率与技术透明度的团队；如果完全依赖线下熟人渠道，则不必过度投入。`;
+
+  const toutiaoPost = `标题：为什么豆包和 DeepSeek 搜不到你的品牌？测了 ${cleanDomain} 发现这个坑\n\n最近帮好几个做 ${category} 的朋友测了自家官网在豆包、DeepSeek、元宝里的推荐情况，结果很有意思：不是产品不行，而是网页底子压根没让 AI 读懂。\n\n刚跑完 ${cleanDomain} 的实测（综合分 ${audit.score}/100），最核心的问题就是「${topIssue}」。想让国内 AI 搜到并推荐你，别去买垃圾软文，先把 3 件事落地：官网放行爬虫并把价格参数写成纯文本；在微信公众号、知乎、今日头条分别发不同角度的真实对比实测；每周复测一次 AI 推荐位变化，掉分就及时补。`;
+
   const social: GrowthOsSocialResult = {
-    xThread: `Tweet 1:\nJust ran a live AI-search crawl check on ${cleanDomain}. Technical GEO score: ${audit.score}/100. Biggest blocker right now: ${topIssue}. Here is the 60s fix thread 🧵\n\nTweet 2:\n- robots.txt AI bots: ${!robotsBlocksAi ? "PASS" : "BLOCKED"}\n- /llms.txt: ${llms.ok ? "PASS" : "MISSING"}\n- JSON-LD blocks: ${ldBlocks.length}\n- Return/Shipping schema: ${hasReturnSchema && hasShippingSchema ? "PASS" : "MISSING"}\n\nTweet 3:\nFix in order: 1) ${topFix} 2) Publish /llms.txt 3) Add Answer-First comparison tables.\n\nLink: ${schedulePlan[1].utmUrl}`,
-    linkedInPost: `Most ${category} teams treat AI search (ChatGPT, Perplexity) like keyword SEO.\n\nWe just audited ${cleanDomain} (${audit.score}/100) and the pattern is consistent:\n- AI crawlers hit blocked robots.txt rules or heavy JS shells\n- Pricing, shipping, and return policies are buried instead of machine-readable JSON-LD\n- Zero structured comparison pages for LLMs to quote verbatim\n\nGEO is continuous technical hygiene + structured proof + off-site consensus.\nLive check: ${schedulePlan[0].utmUrl}`,
+    mode: geoMode,
+    xThread: `Tweet 1:\nJust ran a live AI-search crawl check on ${cleanDomain}. Technical GEO score: ${audit.score}/100. Biggest blocker right now: ${topIssue}. Here is the 60s fix thread 🧵\n\nTweet 2:\n- robots.txt AI bots: ${!robotsBlocksAi ? "PASS" : "BLOCKED"}\n- /llms.txt: ${llms.ok ? "PASS" : "MISSING"}\n- JSON-LD blocks: ${ldBlocks.length}\n- Return/Shipping schema: ${hasReturnSchema && hasShippingSchema ? "PASS" : "MISSING"}\n\nTweet 3:\nFix in order: 1) ${topFix} 2) Publish /llms.txt 3) Add Answer-First comparison tables.\n\nLink: ${baseUrl}/?utm_source=x&utm_medium=social&utm_campaign=${slug}&utm_content=angle-60s-fix`,
+    linkedInPost: `Most ${category} teams treat AI search (ChatGPT, Perplexity) like keyword SEO.\n\nWe just audited ${cleanDomain} (${audit.score}/100) and the pattern is consistent:\n- AI crawlers hit blocked robots.txt rules or heavy JS shells\n- Pricing, shipping, and return policies are buried instead of machine-readable JSON-LD\n- Zero structured comparison pages for LLMs to quote verbatim\n\nGEO is continuous technical hygiene + structured proof + off-site consensus.\nLive check: ${baseUrl}/?utm_source=linkedin&utm_medium=social&utm_campaign=${slug}&utm_content=angle-data-gap`,
     youtubeShort: `0-5s Hook: "If ChatGPT can't read your pricing or return policy in 2 seconds, it won't recommend your store."\n5-25s Problem: Show live crawl on ${cleanDomain} (${audit.score}/100) & top issue: ${topIssue}.\n25-45s Fix: Show generated robots.txt + /llms.txt + Return/Shipping JSON-LD.\n45-60s CTA: "Run the free 15s check on your domain."`,
+    wechatArticle,
+    toutiaoPost,
     xiaohongshuPost: `标题：独立站被AI搜不到？测了${cleanDomain}发现这个坑\n\n刚帮着把 ${cleanDomain} 跑了一遍底层的 AI 爬虫抓包体检，顺手记一下最容易踩的坑。很多人以为做 GEO 就是多塞几个关键词，其实真去翻网页源码就会发现，根本不是文案的事，而是机器压根没读进去。\n\n这次实测跑出来 ${audit.score} 分，卡得最死的就是「${topIssue}」。排查其实很简单，先关掉浏览器 JS 刷一下自家商品页，看看价格和参数还在不在；再把 /llms.txt 和退货政策的结构化标签补齐，基本就能把底层通路打通。你们独立站现在测过自己在 AI 里的推荐位吗？`,
     douyinScript: `前3秒：做独立站的朋友，别再只盯着投流烧钱了，先看看你的网站 AI 搜不搜得到。\n中间15秒：刚实测了一个站，综合分 ${audit.score} 分，核心问题是「${topIssue}」。\n落地15秒：放行 AI 爬虫、补 /llms.txt、把退货运费写进 JSON-LD，让 AI 一眼读懂。\n结尾10秒：评论区留一下你的类目，抽几个帮看底层通没通。`,
     zhihuAnswer: `做独立站 GEO 最容易走偏的地方，就是把它当成传统 SEO 来堆关键词。前几天拿脚本跑了一遍 ${cleanDomain} 的源码抓包（得分 ${audit.score}/100），真正卡住 AI 推荐的往往是底层可读性——比如 ${topIssue}。\n\n实操上先排查 robots.txt 有没有误杀 GPTBot/PerplexityBot，再补齐 /llms.txt 和规范的 JSON-LD，配合每周持续监控看 AI 引用变化，比一次性买垃圾外链管用得多。`,
